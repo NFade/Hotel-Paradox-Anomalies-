@@ -1,0 +1,64 @@
+local configs = game:GetService("ReplicatedStorage").Shared.Configs
+local config = require(configs.UpgradesConfig)
+local rarity = require(configs.RarityConfig)
+local Progression = {}
+
+function Progression.Slots(prestige)
+	local count = 0
+	for _, threshold in config.VaultRequirements do
+		if prestige >= threshold then count += 1 end
+	end
+	return count
+end
+
+function Progression.Luck(data, member, streak)
+	local count = 0
+	for _ in data.Index.Anomalies do count += 1 end
+	return config.TotalLuck(data.Upgrades.LuckLevel, data.Prestige, member, count, streak)
+end
+
+function Progression.Upgrade(data)
+	local cost = config.LuckCost(data.Upgrades.LuckLevel)
+	if data.Cash < cost then return false end
+	data.Cash -= cost
+	data.Upgrades.LuckLevel += 1
+	return true
+end
+
+function Progression.Prestige(data)
+	if data.Upgrades.LuckLevel < config.PrestigeLevel or data.Cash < config.PrestigeCost(data.Prestige) then
+		return false
+	end
+	data.Prestige += 1
+	data.Cash = config.StartCash(data.Prestige)
+	data.Upgrades.LuckLevel = 0
+	data.Upgrades.DroneSpeedLevel = 0
+	data.Upgrades.DroneLuckLevel = 0
+	data.Vault.MaxSlots = Progression.Slots(data.Prestige)
+	return true
+end
+
+function Progression.Log(data, anomaly, modifier)
+	local entries = data.Index.Anomalies
+	local entry = entries[anomaly.Id] or { Discovered = true, Count = 0, Modifiers = {} }
+	entry.Count += 1
+	entry.Modifiers[modifier.Id] = true
+	entries[anomaly.Id] = entry
+	return entry.Count == 1
+end
+
+function Progression.Reward(data, room, streak)
+	local pay = config.BaseCash * rarity.Locations[room.Location.Tier].Pay
+		* (1 + math.min(streak, config.MaxStreakBonusSteps) * config.StreakPay)
+		* config.CashMult(data.Prestige)
+	if room.Anomaly then pay *= room.Anomaly.Pay * room.Modifier.Pay end
+	if room.Anomaly and room.Anomaly.Hazard then pay *= config.HazardMult end
+	local cash = math.round(pay)
+	data.Cash += cash
+	data.XP += config.BaseXP
+	if not room.Vault then data.BestStreak = math.max(data.BestStreak, streak + 1) end
+	data.Index.Locations[room.Location.Id] = true
+	return cash
+end
+
+return Progression

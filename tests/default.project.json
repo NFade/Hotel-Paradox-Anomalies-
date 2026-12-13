@@ -1,0 +1,20 @@
+{
+  "name": "Hotel Paradox Tests",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "$className": "ReplicatedStorage", "$path": "../src/ReplicatedStorage" },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "../src/ServerScriptService",
+      "ServerPackages": { "$path": "../ServerPackages" },
+      "Check32": { "$path": "Check32.server.luau" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$path": "../src/StarterPlayer/StarterPlayerScripts",
+        "Check32": { "$path": "Check32.client.luau" }
+      }
+    }
+  }
+}

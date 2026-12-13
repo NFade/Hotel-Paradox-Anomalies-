@@ -1,0 +1,356 @@
+local shared = game:GetService("ReplicatedStorage").Shared
+local remotes = require(shared.Remotes)
+local config = require(shared.Configs.UpgradesConfig)
+local rarity = require(shared.Configs.RarityConfig)
+local roll = require(shared.Utils.WeightedRoll)
+local dataManager = require(script.Parent.DataManager)
+local progression = require(script.Parent.Progression)
+local builder = require(script.Parent.LocationBuilder)
+local spawner = require(script.Parent.AnomalySpawner)
+local vault = require(script.Parent.OfflineVaultManager)
+
+local market = require(script.Parent.MarketplaceHandler)
+local chase = require(script.Parent.Chase)
+local studio = game:GetService("RunService"):IsStudio()
+local Shift = {}
+local rng = Random.new()
+local world, modules, arrival
+local slots, runs = {}, {}
+
+local function toast(player, message, color)
+	remotes.Toast:FireClient(player, message, color or "FFCF83")
+end
+
+local function luck(session)
+	return progression.Luck(session.Data, session.Member, session.Streak)
+end
+
+function Shift.Update(player)
+	local session = dataManager.Get(player)
+	if not session then return end
+	local data, room = session.Data, runs[player]
+	remotes.Update:FireClient(player, {
+		Cash = data.Cash, XP = data.XP, Level = data.Upgrades.LuckLevel, Prestige = data.Prestige,
+		Streak = session.Streak, Luck = luck(session), Index = data.Index, Timers = vault.Timers(data),
+		Location = room and room.Location.Name, Scanned = room and room.Scanned,
+		Number = room and room.Number, Mode = room and room.Mode, Serial = session.Serial,
+		Shots = room and room.Shots, Retry = room and room.OfferUntil,
+		UsedRetry = room and room.UsedRetry, Extract = room and room.Extract,
+		Hint = room and room.Hint, Pass = market.HasPass(data), Mock = studio,
+		Drone = data.Upgrades.DroneUnlocked, Speed = data.Upgrades.DroneSpeedLevel,
+		DroneLuck = data.Upgrades.DroneLuckLevel, SearchAt = vault.NextSearch(data,os.time()),
+	})
+end
+
+function Shift.Loaded(player)
+	local session = dataManager.Get(player)
+	if not session then return end
+	if not session.Started then
+		session.Started = true
+		local found,cash = vault.Tick(session.Data,rng,os.time(),true)
+		if found > 0 or cash > 0 then
+			session.Welcome = "Дрон за время отсутствия  •  "..found.." находок  +$"..cash
+		end
+		task.spawn(function()
+			while task.wait(1) and dataManager.Get(player) == session do
+				local finds,earned = vault.Tick(session.Data,rng,os.time(),false)
+				if finds > 0 or earned > 0 then
+					Shift.Update(player)
+					if finds > 0 and not runs[player] then toast(player,"Дрон доставил находку в Vault") end
+				end
+			end
+		end)
+	end
+	Shift.Update(player)
+	if (session.ClientReady or player:GetAttribute("HotelClientReady")) and session.Welcome then
+		toast(player,session.Welcome)
+		session.Welcome = nil
+	end
+end
+
+local function removeRoom(player)
+	local room = runs[player]
+	if not room then return end
+	runs[player] = nil
+	if room.StopChase then room.StopChase() end
+	if room.Cleanup then room.Cleanup() end
+	room.Model:Destroy()
+	slots[room.Slot] = nil
+end
+
+local function living(player)
+	local character = player.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	return hum and hum.Health > 0 and character:FindFirstChild("HumanoidRootPart")
+end
+
+local function move(player, destination)
+	local root = living(player)
+	if root then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		player.Character:PivotTo(destination)
+	end
+end
+
+function Shift.Reset(player, teleport, keepStreak)
+	removeRoom(player)
+	local session = dataManager.Get(player)
+	if not session then return end
+	if not keepStreak then session.Streak = 0 end
+	if teleport then move(player, arrival.CFrame + Vector3.new(0,3.5,0)) end
+	Shift.Update(player)
+end
+
+local function nextRoom(player, session, mode, vaultSlot, location, anomaly, modifier, number)
+	local data = session.Data
+	if not vaultSlot then
+		number = number or 1
+		location, anomaly, modifier = roll.Next(rng, luck(session), mode == "Hard", number)
+	end
+	local slot = runs[player] and runs[player].Slot or 1
+	if not runs[player] then
+		while slots[slot] do slot += 1 end
+	end
+	session.Serial = (session.Serial or 0) + 1
+	local model = builder.Create(modules, location, slot, session.Serial%2 == 1)
+	model.Name = "Run_" .. player.UserId
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local room = {
+		Mode = mode, Model = model, Location = location, Anomaly = anomaly, Modifier = modifier,
+		Slot = slot, Vault = vaultSlot, Number = number, Scanned = false, NextScan = 0,
+		Serial = session.Serial, Shots = if market.HasPass(data) then 2 else 1,
+	}
+	if anomaly then room.Target, room.Cleanup = spawner.Spawn(room, player, rng) end
+
+	local function bind(door, safe)
+		door.Touched:Connect(function(hit)
+			if runs[player] ~= room or not player.Character or not hit:IsDescendantOf(player.Character) then return end
+			local root = living(player)
+			if not root or (root.Position-door.Position).Magnitude > 9 or not dataManager.Get(player) then return end
+			if room.OfferUntil then return end
+			if not safe and not room.Scanned then
+				if not room.Warned then
+					room.Warned = true
+					toast(player, "Locked  /  Scan an anomaly first")
+				end
+				return
+			end
+			if safe and anomaly then
+				Shift.Reset(player, true)
+				toast(player, "Wrong exit  /  Streak lost", "FF697D")
+				return
+			end
+			-- Clear ownership before the award so queued touches cannot pay twice.
+			removeRoom(player)
+			local cash = progression.Reward(data, room, session.Streak)
+			if vaultSlot then
+				data.Vault.Doors[tostring(vaultSlot)] = nil
+				Shift.Reset(player, true, true)
+			else
+				session.Streak += 1
+				vault.Advance(data, os.time())
+				if room.Extract then
+					Shift.Reset(player,true,true)
+				else
+					nextRoom(player, session, mode, nil, nil, nil, nil, number+1)
+				end
+			end
+			local bonus = if anomaly and anomaly.Hazard then "Hazard +50%   /   " else ""
+			toast(player, bonus.."+ $"..cash.."   /   +"..config.BaseXP.." XP", "76FFD8")
+		end)
+	end
+	bind(model.SafeExit, true)
+	bind(model.QuarantineExit, false)
+	slots[slot], runs[player] = true, room
+	model.Parent = world
+	move(player, model.EntryPivot.CFrame)
+	if anomaly and anomaly.Hazard then
+		room.StopChase = chase.Start(player,room,function()
+			if runs[player] ~= room then return end
+			Shift.Reset(player,true)
+			toast(player,"Вас догнали  /  Серия сброшена","FF637C")
+		end)
+	end
+	Shift.Update(player)
+end
+
+local function upgrade(player, session)
+	if progression.Upgrade(session.Data) then
+		Shift.Update(player)
+		toast(player, "Luck level "..session.Data.Upgrades.LuckLevel, "69FFE1")
+	else
+		toast(player, "Need $"..config.LuckCost(session.Data.Upgrades.LuckLevel))
+	end
+end
+
+local function interact(player, part, id)
+	local session, root = dataManager.Get(player), living(player)
+	if not session or not root or runs[player] or (root.Position-part.Position).Magnitude > 12 then return end
+	if os.clock() < (session.InteractAt or 0) then return end
+	session.InteractAt = os.clock()+0.55
+	if id == "Luck" then
+		upgrade(player, session)
+	elseif id == "Drone" or id == "DroneLuck" or id == "Speed" then
+		local data = session.Data
+		vault.Tick(data,rng,os.time(),false)
+		if vault.Buy(data,id,os.time()) then
+			toast(player,if id == "Drone" then "Дрон запущен" else "Дрон улучшен","76FFD8")
+		elseif id == "Drone" and data.Upgrades.DroneUnlocked then
+			toast(player,"Поиск уже идёт")
+		else
+			toast(player,if id ~= "Drone" and not data.Upgrades.DroneUnlocked then "Сначала купите дрон" else "Недостаточно денег")
+		end
+		Shift.Update(player)
+	elseif id == "Hard" and session.Data.Prestige < 1 then
+		toast(player, "Hard Shift  /  Requires Prestige 1")
+	elseif type(id) == "number" then
+		local status, loc, anomaly, modifier = vault.Use(session.Data, id, os.time())
+		if status == "Ready" and loc and anomaly and modifier then
+			nextRoom(player, session, "Vault", id, loc, anomaly, modifier)
+		else
+			local messages = {
+				Locked = "Requires Prestige "..config.VaultRequirements[id],
+				NoDrone = "Купите дрон в лобби", Empty = "Пусто  /  Дрон ведёт поиск",
+				Busy = "One decoder at a time", Decoding = "Still decoding",
+				Started = "Decoding  /  Clear a room to save 2 min",
+			}
+			toast(player, messages[status] or "Sample unavailable")
+			Shift.Update(player)
+		end
+	else
+		nextRoom(player, session, id)
+	end
+end
+
+local function validVector(v)
+	return typeof(v) == "Vector3" and v.Magnitude < 1e6
+end
+
+local function hitTarget(player, room, hit, origin, direction)
+	if not room.Target or typeof(hit) ~= "Instance" or not hit:IsA("BasePart")
+		or not hit:IsDescendantOf(room.Target) or not hit:GetAttribute("TargetAnomalyPart")
+		or not validVector(origin) or not validVector(direction) or direction.Magnitude < 0.001 then return false end
+	local head = player.Character:FindFirstChild("Head")
+	if not head or (origin-head.Position).Magnitude > 18 then return false end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {player.Character}
+	local shot = workspace:Raycast(origin, direction.Unit * (config.ScanDistance+18), params)
+	-- The pursuer moves between the client frame and the server tick.
+	if not shot or not shot.Instance:IsDescendantOf(room.Target) then return false end
+	local line = shot.Position-head.Position
+	if line.Magnitude > config.ScanDistance or line.Magnitude < 0.001 then return false end
+	local check = workspace:Raycast(head.Position, line.Unit*(line.Magnitude+0.3), params)
+	return check and check.Instance:IsDescendantOf(room.Target)
+end
+
+local function scan(player, session, serial, hit, origin, direction)
+	local room = runs[player]
+	if not room or room.Serial ~= serial or room.Scanned or room.Shots <= 0 or os.clock() < room.NextScan or not living(player) then return end
+	if not player.Character:FindFirstChild("Scanner") then
+		toast(player, "Equip the scanner")
+		return
+	end
+	room.NextScan = os.clock()+0.4
+	if not hitTarget(player, room, hit, origin, direction) then
+		room.Shots -= 1
+		if room.Shots > 0 then
+			toast(player,"Промах  /  Остался один скан")
+		elseif studio and (not room.UsedRetry or not market.HasPass(session.Data)) then
+			local deadline = workspace:GetServerTimeNow()+config.RetrySeconds
+			room.OfferUntil = deadline
+			task.delay(config.RetrySeconds,function()
+				if runs[player] == room and room.OfferUntil == deadline then
+					Shift.Reset(player,true)
+					toast(player,"Сканы закончились  /  Серия сброшена","FF637C")
+				end
+			end)
+		else
+			Shift.Reset(player,true)
+			toast(player,"Сканы закончились  /  Серия сброшена","FF637C")
+			return
+		end
+		Shift.Update(player)
+		return
+	end
+
+	room.Scanned = true
+	if room.Anomaly.Hazard then chase.Stun(room) end
+	local door = room.Model.QuarantineExit
+	door.Material = Enum.Material.Neon
+	door.Color = Color3.fromHex("F12243")
+	door.Sign.Title.Text = "QUARANTINE\nOPEN"
+	door.Sign.Title.TextColor3 = Color3.new(1,1,1)
+	local anomaly, modifier = room.Anomaly, room.Modifier
+	local sample = room.Vault and session.Data.Vault.Doors[tostring(room.Vault)]
+	local fresh = false
+	if not sample or not sample.Logged then
+		fresh = progression.Log(session.Data, anomaly, modifier)
+		if sample then sample.Logged = true end
+	end
+	local prefix = if modifier.Id == "Normal" then "" else modifier.Id.." "
+	Shift.Update(player)
+	toast(player, (if anomaly.Hazard then "Оглушён 3,5 с  /  " elseif fresh then "NEW  /  " else "")..anomaly.Tier.."  •  "..prefix..anomaly.Name,
+		rarity.Anomalies[anomaly.Tier].Color)
+end
+
+function Shift.Start()
+	modules = builder.Prepare()
+	world = Instance.new("Folder")
+	world.Name = "HotelParadox"
+	arrival = require(script.Parent.LobbyBuilder)(world, interact)
+	world.Lobby.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	world.Parent = workspace
+	remotes.Action.OnServerEvent:Connect(function(player, action, ...)
+		local session = dataManager.Get(player)
+		if not session then
+			if action == "Ready" then player:SetAttribute("HotelClientReady",true) end
+			return
+		end
+		if action == "Ready" then
+			if os.clock() >= (session.ReadyAt or 0) then
+				session.ReadyAt = os.clock()+1
+				session.ClientReady = true
+				Shift.Loaded(player)
+			end
+			return
+		end
+		local now = os.clock()
+		if action == "Scan" then
+			scan(player, session, ...)
+			return
+		end
+		if now < (session.ActionAt or 0) then return end
+		session.ActionAt = now+0.12
+		local room = runs[player]
+		if action == "Extract" and room and not room.Vault and room.Serial == (...) then
+			room.Extract = not room.Extract
+			Shift.Update(player)
+		elseif action == "Mock" then
+			local product, serial, slot = ...
+			local result = market.Mock(session.Data,room,product,serial,slot,workspace:GetServerTimeNow())
+			if result then
+				Shift.Update(player)
+				toast(player,"TEST  /  "..result,"76FFD8")
+			end
+		elseif action == "Luck" then
+			upgrade(player, session)
+		elseif action == "Leave" and room and room.Vault then
+			Shift.Reset(player, true, true)
+		elseif action == "Prestige" then
+			if runs[player] then
+				toast(player, "Return to the lobby to prestige")
+			elseif progression.Prestige(session.Data) then
+				session.Streak = 0
+				Shift.Update(player)
+				toast(player, "Prestige "..session.Data.Prestige.." unlocked!", "EEA6FF")
+			else
+				toast(player, "Check Luck level and balance")
+			end
+		end
+	end)
+	return arrival
+end
+
+return Shift

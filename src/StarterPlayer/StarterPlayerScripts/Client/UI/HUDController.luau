@@ -1,0 +1,159 @@
+local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local remote = require(shared:WaitForChild("Remotes"))
+local config = require(shared.Configs.UpgradesConfig)
+local anomalies = require(shared.Configs.AnomaliesConfig)
+local locations = require(shared.Configs.LocationsConfig)
+local modifiers = require(shared.Configs.RarityConfig).Modifiers
+local player = game:GetService("Players").LocalPlayer
+local HUD = { State = {} }
+local ink, white, mint, gold = "11192C", "FFFFFF", "72FEDD", "FFCA76"
+
+local function box(parent, name, size, pos, bg, fg, maxSize, button)
+	local item = Instance.new(if button then "TextButton" else "TextLabel")
+	item.Name = name
+	item.BackgroundColor3, item.TextColor3 = Color3.fromHex(bg), Color3.fromHex(fg)
+	item.Font, item.TextScaled, item.TextWrapped = Enum.Font.GothamBold, true, true
+	item.Text = ""
+	item.Size, item.Position = size, pos
+	item.Parent = parent
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0,9)
+	round.Parent = item
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft, padding.PaddingRight = UDim.new(0,5), UDim.new(0,5)
+	padding.PaddingTop, padding.PaddingBottom = UDim.new(0,3), UDim.new(0,3)
+	padding.Parent = item
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = maxSize
+	limit.Parent = item
+	return item
+end
+
+local function indexText(state)
+	local lines, seen = {}, {}
+	for _, item in anomalies do
+		local record = state.Index.Anomalies[item.Id]
+		if record then
+			for id in record.Modifiers do seen[id] = true end
+		end
+		table.insert(lines, item.Tier.."   /   "..(if record then item.Name.."  ×"..record.Count else "???   🔒 Scan"))
+	end
+	local rooms, mods = {}, {}
+	for _, room in locations do
+		table.insert(rooms, if state.Index.Locations[room.Id] then room.Name else "???")
+	end
+	for _, mod in modifiers do
+		table.insert(mods, if seen[mod.Id] then mod.Id else "???")
+	end
+	return table.concat(lines,"\n").."\n\nCLEAR  /  "..table.concat(rooms," • ").."\nMODS  /  "..table.concat(mods," • ")
+end
+
+local function prestigeText(state)
+	local p = state.Prestige
+	return string.format("P%d   →   P%d      •      CASH ×%g    LUCK ×%g\nNeed $%g   +   Luck Lv.%d\nResets cash & levels   /   Start with $%g\nKeep Index, XP and Vault\n\nP1   Hard Shift + Vault 04\nP2   Double mods + speed  (planned)\nP3   Vault 05 + Rift  (Rift planned)\nP4+   Faster decoding  (planned)",
+		p, p+1, config.CashMult(p+1), 2^(p+1), config.PrestigeCost(p), config.PrestigeLevel, config.StartCash(p+1))
+end
+
+function HUD.Start()
+	local gui = Instance.new("ScreenGui")
+	gui.ResetOnSpawn, gui.Name, gui.DisplayOrder = false, "HotelHUD", 5
+	gui.Parent = player:WaitForChild("PlayerGui")
+	HUD.Gui = gui
+	local bar = Instance.new("Frame")
+	bar.AnchorPoint, bar.Position = Vector2.new(0.5,0), UDim2.new(0.5,0,0,5)
+	bar.Size, bar.BackgroundTransparency = UDim2.new(0.97,0,0,38), 1
+	bar.Parent = gui
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(900,40)
+	cap.Parent = bar
+	local function tile(name, start, width, bg, fg, action)
+		return box(bar,name,UDim2.new(width,-4,1,0),UDim2.fromScale(start,0),bg,fg,16,action)
+	end
+	local stats = tile("Stats",0,0.41,ink,white)
+	stats.Text = "Loading profile…"
+	local upgrade = tile("Luck",0.41,0.22,mint,ink,true)
+	local prestige = tile("Prestige",0.63,0.17,gold,ink,true)
+	local index = tile("Index",0.8,0.1,"34446A",white,true)
+	local leave = tile("Leave",0.9,0.1,"99294C",white,true)
+	index.Text, leave.Text, leave.Visible = "Index", "Lobby", false
+	local hint = box(bar,"Hint",UDim2.new(0.47,0,0,38),UDim2.new(0.51,0,0,44),ink,white,15)
+	hint.AnchorPoint, hint.BackgroundTransparency = Vector2.new(0.5,0), 0.18
+	local width = Instance.new("UISizeConstraint")
+	width.MaxSize, width.Parent = Vector2.new(540,36), hint
+	local toast = box(gui,"Toast",UDim2.new(0.76,0,0,36),UDim2.new(0.5,0,0,92),gold,ink,19)
+	toast.AnchorPoint, toast.Visible = Vector2.new(0.5,0), false
+	width:Clone().Parent = toast
+	local panel = Instance.new("Frame")
+	panel.Name, panel.BackgroundColor3 = "Menu", Color3.fromHex(ink)
+	panel.Size, panel.Position = UDim2.new(0.92,0,1,-62), UDim2.new(0.5,0,0.5,24)
+	panel.AnchorPoint, panel.Visible, panel.Active = Vector2.new(0.5,0.5), false, true
+	panel.Parent = gui
+	HUD.Panel = panel
+	require(script.Parent.ShiftControls)(HUD,box,bar)
+	local max = Instance.new("UISizeConstraint")
+	max.MaxSize, max.Parent = Vector2.new(440,360), panel
+	Instance.new("UICorner",panel)
+	local title = box(panel,"Title",UDim2.new(1,-60,0,34),UDim2.fromOffset(8,3),ink,gold,18)
+	local close = box(panel,"Close",UDim2.fromOffset(40,34),UDim2.new(1,-44,0,4),"34446A",white,18,true)
+	close.Text = "×"
+	local body = box(panel,"Details",UDim2.new(1,-12,1,-94),UDim2.fromOffset(6,43),"1E2942",white,17)
+	local confirm = box(panel,"Confirm",UDim2.new(1,-12,0,38),UDim2.new(0,6,1,-44),mint,ink,16,true)
+	local mode
+	local function renderMenu()
+		local state = HUD.State
+		if not state.Index then return end
+		title.Text = if mode == "Index" then "FIELD INDEX    /    "..state.XP.." XP" else "PRESTIGE"
+		body.Text = if mode == "Index" then indexText(state) else prestigeText(state)
+		confirm.Text = if mode == "Index" then "Close" elseif state.Location then "Return to lobby first" else "Confirm Prestige"
+	end
+	local function toggle(which)
+		if not HUD.State.Index then return end
+		panel.Visible = not panel.Visible or mode ~= which
+		mode = which
+		renderMenu()
+	end
+	index.Activated:Connect(function() toggle("Index") end)
+	prestige.Activated:Connect(function() toggle("Prestige") end)
+	close.Activated:Connect(function() panel.Visible = false end)
+	confirm.Activated:Connect(function()
+		panel.Visible = false
+		if mode == "Prestige" then remote.Action:FireServer("Prestige") end
+	end)
+	upgrade.Activated:Connect(function() remote.Action:FireServer("Luck") end)
+	leave.Activated:Connect(function() remote.Action:FireServer("Leave") end)
+	local token = 0
+	remote.Toast.OnClientEvent:Connect(function(text, hex)
+		token += 1
+		local current = token
+		toast.Text, toast.BackgroundColor3, toast.Visible = text, Color3.fromHex(hex), true
+		task.delay(2.4,function() if current == token then toast.Visible = false end end)
+	end)
+	remote.Update.OnClientEvent:Connect(function(state)
+		local old = HUD.State
+		HUD.State = state
+		if old.Location ~= state.Location or old.Serial ~= state.Serial then
+			panel.Visible = false
+		end
+		stats.Text = string.format("$%g   •   Streak %d   •   Luck ×%.2f",state.Cash,state.Streak,state.Luck)
+		upgrade.Text = string.format("Luck %d ↑  $%g",state.Level,config.LuckCost(state.Level))
+		prestige.Text, leave.Visible = "Prestige "..state.Prestige, state.Mode == "Vault"
+		if not state.Location then
+			hint.Text = if state.Drone then "MAIN SHIFT  /  Дрон в поиске" else "MAIN SHIFT  •  Дрон за $"..config.DronePrice
+		elseif state.Scanned then
+			hint.Text = "Logged!  →  Red QUARANTINE EXIT"
+		elseif state.Hint then
+			hint.Text = state.Hint
+		elseif state.Number == 1 then
+			hint.Text = "01  •  Запомни этаж. Чисто → SAFE EXIT"
+		elseif state.Number == 2 then
+			hint.Text = "02  •  Что изменилось? Сканов "..state.Shots
+		else
+			hint.Text = (state.Number or "Vault").."  •  "..state.Location.."  /  Сканов "..state.Shots
+		end
+		if panel.Visible then renderMenu() end
+	end)
+	remote.Action:FireServer("Ready")
+	return HUD
+end
+
+return HUD
