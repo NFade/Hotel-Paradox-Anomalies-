@@ -1,0 +1,16 @@
+# macOS / Windows OS files
+.DS_Store
+Thumbs.db
+
+# Roblox Studio lock / autosave / local build artifacts
+*.rbxlx.lock
+*.rbxl.lock
+*.rbxl
+*.rbxlx
+
+# Wally installed packages (restored via `wally install`)
+Packages/
+ServerPackages/
+
+# Rojo generated sourcemap (restored via `rojo sourcemap`)
+sourcemap.json
