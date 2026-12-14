@@ -1,4 +1,5 @@
 local players = game:GetService("Players")
+local config = require(game:GetService("ReplicatedStorage").Shared.Configs.UpgradesConfig)
 local dataManager = require(script.Parent.DataManager)
 local shift = require(script.Parent.ShiftManager)
 local arrival = shift.Start()
@@ -37,6 +38,7 @@ local function equip(player, character)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
 	local hum = character:WaitForChild("Humanoid", 10)
 	if not root or not hum or player.Character ~= character or not character.Parent then return end
+	hum.WalkSpeed = config.WalkSpeed
 	character:PivotTo(arrival.CFrame + Vector3.new(0,3.5,0))
 	hum.Died:Connect(function()
 		if player.Character == character then shift.Reset(player, false) end

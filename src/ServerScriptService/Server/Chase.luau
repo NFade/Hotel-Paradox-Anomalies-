@@ -5,32 +5,50 @@ local config = require(shared.Configs.UpgradesConfig)
 local remotes = require(shared.Remotes)
 local Chase = {}
 
-local function flat(position, height)
-	return Vector3.new(position.X,height,position.Z)
+local function horizontal(offset)
+	return Vector3.new(offset.X,0,offset.Z)
 end
 
 function Chase.Start(player, room, caught)
 	local target = room.Target
-	local floor = target:GetPivot().Position.Y
+	local giant = room.Modifier and room.Modifier.Id == "Giant"
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = {target,player.Character}
+	params.FilterDescendantsInstances = {target, player.Character}
+	params.RespectCanCollide = true
 	local route, index, busy, closed = {}, 1, false, false
 	local nextPath, elapsed = 0, 0
-	local startTime = os.clock()
+	local lastGoal
+	local lift = Vector3.new(0,2.4,0)
+
+	local function ground(position, up, down)
+		local above = position + Vector3.new(0,up,0)
+		local result = workspace:Raycast(above, Vector3.new(0,-down,0), params)
+		return result and result.Normal.Y > 0.6 and result.Position + Vector3.new(0,0.12,0)
+	end
+
 	local function compute(from, goal)
 		if busy or os.clock() < nextPath then return end
-		nextPath, busy = os.clock()+0.55, true
+		if route[index] and lastGoal and (lastGoal-goal).Magnitude < 5 then return end
+		nextPath, busy = os.clock()+0.65, true
+		lastGoal = goal
 		task.spawn(function()
-			local path = pathfinding:CreatePath({AgentRadius=2, AgentHeight=7, AgentCanJump=false, WaypointSpacing=3})
-			local ok = pcall(function() path:ComputeAsync(from,goal) end)
-			if not closed and ok and path.Status == Enum.PathStatus.Success then
-				route, index = path:GetWaypoints(), 2
+			local path = pathfinding:CreatePath({
+				AgentRadius = if giant then 3 else 2,
+				AgentHeight = if giant then 10 else 7,
+				AgentCanJump = false,
+				WaypointSpacing = 4,
+			})
+			local ok = pcall(function() path:ComputeAsync(from+lift,goal+lift) end)
+			if not closed then
+				route = if ok and path.Status == Enum.PathStatus.Success then path:GetWaypoints() else {}
+				index = 2
 			end
 			path:Destroy()
 			busy = false
 		end)
 	end
+
 	local connection = run.Heartbeat:Connect(function(dt)
 		elapsed += dt
 		if elapsed < 0.05 or closed then return end
@@ -39,36 +57,41 @@ function Chase.Start(player, room, caught)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if not root then return end
 		local now = os.clock()
+		if room.OfferUntil or now < (room.StunnedUntil or 0) then return end
 		local pos = target:GetPivot().Position
-		local goal = flat(root.Position, floor)
+		local goal = ground(root.Position,0,9)
+		if not goal then return end
 		local offset = goal-pos
-		local visible = not workspace:Raycast(pos+Vector3.new(0,2,0),offset,params)
+		local visible = not workspace:Raycast(pos+lift,offset,params)
 		if not room.Triggered then
-			if room.Scanned or (now-startTime < 4 and (offset.Magnitude > 15 or not visible)) then return end
+			if room.Scanned or not visible or offset.Magnitude > 22 then return end
 			room.Triggered = now
 			remotes.Scare:FireClient(player,room.Serial)
 		end
-		if room.OfferUntil or now < (room.StunnedUntil or 0) then return end
 		if visible and offset.Magnitude < 3.2 and now-room.Triggered >= config.ReactionSeconds then
 			caught()
 			return
 		end
+
+		local direct = visible and math.abs(offset.Y) < 1.5
 		local destination = goal
-		if not visible then
-			local lift = Vector3.new(0,2,0)
-			compute(pos+lift,goal+lift)
-			while route[index] and (flat(route[index].Position,floor)-pos).Magnitude < 0.8 do index += 1 end
-			if not route[index] then return end
-			destination = flat(route[index].Position,floor)
-		else
+		if direct then
 			route = {}
+		else
+			while route[index] and horizontal(route[index].Position-pos).Magnitude < 0.85 do index += 1 end
+			compute(pos,goal)
+			if not route[index] then return end
+			destination = route[index].Position
 		end
-		local step = destination-pos
+		local step = horizontal(destination-pos)
 		if step.Magnitude < 0.01 then return end
-		local travel = math.min(step.Magnitude,delta*8.5)
-		if visible then travel = math.min(travel,math.max(0,offset.Magnitude-2.6)) end
-		local nextPos = pos + step.Unit*travel
-		if workspace:Raycast(pos+Vector3.new(0,2,0),nextPos-pos,params) then return end
+		local travel = math.min(step.Magnitude,delta*config.PursuerSpeed)
+		if direct then travel = math.min(travel,math.max(0,offset.Magnitude-2.6)) end
+		local nextPos = ground(pos+step.Unit*travel,0.95,2.3)
+		if not nextPos or workspace:Raycast(pos+lift,nextPos-pos,params) then
+			route = {}
+			return
+		end
 		target:PivotTo(CFrame.lookAt(nextPos,nextPos-step.Unit))
 	end)
 	return function()

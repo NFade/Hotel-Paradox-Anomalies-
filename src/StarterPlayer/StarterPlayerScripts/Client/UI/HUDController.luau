@@ -136,19 +136,19 @@ function HUD.Start()
 		end
 		stats.Text = string.format("$%g   •   Streak %d   •   Luck ×%.2f",state.Cash,state.Streak,state.Luck)
 		upgrade.Text = string.format("Luck %d ↑  $%g",state.Level,config.LuckCost(state.Level))
-		prestige.Text, leave.Visible = "Prestige "..state.Prestige, state.Mode == "Vault"
+		prestige.Text, leave.Visible = "Prestige "..state.Prestige, (state.Mode == "Vault" or state.Mode == "Preview")
 		if not state.Location then
 			hint.Text = if state.Drone then "MAIN SHIFT  /  Дрон в поиске" else "MAIN SHIFT  •  Дрон за $"..config.DronePrice
 		elseif state.Scanned then
 			hint.Text = "Logged!  →  Red QUARANTINE EXIT"
 		elseif state.Hint then
 			hint.Text = state.Hint
-		elseif state.Number == 1 then
+		elseif state.Onboarding == 1 then
 			hint.Text = "01  •  Запомни этаж. Чисто → SAFE EXIT"
-		elseif state.Number == 2 then
+		elseif state.Onboarding == 2 then
 			hint.Text = "02  •  Что изменилось? Сканов "..state.Shots
 		else
-			hint.Text = (state.Number or "Vault").."  •  "..state.Location.."  /  Сканов "..state.Shots
+			hint.Text = (state.Number or state.Mode).."  •  "..state.Location.."  /  Сканов "..state.Shots
 		end
 		if panel.Visible then renderMenu() end
 	end)

@@ -8,7 +8,7 @@ local store = ProfileStore.New(if studio then "HotelParadox_Studio_v1" else "Hot
 	Upgrades = { LuckLevel = 0, DroneUnlocked = false, DroneSpeedLevel = 0, DroneLuckLevel = 0 },
 	Index = { Anomalies = {}, Locations = {}, EquippedTitle = "", EquippedShowcaseId = "" },
 	Vault = { MaxSlots = 3, Doors = {}, FirstStarted = false },
-	LastLogoutUnix = 0, MockExtraScan = false,
+	LastLogoutUnix = 0, MockExtraScan = false, CompletedFirstOnboarding = false,
 })
 local sessions = {}
 local DataManager = {}
@@ -35,6 +35,10 @@ function DataManager.Load(player, onLoaded)
 		return
 	end
 	if player.UserId > 0 then profile:AddUserId(player.UserId) end
+	-- Players who already cleared the opening rooms in 3.2 keep that progress.
+	if profile.Data.CompletedFirstOnboarding == nil and (profile.Data.BestStreak or 0) >= 2 then
+		profile.Data.CompletedFirstOnboarding = true
+	end
 	profile:Reconcile()
 	local data = profile.Data
 	data.Vault.MaxSlots = progression.Slots(data.Prestige)

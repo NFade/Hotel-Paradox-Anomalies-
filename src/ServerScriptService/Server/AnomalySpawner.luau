@@ -3,9 +3,9 @@ for _, entry in require(game:GetService("ReplicatedStorage").Shared.Configs.Anom
 	anomalies[entry.Id] = require(script.Parent.Anomalies[entry.Id])
 end
 
-local function applyModifier(model, id)
+local function applyModifier(model, id, hazard)
 	if id == "Giant" then
-		model:ScaleTo(1.55)
+		model:ScaleTo(if hazard then 1.42 else 1.55)
 	elseif id == "Phantom" then
 		for _, p in model:GetChildren() do
 			p.Transparency = 0.5
@@ -24,21 +24,24 @@ end
 local Spawner = {}
 function Spawner.Spawn(room, player, rng)
 	local anchors = room.Model.AnomalyAnchor:GetChildren()
-	local candidates = {}
+	local preferred = {}
 	for _, marker in anchors do
-		if not room.Anomaly.Bedroom or marker:GetAttribute("Entrance") then
-			table.insert(candidates,marker)
+		local kind = marker:GetAttribute("Kind")
+		if kind and room.Anomaly.PreferredZones and room.Anomaly.PreferredZones[kind] then
+			table.insert(preferred, marker)
 		end
 	end
-	if #candidates == 0 then candidates = anchors end
-	local anchor = if room.Number == 2 then room.Model.AnomalyAnchor.Near else candidates[rng:NextInteger(1,#candidates)]
+	local candidates = if #preferred > 0 and rng:NextNumber() < 0.68 then preferred else anchors
+	local anchor = room.PreviewAnchor and room.Model.AnomalyAnchor:FindFirstChild(room.PreviewAnchor)
+	if room.Onboarding == 2 then anchor = room.Model.AnomalyAnchor.Near end
+	anchor = anchor or candidates[rng:NextInteger(1,#candidates)]
 	room.Zone = anchor:GetAttribute("Zone") or "коридор"
 	local cleanup = anomalies[room.Anomaly.Id].Spawn({
 		RoomModel = room.Model, AnchorPoints = anchors, Players = {player},
 		Anchor = anchor, ModifierId = room.Modifier.Id,
 	})
 	local target = room.Model.Anomaly
-	applyModifier(target, room.Modifier.Id)
+	applyModifier(target, room.Modifier.Id, room.Anomaly.Hazard)
 	return target, cleanup
 end
 

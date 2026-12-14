@@ -47,10 +47,10 @@ return function(hud, box, bar)
 		if pending then
 			hud.Panel.Visible = false
 			timer.Text = string.format("Промах  •  %.1f с  •  TEST без списания",s.Retry-now)
-			retry.Visible,pass.Visible = not s.UsedRetry,not s.Pass
+			retry.Visible,pass.Visible = not s.UsedRetry,not s.Pass and s.Mode ~= "Preview"
 		end
 		local inRoom = s.Location ~= nil and not pending and not hud.Panel.Visible
-		extract.Visible = inRoom and s.Mode ~= "Vault"
+		extract.Visible = inRoom and s.Number ~= nil and s.Mode ~= "Preview"
 		extract.Text = (if s.Extract then "✓ " else "○ ").."В лобби после комнаты"
 		extract.BackgroundColor3 = Color3.fromHex(if s.Extract then mint else "D6DCEA")
 		hint.Visible = inRoom and s.Mock and not s.Scanned and not s.Hint

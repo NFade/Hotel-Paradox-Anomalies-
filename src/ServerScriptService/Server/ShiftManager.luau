@@ -2,6 +2,8 @@ local shared = game:GetService("ReplicatedStorage").Shared
 local remotes = require(shared.Remotes)
 local config = require(shared.Configs.UpgradesConfig)
 local rarity = require(shared.Configs.RarityConfig)
+local locations = require(shared.Configs.LocationsConfig)
+local anomalies = require(shared.Configs.AnomaliesConfig)
 local roll = require(shared.Utils.WeightedRoll)
 local dataManager = require(script.Parent.DataManager)
 local progression = require(script.Parent.Progression)
@@ -33,7 +35,8 @@ function Shift.Update(player)
 		Cash = data.Cash, XP = data.XP, Level = data.Upgrades.LuckLevel, Prestige = data.Prestige,
 		Streak = session.Streak, Luck = luck(session), Index = data.Index, Timers = vault.Timers(data),
 		Location = room and room.Location.Name, Scanned = room and room.Scanned,
-		Number = room and room.Number, Mode = room and room.Mode, Serial = session.Serial,
+		Number = room and room.Number, Onboarding = room and room.Onboarding,
+		Mode = room and room.Mode, Serial = session.Serial,
 		Shots = room and room.Shots, Retry = room and room.OfferUntil,
 		UsedRetry = room and room.UsedRetry, Extract = room and room.Extract,
 		Hint = room and room.Hint, Pass = market.HasPass(data), Mock = studio,
@@ -102,23 +105,30 @@ function Shift.Reset(player, teleport, keepStreak)
 	Shift.Update(player)
 end
 
-local function nextRoom(player, session, mode, vaultSlot, location, anomaly, modifier, number)
+local function nextRoom(player, session, mode, vaultSlot, location, anomaly, modifier, number, onboarding, previewAnchor)
 	local data = session.Data
-	if not vaultSlot then
-		number = number or 1
-		location, anomaly, modifier = roll.Next(rng, luck(session), mode == "Hard", number)
+	if not location then
+		if not number then
+			number = 1
+			if mode == "Main" and session.Streak == 0 and not data.CompletedFirstOnboarding then
+				onboarding = 1
+			end
+		end
+		if onboarding then
+			location, anomaly, modifier = roll.Onboarding(onboarding)
+		else
+			location, anomaly, modifier = roll.Next(rng, luck(session), mode == "Hard")
+		end
 	end
-	local slot = runs[player] and runs[player].Slot or 1
-	if not runs[player] then
-		while slots[slot] do slot += 1 end
-	end
+	local slot = 1
+	while slots[slot] do slot += 1 end
 	session.Serial = (session.Serial or 0) + 1
 	local model = builder.Create(modules, location, slot, session.Serial%2 == 1)
 	model.Name = "Run_" .. player.UserId
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local room = {
 		Mode = mode, Model = model, Location = location, Anomaly = anomaly, Modifier = modifier,
-		Slot = slot, Vault = vaultSlot, Number = number, Scanned = false, NextScan = 0,
+		Slot = slot, Vault = vaultSlot, Number = number, Onboarding = onboarding, PreviewAnchor = previewAnchor, Scanned = false, NextScan = 0,
 		Serial = session.Serial, Shots = if market.HasPass(data) then 2 else 1,
 	}
 	if anomaly then room.Target, room.Cleanup = spawner.Spawn(room, player, rng) end
@@ -137,8 +147,12 @@ local function nextRoom(player, session, mode, vaultSlot, location, anomaly, mod
 				return
 			end
 			if safe and anomaly then
-				Shift.Reset(player, true)
-				toast(player, "Wrong exit  /  Streak lost", "FF697D")
+				Shift.Reset(player, true, mode == "Preview")
+				toast(player, if mode == "Preview" then "TEST / Wrong exit" else "Wrong exit  /  Streak lost", "FF697D")
+				return
+			end
+			if mode == "Preview" then
+				Shift.Reset(player, true, true)
 				return
 			end
 			-- Clear ownership before the award so queued touches cannot pay twice.
@@ -149,11 +163,14 @@ local function nextRoom(player, session, mode, vaultSlot, location, anomaly, mod
 				Shift.Reset(player, true, true)
 			else
 				session.Streak += 1
+				if onboarding == 2 or data.BestStreak >= 2 then
+					data.CompletedFirstOnboarding = true
+				end
 				vault.Advance(data, os.time())
 				if room.Extract then
 					Shift.Reset(player,true,true)
 				else
-					nextRoom(player, session, mode, nil, nil, nil, nil, number+1)
+					nextRoom(player, session, mode, nil, nil, nil, nil, number+1, if onboarding == 1 then 2 else nil)
 				end
 			end
 			local bonus = if anomaly and anomaly.Hazard then "Hazard +50%   /   " else ""
@@ -168,8 +185,8 @@ local function nextRoom(player, session, mode, vaultSlot, location, anomaly, mod
 	if anomaly and anomaly.Hazard then
 		room.StopChase = chase.Start(player,room,function()
 			if runs[player] ~= room then return end
-			Shift.Reset(player,true)
-			toast(player,"Вас догнали  /  Серия сброшена","FF637C")
+			Shift.Reset(player,true,mode == "Preview")
+			toast(player,if mode == "Preview" then "TEST / Вас догнали" else "Вас догнали  /  Серия сброшена","FF637C")
 		end)
 	end
 	Shift.Update(player)
@@ -257,18 +274,18 @@ local function scan(player, session, serial, hit, origin, direction)
 		room.Shots -= 1
 		if room.Shots > 0 then
 			toast(player,"Промах  /  Остался один скан")
-		elseif studio and (not room.UsedRetry or not market.HasPass(session.Data)) then
+		elseif studio and (not room.UsedRetry or (room.Mode ~= "Preview" and not market.HasPass(session.Data))) then
 			local deadline = workspace:GetServerTimeNow()+config.RetrySeconds
 			room.OfferUntil = deadline
 			task.delay(config.RetrySeconds,function()
 				if runs[player] == room and room.OfferUntil == deadline then
-					Shift.Reset(player,true)
-					toast(player,"Сканы закончились  /  Серия сброшена","FF637C")
+					Shift.Reset(player,true,room.Mode == "Preview")
+					toast(player,if room.Mode == "Preview" then "TEST / Сканы закончились" else "Сканы закончились  /  Серия сброшена","FF637C")
 				end
 			end)
 		else
-			Shift.Reset(player,true)
-			toast(player,"Сканы закончились  /  Серия сброшена","FF637C")
+			Shift.Reset(player,true,room.Mode == "Preview")
+			toast(player,if room.Mode == "Preview" then "TEST / Сканы закончились" else "Сканы закончились  /  Серия сброшена","FF637C")
 			return
 		end
 		Shift.Update(player)
@@ -285,7 +302,7 @@ local function scan(player, session, serial, hit, origin, direction)
 	local anomaly, modifier = room.Anomaly, room.Modifier
 	local sample = room.Vault and session.Data.Vault.Doors[tostring(room.Vault)]
 	local fresh = false
-	if not sample or not sample.Logged then
+	if room.Mode ~= "Preview" and (not sample or not sample.Logged) then
 		fresh = progression.Log(session.Data, anomaly, modifier)
 		if sample then sample.Logged = true end
 	end
@@ -293,6 +310,27 @@ local function scan(player, session, serial, hit, origin, direction)
 	Shift.Update(player)
 	toast(player, (if anomaly.Hazard then "Оглушён 3,5 с  /  " elseif fresh then "NEW  /  " else "")..anomaly.Tier.."  •  "..prefix..anomaly.Name,
 		rarity.Anomalies[anomaly.Tier].Color)
+end
+
+-- Call from Studio's server Command Bar while in the lobby.
+function Shift.Preview(player, locationId, anomalyId, anchorName)
+	assert(studio, "Floor preview is Studio-only")
+	local session = dataManager.Get(player)
+	assert(session and living(player) and not runs[player], "Start a Play test and wait in the lobby")
+	for _, location in locations do
+		if location.Id ~= locationId then continue end
+		local anchors = modules[locationId].AnomalyAnchor
+		assert(anchorName == nil or anchors:FindFirstChild(anchorName), "Unknown AnomalyAnchor for this floor")
+		for _, anomaly in anomalies do
+			local eligible = rarity.Anomalies[anomaly.Tier].Rank >= rarity.Anomalies[rarity.Locations[location.Tier].Min].Rank
+			if eligible and (anomalyId == nil or anomaly.Id == anomalyId) then
+				nextRoom(player, session, "Preview", nil, location, anomaly, rarity.Modifiers[1], nil, nil, anchorName)
+				return
+			end
+		end
+		error("Anomaly is unavailable at the requested floor tier")
+	end
+	error("Unknown floor ID: "..tostring(locationId))
 end
 
 function Shift.Start()
@@ -329,6 +367,7 @@ function Shift.Start()
 			Shift.Update(player)
 		elseif action == "Mock" then
 			local product, serial, slot = ...
+			if room and room.Mode == "Preview" and product == "Extra" then return end
 			local result = market.Mock(session.Data,room,product,serial,slot,workspace:GetServerTimeNow())
 			if result then
 				Shift.Update(player)
@@ -336,7 +375,7 @@ function Shift.Start()
 			end
 		elseif action == "Luck" then
 			upgrade(player, session)
-		elseif action == "Leave" and room and room.Vault then
+		elseif action == "Leave" and room and (room.Vault or room.Mode == "Preview") then
 			Shift.Reset(player, true, true)
 		elseif action == "Prestige" then
 			if runs[player] then
