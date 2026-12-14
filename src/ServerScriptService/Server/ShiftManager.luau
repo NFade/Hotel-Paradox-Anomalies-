@@ -312,9 +312,7 @@ local function scan(player, session, serial, hit, origin, direction)
 		rarity.Anomalies[anomaly.Tier].Color)
 end
 
--- Call from Studio's server Command Bar while in the lobby.
-function Shift.Preview(player, locationId, anomalyId, anchorName)
-	assert(studio, "Floor preview is Studio-only")
+local function previewFloor(player, locationId, anomalyId, anchorName)
 	local session = dataManager.Get(player)
 	assert(session and living(player) and not runs[player], "Start a Play test and wait in the lobby")
 	for _, location in locations do
@@ -333,6 +331,14 @@ function Shift.Preview(player, locationId, anomalyId, anchorName)
 	error("Unknown floor ID: "..tostring(locationId))
 end
 
+-- Command Bar uses a separate require cache from the running game scripts.
+function Shift.Preview(player, locationId, anomalyId, anchorName)
+	assert(studio, "Floor preview is Studio-only")
+	local preview = game:GetService("ServerStorage"):FindFirstChild("HotelFloorPreview")
+	assert(preview, "Start a Play test and switch to the server")
+	return preview:Invoke(player, locationId, anomalyId, anchorName)
+end
+
 function Shift.Start()
 	modules = builder.Prepare()
 	world = Instance.new("Folder")
@@ -340,6 +346,12 @@ function Shift.Start()
 	arrival = require(script.Parent.LobbyBuilder)(world, interact)
 	world.Lobby.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	world.Parent = workspace
+	if studio then
+		local preview = Instance.new("BindableFunction")
+		preview.Name = "HotelFloorPreview"
+		preview.OnInvoke = previewFloor
+		preview.Parent = game:GetService("ServerStorage")
+	end
 	remotes.Action.OnServerEvent:Connect(function(player, action, ...)
 		local session = dataManager.Get(player)
 		if not session then
