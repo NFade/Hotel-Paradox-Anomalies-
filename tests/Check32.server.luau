@@ -166,6 +166,14 @@ for _, theme in themesConfig.List do
 	local model = builder.Generate(loc, 7, theme, { Straight = true })
 	assert(model:GetAttribute("ThemeId") == theme.Id)
 	assert(model.PrimaryPart:FindFirstChild("ThemeAmbience"))
+	if theme.Id ~= "Classic" then
+		assert(model:FindFirstChild("DefaultPainting", true) == nil, "DefaultPainting leaked in theme " .. theme.Id)
+	end
+	for _, desc in model:GetDescendants() do
+		if desc.Name == "FloorPlaque" then
+			assert(desc.Position.Y < 11, "Unexpected floating Level 2 FloorPlaque")
+		end
+	end
 	model:Destroy()
 end
 assert(goldenKey.Chance(1, themesConfig.ById.Classic) < goldenKey.Chance(6, themesConfig.ById.Inferno))

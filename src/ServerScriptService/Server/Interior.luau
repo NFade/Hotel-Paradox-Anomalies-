@@ -71,7 +71,7 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag)
 		make("Screen", V(0.1,3.25,5.5), CF(9.7,6,8), "25354E", Enum.Material.Glass)
 	end
 	tableLamp(make,7.4,2.85,5.6)
-	painting(model,frame*CF(-6.6,7.3,20.33),location.Carpet,segmentTag)
+	Interior.Painting(model,frame*CF(-6.6,7.3,20.33),location.Carpet,segmentTag)
 	parts.Light(make("Pendant",V(3,0.45,3),CF(0,9.55,6),"D3B68E",neon),17,0.78)
 	local zone = "номер "..id
 	Interior.Anchor(anchors,id,frame*CF(0,0.1,11)*angle(0,math.pi,0),zone,"Bedroom",id)
@@ -179,10 +179,14 @@ function Interior.Corridor(model, location, frame, anchors, level)
 	end
 end
 
-function Interior.Painting(model, frame, accent)
-	local anchor = parts.Marker(model, "PaintingAnchor", frame)
+function Interior.Painting(model, frame, accent, segmentTag)
+	local container = Instance.new("Folder")
+	container.Name = "DefaultPainting"
+	container.Parent = model
+	local anchor = parts.Marker(container, "PaintingAnchor", frame)
 	anchor:SetAttribute("ThemeProp", "Painting")
-	painting(model, frame, accent)
+	anchor:SetAttribute("ReplaceContainer", true)
+	painting(container, frame, accent, segmentTag)
 end
 
 function Interior.AtriumReception(model, location, anchors, origin)
@@ -208,8 +212,8 @@ function Interior.AtriumReception(model, location, anchors, origin)
 	anchor:SetAttribute("Level", 1)
 end
 
-function Interior.AtriumLounge(model, location, anchors, origin)
-	local make = furniture(model, origin)
+function Interior.AtriumLounge(model, location, anchors, origin, segmentTag)
+	local make = furniture(model, origin, segmentTag)
 	-- Strictly tucked against guaranteed-closed E wall (x in [6.2, 10.8], wall inner face at x = 11.0).
 	make("SofaBack", V(0.7,2.3,6.8), CF(10.45,1.15,0), location.Carpet, Enum.Material.Fabric):SetAttribute("ThemeRole", "Carpet")
 	make("Sofa", V(2.3,1.5,6.8), CF(8.95,0.75,0), location.Carpet, Enum.Material.Fabric):SetAttribute("ThemeRole", "Carpet")
@@ -217,7 +221,7 @@ function Interior.AtriumLounge(model, location, anchors, origin)
 		make("Armrest", V(2.3,1.95,0.55), CF(8.95,0.975,offset), walnut, wood)
 	end
 	-- Painting GiltFrame depth is 0.24; x = 10.88 puts back face flush at 11.0 facing -X.
-	Interior.Painting(model, origin*CF(10.88,6.1,0)*angle(0,math.pi/2,0), location.Carpet)
+	Interior.Painting(model, origin*CF(10.88,6.1,0)*angle(0,math.pi/2,0), location.Carpet, segmentTag)
 	make("CoffeeTable", V(1.4,0.22,3.6), CF(6.9,1.55,0), walnut, wood)
 	make("Pedestal", V(0.65,1.44,0.65), CF(6.9,0.72,0), brass, metal):SetAttribute("ThemeRole", "Trim")
 	local anchor = Interior.Anchor(anchors, "UpperLevel", origin*CF(-1.5,0.1,0)*angle(0,math.pi,0), "гостиная", "UpperLevel")

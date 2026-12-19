@@ -275,7 +275,7 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 				local decorAnchor = parts.Marker(model, "WallLampSlot", fFace * CF(-3.2, 6.2, 0.55) * angle(0, math.pi, 0))
 				tagProp(decorAnchor, "WallLamp")
 				if not cell.IsAtrium or level == 2 then
-					interior.Painting(model, fFace * CF(1.6, 6.0, 0.62) * angle(0, math.pi, 0), location.Carpet)
+					interior.Painting(model, fFace * CF(1.6, 6.0, 0.62) * angle(0, math.pi, 0), location.Carpet, cellTag)
 				end
 			end
 		end
@@ -284,12 +284,12 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 	-- Special cell interiors & anchors.
 	if cell.IsAtrium and level == 1 then
 		interior.AtriumReception(model, location, anchors, center)
-		local plaque = block(model, "FloorPlaque", V(11, 1.4, 0.35), center * CF(0, 8.9, -10.75) * angle(0, math.pi, 0), "242135", nil, nil, cellTag)
-		parts.Label(plaque, "1  /  " .. location.Name, "FFE5B5")
+		if cell.Edges.N then
+			local plaque = block(model, "FloorPlaque", V(11, 1.4, 0.35), center * CF(0, 8.9, -10.75) * angle(0, math.pi, 0), "242135", nil, nil, cellTag)
+			parts.Label(plaque, "1  /  " .. location.Name, "FFE5B5")
+		end
 	elseif cell.IsAtrium and level == 2 then
-		interior.AtriumLounge(model, location, anchors, center)
-		local plaque = block(model, "FloorPlaque", V(11, 1.4, 0.35), center * CF(0, 8.9, -10.75) * angle(0, math.pi, 0), "242135", nil, nil, cellTag)
-		parts.Label(plaque, "2  /  " .. location.Name, "FFE5B5")
+		interior.AtriumLounge(model, location, anchors, center, cellTag)
 	end
 
 	if cell.IsStair and level == 1 then

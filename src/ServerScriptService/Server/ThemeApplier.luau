@@ -300,22 +300,32 @@ function ThemeApplier.Apply(roomModel, theme)
 	end
 
 	-- Layer 2: replace/augment tagged props (using Assets/Themes/<Id>/<PropType> when present).
+	local function removeOriginal(part)
+		if part:GetAttribute("ReplaceContainer") and part.Parent and part.Parent.Name == "DefaultPainting" then
+			part.Parent:Destroy()
+		elseif part.Parent then
+			part:Destroy()
+		end
+	end
 	for _, target in propTargets do
 		local p, propType = target.Part, target.Type
-		if theme.Id ~= "Classic" and tryCustomAsset(theme.Id, propType, decorFolder, p.CFrame) then
-			if propType == "WallLamp" or propType == "Painting" then
-				p.Transparency = 1
+		local cf = p.CFrame
+		if theme.Id ~= "Classic" and tryCustomAsset(theme.Id, propType, decorFolder, cf) then
+			if propType == "WallLamp" or propType == "Painting" or propType == "CeilingDecor" then
+				removeOriginal(p)
 			end
 			continue
 		end
 		if propType == "WallLamp" and theme.Id ~= "Classic" then
-			buildWallLamp(decorFolder, p.CFrame, theme)
+			buildWallLamp(decorFolder, cf, theme)
 		elseif propType == "Painting" and theme.Id ~= "Classic" then
-			buildPaintingReplacement(decorFolder, p.CFrame, theme)
+			removeOriginal(p)
+			buildPaintingReplacement(decorFolder, cf, theme)
 		elseif propType == "CeilingDecor" then
-			buildCeilingDecor(decorFolder, p.CFrame, theme)
+			if theme.Id == "Golden" then removeOriginal(p) end
+			buildCeilingDecor(decorFolder, cf, theme)
 		elseif propType == "CornerDecor" then
-			buildCornerDecor(decorFolder, p.CFrame, theme)
+			buildCornerDecor(decorFolder, cf, theme)
 		end
 	end
 
