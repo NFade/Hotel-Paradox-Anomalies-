@@ -3,9 +3,11 @@ for _, entry in require(game:GetService("ReplicatedStorage").Shared.Configs.Anom
 	anomalies[entry.Id] = require(script.Parent.Anomalies[entry.Id])
 end
 
-local function applyModifier(model, id, hazard)
+local function applyModifier(model, id)
 	if id == "Giant" then
-		model:ScaleTo(if hazard then 1.42 else 1.55)
+		-- Keep a clear head under the 7.9 stud lintel and 9.4 stud lamps.
+		local scales = { ThirteenthHour = 1.3, Pursuer = 1.06, InvertedChair = 1.15, ExtraDoor = 1.12, Ghost = 1.2, Entity = 1.12, FaultyLight = 1.36 }
+		model:ScaleTo(scales[model.Name] or 1.5)
 	elseif id == "Phantom" then
 		for _, p in model:GetChildren() do
 			p.Transparency = 0.5
@@ -21,28 +23,43 @@ local function applyModifier(model, id, hazard)
 	end
 end
 
+local function choose(available, item, level, rng)
+	local candidates, preferred = {}, {}
+	for _, marker in available do
+		if item.AnchorName then
+			if marker.Name == item.AnchorName then return marker end
+			continue
+		end
+		if level and marker:GetAttribute("Level") ~= level then continue end
+		table.insert(candidates,marker)
+		local zones = item.Anomaly.PreferredZones
+		if zones and zones[marker:GetAttribute("Kind")] then table.insert(preferred,marker) end
+	end
+	assert(#candidates > 0, "Missing or duplicate anomaly anchor")
+	local pool = if #preferred > 0 and rng:NextNumber() < 0.68 then preferred else candidates
+	return pool[rng:NextInteger(1,#pool)]
+end
+
 local Spawner = {}
 function Spawner.Spawn(room, player, rng)
-	local anchors = room.Model.AnomalyAnchor:GetChildren()
-	local preferred = {}
-	for _, marker in anchors do
-		local kind = marker:GetAttribute("Kind")
-		if kind and room.Anomaly.PreferredZones and room.Anomaly.PreferredZones[kind] then
-			table.insert(preferred, marker)
-		end
+	local available = room.Model.AnomalyAnchor:GetChildren()
+	local targets = Instance.new("Folder")
+	targets.Name = "Anomalies"
+	targets.Parent = room.Model
+	for index, item in room.Encounters do
+		-- Split the first pair across floors. Previews can pin both anchors.
+		local level = if index == 2 then 3-room.Encounters[1].Level else nil
+		local anchor = choose(available,item,level,rng)
+		table.remove(available,table.find(available,anchor))
+		item.Level = anchor:GetAttribute("Level")
+		item.Zone = anchor:GetAttribute("Zone")
+		item.Target, item.Cleanup = anomalies[item.Anomaly.Id].Spawn({
+			RoomModel = targets, AnchorPoints = available, Players = {player},
+			Anchor = anchor, ModifierId = item.Modifier.Id,
+		})
+		applyModifier(item.Target,item.Modifier.Id)
+		if item.Anomaly.Hazard then room.Hazard = item end
 	end
-	local candidates = if #preferred > 0 and rng:NextNumber() < 0.68 then preferred else anchors
-	local anchor = room.PreviewAnchor and room.Model.AnomalyAnchor:FindFirstChild(room.PreviewAnchor)
-	if room.Onboarding == 2 then anchor = room.Model.AnomalyAnchor.Near end
-	anchor = anchor or candidates[rng:NextInteger(1,#candidates)]
-	room.Zone = anchor:GetAttribute("Zone") or "коридор"
-	local cleanup = anomalies[room.Anomaly.Id].Spawn({
-		RoomModel = room.Model, AnchorPoints = anchors, Players = {player},
-		Anchor = anchor, ModifierId = room.Modifier.Id,
-	})
-	local target = room.Model.Anomaly
-	applyModifier(target, room.Modifier.Id, room.Anomaly.Hazard)
-	return target, cleanup
 end
 
 return Spawner

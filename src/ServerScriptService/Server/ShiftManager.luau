@@ -34,7 +34,8 @@ function Shift.Update(player)
 	remotes.Update:FireClient(player, {
 		Cash = data.Cash, XP = data.XP, Level = data.Upgrades.LuckLevel, Prestige = data.Prestige,
 		Streak = session.Streak, Luck = luck(session), Index = data.Index, Timers = vault.Timers(data),
-		Location = room and room.Location.Name, Scanned = room and room.Scanned,
+		Location = room and room.Location.Name, Scanned = room and room.Found > 0,
+		Found = room and room.Found, Complete = room and room.Found > 0 and room.Found == #room.Encounters,
 		Number = room and room.Number, Onboarding = room and room.Onboarding,
 		Mode = room and room.Mode, Serial = session.Serial,
 		Shots = room and room.Shots, Retry = room and room.OfferUntil,
@@ -76,7 +77,7 @@ local function removeRoom(player)
 	if not room then return end
 	runs[player] = nil
 	if room.StopChase then room.StopChase() end
-	if room.Cleanup then room.Cleanup() end
+	for _, item in room.Encounters do item.Cleanup() end
 	room.Model:Destroy()
 	slots[room.Slot] = nil
 end
@@ -105,48 +106,54 @@ function Shift.Reset(player, teleport, keepStreak)
 	Shift.Update(player)
 end
 
-local function nextRoom(player, session, mode, vaultSlot, location, anomaly, modifier, number, onboarding, previewAnchor)
+local function nextRoom(player, session, mode, vaultSlot, location, encounters, number, onboarding)
 	local data = session.Data
 	if not location then
 		if not number then
 			number = 1
-			if mode == "Main" and session.Streak == 0 and not data.CompletedFirstOnboarding then
-				onboarding = 1
+			if mode == "Main" and not data.CompletedFirstOnboarding then
+				onboarding = if data.SeenCleanIntro or data.CleanRooms >= 2 then 2 else 1
 			end
 		end
 		if onboarding then
-			location, anomaly, modifier = roll.Onboarding(onboarding)
+			local intro, anomaly, modifier = roll.Onboarding(onboarding)
+			location = intro
+			encounters = if anomaly then {{Anomaly = anomaly, Modifier = modifier, AnchorName = "Near"}} else {}
 		else
-			location, anomaly, modifier = roll.Next(rng, luck(session), mode == "Hard")
+			location, encounters = roll.Next(rng, luck(session), mode == "Hard", data.CleanRooms)
 		end
 	end
 	local slot = 1
 	while slots[slot] do slot += 1 end
 	session.Serial = (session.Serial or 0) + 1
-	local model = builder.Create(modules, location, slot, session.Serial%2 == 1)
+	local model = builder.Create(modules, location, slot, session.Serial%2 == 1, player)
 	model.Name = "Run_" .. player.UserId
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local room = {
-		Mode = mode, Model = model, Location = location, Anomaly = anomaly, Modifier = modifier,
-		Slot = slot, Vault = vaultSlot, Number = number, Onboarding = onboarding, PreviewAnchor = previewAnchor, Scanned = false, NextScan = 0,
+		Mode = mode, Model = model, Location = location, Encounters = encounters, Found = 0,
+		Slot = slot, Vault = vaultSlot, Number = number, Onboarding = onboarding, NextScan = 0,
 		Serial = session.Serial, Shots = if market.HasPass(data) then 2 else 1,
 	}
-	if anomaly then room.Target, room.Cleanup = spawner.Spawn(room, player, rng) end
+	spawner.Spawn(room, player, rng)
+	if mode == "Main" or mode == "Hard" then
+		data.CleanRooms = if #encounters == 0 then data.CleanRooms+1 else 0
+		if onboarding == 1 then data.SeenCleanIntro = true end
+	end
 
 	local function bind(door, safe)
 		door.Touched:Connect(function(hit)
 			if runs[player] ~= room or not player.Character or not hit:IsDescendantOf(player.Character) then return end
 			local root = living(player)
 			if not root or (root.Position-door.Position).Magnitude > 9 or not dataManager.Get(player) then return end
-			if room.OfferUntil then return end
-			if not safe and not room.Scanned then
+			if room.OfferUntil or math.abs(root.Position.X-door.Position.X) > 2.4 then return end
+			if not safe and room.Found == 0 then
 				if not room.Warned then
 					room.Warned = true
 					toast(player, "Locked  /  Scan an anomaly first")
 				end
 				return
 			end
-			if safe and anomaly then
+			if safe and #encounters > 0 then
 				Shift.Reset(player, true, mode == "Preview")
 				toast(player, if mode == "Preview" then "TEST / Wrong exit" else "Wrong exit  /  Streak lost", "FF697D")
 				return
@@ -170,10 +177,10 @@ local function nextRoom(player, session, mode, vaultSlot, location, anomaly, mod
 				if room.Extract then
 					Shift.Reset(player,true,true)
 				else
-					nextRoom(player, session, mode, nil, nil, nil, nil, number+1, if onboarding == 1 then 2 else nil)
+					nextRoom(player, session, mode, nil, nil, nil, number+1, if onboarding == 1 then 2 else nil)
 				end
 			end
-			local bonus = if anomaly and anomaly.Hazard then "Hazard +50%   /   " else ""
+			local bonus = if room.FirstFound and room.FirstFound.Anomaly.Hazard then "Hazard +50%   /   " else ""
 			toast(player, bonus.."+ $"..cash.."   /   +"..config.BaseXP.." XP", "76FFD8")
 		end)
 	end
@@ -182,7 +189,7 @@ local function nextRoom(player, session, mode, vaultSlot, location, anomaly, mod
 	slots[slot], runs[player] = true, room
 	model.Parent = world
 	move(player, model.EntryPivot.CFrame)
-	if anomaly and anomaly.Hazard then
+	if room.Hazard then
 		room.StopChase = chase.Start(player,room,function()
 			if runs[player] ~= room then return end
 			Shift.Reset(player,true,mode == "Preview")
@@ -224,7 +231,7 @@ local function interact(player, part, id)
 	elseif type(id) == "number" then
 		local status, loc, anomaly, modifier = vault.Use(session.Data, id, os.time())
 		if status == "Ready" and loc and anomaly and modifier then
-			nextRoom(player, session, "Vault", id, loc, anomaly, modifier)
+			nextRoom(player, session, "Vault", id, loc, {{Anomaly = anomaly, Modifier = modifier}})
 		else
 			local messages = {
 				Locked = "Requires Prestige "..config.VaultRequirements[id],
@@ -245,9 +252,16 @@ local function validVector(v)
 end
 
 local function hitTarget(player, room, hit, origin, direction)
-	if not room.Target or typeof(hit) ~= "Instance" or not hit:IsA("BasePart")
-		or not hit:IsDescendantOf(room.Target) or not hit:GetAttribute("TargetAnomalyPart")
+	if typeof(hit) ~= "Instance" or not hit:IsA("BasePart") or not hit:GetAttribute("TargetAnomalyPart")
 		or not validVector(origin) or not validVector(direction) or direction.Magnitude < 0.001 then return false end
+	local item
+	for _, candidate in room.Encounters do
+		if hit:IsDescendantOf(candidate.Target) then
+			item = candidate
+			break
+		end
+	end
+	if not item then return false end
 	local head = player.Character:FindFirstChild("Head")
 	if not head or (origin-head.Position).Magnitude > 18 then return false end
 	local params = RaycastParams.new()
@@ -255,25 +269,29 @@ local function hitTarget(player, room, hit, origin, direction)
 	params.FilterDescendantsInstances = {player.Character}
 	local shot = workspace:Raycast(origin, direction.Unit * (config.ScanDistance+18), params)
 	-- The pursuer moves between the client frame and the server tick.
-	if not shot or not shot.Instance:IsDescendantOf(room.Target) then return false end
+	if not shot or not shot.Instance:IsDescendantOf(item.Target) then return false end
 	local line = shot.Position-head.Position
 	if line.Magnitude > config.ScanDistance or line.Magnitude < 0.001 then return false end
 	local check = workspace:Raycast(head.Position, line.Unit*(line.Magnitude+0.3), params)
-	return check and check.Instance:IsDescendantOf(room.Target)
+	return check and check.Instance:IsDescendantOf(item.Target) and item
 end
 
 local function scan(player, session, serial, hit, origin, direction)
 	local room = runs[player]
-	if not room or room.Serial ~= serial or room.Scanned or room.Shots <= 0 or os.clock() < room.NextScan or not living(player) then return end
+	if not room or room.Serial ~= serial or (room.Found > 0 and room.Found == #room.Encounters) or room.Shots <= 0 or os.clock() < room.NextScan or not living(player) then return end
 	if not player.Character:FindFirstChild("Scanner") then
 		toast(player, "Equip the scanner")
 		return
 	end
 	room.NextScan = os.clock()+0.4
-	if not hitTarget(player, room, hit, origin, direction) then
+	local item = hitTarget(player, room, hit, origin, direction)
+	if item and item.Found then return end
+	if not item then
 		room.Shots -= 1
 		if room.Shots > 0 then
 			toast(player,"Промах  /  Остался один скан")
+		elseif room.Found > 0 then
+			toast(player,"Сканы закончились  /  QUARANTINE EXIT открыт")
 		elseif studio and (not room.UsedRetry or (room.Mode ~= "Preview" and not market.HasPass(session.Data))) then
 			local deadline = workspace:GetServerTimeNow()+config.RetrySeconds
 			room.OfferUntil = deadline
@@ -292,23 +310,31 @@ local function scan(player, session, serial, hit, origin, direction)
 		return
 	end
 
-	room.Scanned = true
-	if room.Anomaly.Hazard then chase.Stun(room) end
+	item.Found = true
+	item.Target:SetAttribute("Found",true)
+	room.Found += 1
+	room.FirstFound = room.FirstFound or item
+	if room.HintTarget == item then room.Hint, room.HintTarget = nil, nil end
+	if item.Anomaly.Hazard then chase.Stun(room) end
 	local door = room.Model.QuarantineExit
 	door.Material = Enum.Material.Neon
 	door.Color = Color3.fromHex("F12243")
 	door.Sign.Title.Text = "QUARANTINE\nOPEN"
 	door.Sign.Title.TextColor3 = Color3.new(1,1,1)
-	local anomaly, modifier = room.Anomaly, room.Modifier
+	local anomaly, modifier = item.Anomaly, item.Modifier
 	local sample = room.Vault and session.Data.Vault.Doors[tostring(room.Vault)]
-	local fresh = false
+	local fresh, bonus = false, ""
 	if room.Mode ~= "Preview" and (not sample or not sample.Logged) then
 		fresh = progression.Log(session.Data, anomaly, modifier)
 		if sample then sample.Logged = true end
+		if room.Found > 1 then
+			local cash, xp = progression.Bonus(session.Data,room,session.Streak,item)
+			bonus = "  +$"..cash.."  +"..xp.." XP"
+		end
 	end
 	local prefix = if modifier.Id == "Normal" then "" else modifier.Id.." "
 	Shift.Update(player)
-	toast(player, (if anomaly.Hazard then "Оглушён 3,5 с  /  " elseif fresh then "NEW  /  " else "")..anomaly.Tier.."  •  "..prefix..anomaly.Name,
+	toast(player, (if anomaly.Hazard then "Оглушён 3,5 с  /  " elseif fresh then "NEW  /  " else "")..anomaly.Tier.."  •  "..prefix..anomaly.Name..bonus,
 		rarity.Anomalies[anomaly.Tier].Color)
 end
 
@@ -318,15 +344,27 @@ local function previewFloor(player, locationId, anomalyId, anchorName)
 	for _, location in locations do
 		if location.Id ~= locationId then continue end
 		local anchors = modules[locationId].AnomalyAnchor
-		assert(anchorName == nil or anchors:FindFirstChild(anchorName), "Unknown AnomalyAnchor for this floor")
-		for _, anomaly in anomalies do
-			local eligible = rarity.Anomalies[anomaly.Tier].Rank >= rarity.Anomalies[rarity.Locations[location.Tier].Min].Rank
-			if eligible and (anomalyId == nil or anomaly.Id == anomalyId) then
-				nextRoom(player, session, "Preview", nil, location, anomaly, rarity.Modifiers[1], nil, nil, anchorName)
-				return
+		local ids = if type(anomalyId) == "table" then anomalyId else {anomalyId or false}
+		local names = if type(anchorName) == "table" then anchorName else {anchorName}
+		assert(#ids >= 1 and #ids <= 3, "Select one to three anomalies")
+		local encounters, used, occupied = {}, {}, {}
+		for i, id in ids do
+			local name = names[i]
+			assert(not name or (anchors:FindFirstChild(name) and not occupied[name]), "Unknown or duplicate anchor")
+			assert(#ids == 1 or name, "Pin every preview target")
+			if name then occupied[name] = true end
+			for _, anomaly in anomalies do
+				local eligible = rarity.Anomalies[anomaly.Tier].Rank >= rarity.Anomalies[rarity.Locations[location.Tier].Min].Rank
+				if eligible and not used[anomaly.Id] and (not id or anomaly.Id == id) then
+					used[anomaly.Id] = true
+					table.insert(encounters,{Anomaly = anomaly, Modifier = rarity.Modifiers[1], AnchorName = name})
+					break
+				end
 			end
+			assert(#encounters == i, "Anomaly unavailable or duplicated")
 		end
-		error("Anomaly is unavailable at the requested floor tier")
+		nextRoom(player, session, "Preview", nil, location, encounters)
+		return
 	end
 	error("Unknown floor ID: "..tostring(locationId))
 end

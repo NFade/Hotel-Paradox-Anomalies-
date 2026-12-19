@@ -32,12 +32,12 @@ local function room()
 end
 task.wait(1)
 walk(world.Lobby.Main)
-check("clean room",function() return hud.State.Onboarding==1 and room() and not room():FindFirstChild("Anomaly") end)
+check("clean room",function() return hud.State.Onboarding==1 and room() and #room().Anomalies:GetChildren()==0 end)
 task.wait(0.7)
 remotes.Action:FireServer("Mock","Hint",hud.State.Serial)
 check("hint",function() return hud.State.Hint and string.find(hud.State.Hint,"SAFE") end)
 walk(room().SafeExit)
-check("chair",function() return hud.State.Onboarding==2 and room() and room():FindFirstChild("Anomaly") end)
+check("chair",function() return hud.State.Onboarding==2 and room() and room().Anomalies:FindFirstChild("InvertedChair") end)
 task.wait(0.6)
 remotes.Action:FireServer("Scan",hud.State.Serial,nil,Vector3.zero,Vector3.yAxis)
 check("one miss",function() return hud.State.Shots==0 and hud.State.Retry end)
@@ -49,10 +49,10 @@ local camera=workspace.CurrentCamera
 local origin=camera.CFrame.Position
 local params=RaycastParams.new()
 params.FilterDescendantsInstances={player.Character}
-local dir=(room().Anomaly.Seat.Position-origin).Unit
+local dir=(room().Anomalies.InvertedChair.Seat.Position-origin).Unit
 local ray=assert(workspace:Raycast(origin,dir*75,params), "Chair outside camera ray")
 remotes.Action:FireServer("Scan",hud.State.Serial,ray.Instance,origin,dir)
-check("scanned",function() return hud.State.Scanned and room().QuarantineExit:FindFirstChild("ExitBeacon") end)
+check("scanned",function() return hud.State.Scanned and hud.State.Found==1 and hud.State.Shots==1 and room().QuarantineExit:FindFirstChild("ExitBeacon") end)
 remotes.Action:FireServer("Extract",hud.State.Serial)
 check("extract toggle",function() return hud.State.Extract end)
 walk(room().QuarantineExit)

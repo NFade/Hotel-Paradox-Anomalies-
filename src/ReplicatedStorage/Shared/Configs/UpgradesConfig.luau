@@ -2,7 +2,7 @@
 local Config = {
 	GroupId = 0,
 	GroupBonus = 0.30,
-	LuckPerLevel = 0.12,
+	LuckPerLevel = 0.20,
 	StreakLuck = 0.02,
 	StreakPay = 0.08,
 	MaxStreakBonusSteps = 15,
@@ -39,7 +39,7 @@ function Config.SearchSeconds(level: number, offline: boolean): number
 end
 
 function Config.LuckCost(level: number): number
-	return math.round(100 * (1 + level * 0.45) ^ 1.65)
+	return math.round(75 * (1 + level * 0.32) ^ 1.5)
 end
 
 function Config.CashMult(prestige: number): number

@@ -16,13 +16,15 @@ local function cast(ray)
 end
 
 -- Aim assist only selects a visible part. The server repeats both visibility checks.
-local function focus(camera, target)
-	if not target then return end
+local function focus(camera, targets)
+	if not targets then return end
 	local center = camera.ViewportSize/2
 	local best = math.min(center.X, center.Y)*0.63
 	local chosen
-	for _, p in target:GetChildren() do
+	for _, p in targets:GetDescendants() do
 		if not p:IsA("BasePart") then continue end
+		local target = p.Parent
+		if target:GetAttribute("Found") then continue end
 		local pos, visible = camera:WorldToViewportPoint(p.Position)
 		local distance = (Vector2.new(pos.X,pos.Y) - center).Magnitude
 		if visible and distance < best then
@@ -100,7 +102,7 @@ function Scanner.Start(hud)
 		return world and world:FindFirstChild("Run_"..player.UserId)
 	end
 	local function active()
-		return hud.State.Location and (hud.State.Shots or 0)>0 and not hud.State.Scanned and not hud.Panel.Visible
+		return hud.State.Location and (hud.State.Shots or 0)>0 and not hud.State.Complete and not hud.Panel.Visible
 	end
 	-- The remote may arrive before the character teleport or the streamed room.
 	local lastEntry
@@ -129,7 +131,7 @@ function Scanner.Start(hud)
 			ray = camera:ViewportPointToRay(point.X,point.Y)
 		else
 			local center = camera.ViewportSize/2
-			ray = focus(camera, model:FindFirstChild("Anomaly")) or camera:ViewportPointToRay(center.X,center.Y)
+			ray = focus(camera, model:FindFirstChild("Anomalies")) or camera:ViewportPointToRay(center.X,center.Y)
 		end
 		local result = cast(ray)
 		nextShot = os.clock()+0.45
@@ -146,7 +148,7 @@ function Scanner.Start(hud)
 		if processed then return end
 		if event.UserInputType == Enum.UserInputType.MouseButton1 then
 			shoot(input:GetMouseLocation())
-		elseif event.KeyCode == Enum.KeyCode.E then
+		elseif event.KeyCode == Enum.KeyCode.F then
 			shoot(nil)
 		end
 	end)

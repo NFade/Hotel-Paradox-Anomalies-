@@ -40,25 +40,41 @@ function Roll.Onboarding(step)
 	return locations[1], anomalies[1], rarity.Modifiers[1]
 end
 
-function Roll.Next(rng, luck, hard)
-	luck *= if hard then rarity.HardLuck else 1
+-- Main and Hard share a profile counter. Story and Vault have fixed encounters.
+function Roll.Next(rng, luck, hard, cleanRooms)
+	local effective = math.max(1, luck * (if hard then rarity.HardLuck else 1))
+	-- Diminishing returns keep high Prestige from saturating the rare pools.
+	local boost = math.min(6, math.sqrt(effective))
 	local location = pick(rng, locations, function(item)
-		return locationWeight(item, luck)
+		return locationWeight(item, boost)
 	end)
 	local tier = rarity.Locations[location.Tier]
-	if rng:NextNumber() >= tier.Chance then
-		return location, nil, nil
+	local chance = math.min(0.9, tier.Chance + (effective-1)*0.05)
+	local encounters = {}
+	if (cleanRooms or 0) < 2 and rng:NextNumber() >= chance then
+		return location, encounters
 	end
+
 	local minimum = rarity.Anomalies[tier.Min].Rank
-	local anomaly = pick(rng, anomalies, function(item)
-		local rank = rarity.Anomalies[item.Tier].Rank
-		if rank < minimum then return 0 end
-		return item.Weight * (if rank == minimum then 1 else luck * tier.Luck)
-	end)
-	local modifier = pick(rng, rarity.Modifiers, function(item)
-		return item.Weight * (if item.Id == "Normal" then 1 else luck)
-	end)
-	return location, anomaly, modifier
+	local pool = {}
+	for _, item in anomalies do
+		if rarity.Anomalies[item.Tier].Rank >= minimum then table.insert(pool, item) end
+	end
+	assert(#pool > 0, "No anomalies for "..location.Tier)
+	local draw = rng:NextNumber()
+	local count = if draw < rarity.ThirdChance then 3 elseif draw < rarity.SecondChance then 2 else 1
+	for _ = 1, math.min(count, #pool) do
+		local anomaly = pick(rng, pool, function(item)
+			local rank = rarity.Anomalies[item.Tier].Rank
+			return item.Weight * (if rank == minimum then 1 else boost * tier.Luck)
+		end)
+		table.remove(pool, table.find(pool, anomaly))
+		local modifier = pick(rng, rarity.Modifiers, function(item)
+			return item.Weight * (if item.Id == "Normal" then 1 else boost)
+		end)
+		table.insert(encounters, {Anomaly = anomaly, Modifier = modifier})
+	end
+	return location, encounters
 end
 
 function Roll.Drone(rng, excluded, level)

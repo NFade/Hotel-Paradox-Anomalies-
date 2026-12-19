@@ -13,11 +13,29 @@ function Marketplace.Mock(data, room, product, serial, slot, now)
 		if not room and vault.Instant(data,slot,os.time()) then return "Взлом завершён" end
 		return nil
 	end
-	if not room or room.Serial ~= serial or room.Scanned then return nil end
+	if not room or room.Serial ~= serial then return nil end
 	if product == "Hint" and not room.Hint and not room.OfferUntil then
-		room.Hint = if not room.Anomaly then "Чисто  •  SAFE EXIT"
-			elseif room.Triggered then "Сущность преследует вас"
-			else "Ищите здесь  •  "..room.Zone
+		if #room.Encounters == 0 then
+			room.Hint = "Чисто  •  SAFE EXIT"
+		else
+			for _, item in room.Encounters do
+				if item.Found then continue end
+				room.HintTarget = item
+				local zone = item.Zone
+				if item.Anomaly.Hazard and room.Triggered then
+					local pos = item.Target:GetPivot().Position
+					local closest = math.huge
+					for _, anchor in room.Model.AnomalyAnchor:GetChildren() do
+						local distance = (pos-anchor.Position).Magnitude
+						if distance < closest then
+							closest, zone = distance, anchor:GetAttribute("Zone")
+						end
+					end
+				end
+				room.Hint = "Ищите здесь  •  "..zone
+				break
+			end
+		end
 		return room.Hint
 	end
 	if not room.OfferUntil or now > room.OfferUntil or room.Shots ~= 0 then return nil end

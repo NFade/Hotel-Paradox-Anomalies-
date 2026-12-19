@@ -53,7 +53,7 @@ return function(hud, box, bar)
 		extract.Visible = inRoom and s.Number ~= nil and s.Mode ~= "Preview"
 		extract.Text = (if s.Extract then "✓ " else "○ ").."В лобби после комнаты"
 		extract.BackgroundColor3 = Color3.fromHex(if s.Extract then mint else "D6DCEA")
-		hint.Visible = inRoom and s.Mock and not s.Scanned and not s.Hint
+		hint.Visible = inRoom and s.Mock and not s.Complete and not s.Hint and s.Shots > 0
 		local active
 		for slot, finish in s.Timers do
 			if finish > now then active = slot end

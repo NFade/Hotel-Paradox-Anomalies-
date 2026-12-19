@@ -1,13 +1,13 @@
 -- Relative weights at 1x luck. Only tiers with a room variant participate.
 return {
 	Locations = {
-		Common    = { Weight = 60, Pay = 1,   Luck = 1,    Chance = 0.68, Min = "Common" },
-		Uncommon  = { Weight = 24, Pay = 1.5, Luck = 1.25, Chance = 0.68, Min = "Uncommon" },
-		Expanded  = { Weight = 10, Pay = 2.5, Luck = 1.5,  Chance = 0.72, Min = "Uncommon" },
-		Rare      = { Weight = 4,  Pay = 5,   Luck = 2,    Chance = 0.78, Min = "Uncommon" },
-		Epic      = { Weight = 1.5, Pay = 12, Luck = 5,    Chance = 0.78, Min = "Rare" },
-		Legendary = { Weight = 0.4, Pay = 30, Luck = 7,    Chance = 0.78, Min = "Epic" },
-		Mythic    = { Weight = 0.1, Pay = 100,Luck = 10,   Chance = 0.80, Min = "Epic" },
+		Common    = { Weight = 56, Pay = 1,   Luck = 1,    Chance = 0.68, Min = "Common" },
+		Uncommon  = { Weight = 26, Pay = 1.5, Luck = 1.25, Chance = 0.68, Min = "Uncommon" },
+		Expanded  = { Weight = 11, Pay = 2.5, Luck = 1.5,  Chance = 0.72, Min = "Uncommon" },
+		Rare      = { Weight = 5,  Pay = 5,   Luck = 2,    Chance = 0.78, Min = "Uncommon" },
+		Epic      = { Weight = 1.5, Pay = 12, Luck = 2.4,    Chance = 0.78, Min = "Rare" },
+		Legendary = { Weight = 0.4, Pay = 30, Luck = 2.8,    Chance = 0.78, Min = "Epic" },
+		Mythic    = { Weight = 0.1, Pay = 100,Luck = 3.2,   Chance = 0.80, Min = "Epic" },
 	},
 	Anomalies = {
 		Common = { Rank = 1, Color = "98F0DA" },
@@ -24,4 +24,6 @@ return {
 		{ Id = "Rainbow", Weight = 1, Pay = 25 },
 	},
 	HardLuck = 1.8,
+	SecondChance = 0.27,
+	ThirdChance = 0.06,
 }

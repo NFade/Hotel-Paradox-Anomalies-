@@ -47,13 +47,27 @@ function Progression.Log(data, anomaly, modifier)
 	return entry.Count == 1
 end
 
-function Progression.Reward(data, room, streak)
+local function payout(data, room, streak, item)
 	local pay = config.BaseCash * rarity.Locations[room.Location.Tier].Pay
 		* (1 + math.min(streak, config.MaxStreakBonusSteps) * config.StreakPay)
 		* config.CashMult(data.Prestige)
-	if room.Anomaly then pay *= room.Anomaly.Pay * room.Modifier.Pay end
-	if room.Anomaly and room.Anomaly.Hazard then pay *= config.HazardMult end
-	local cash = math.round(pay)
+	if item then
+		pay *= item.Anomaly.Pay * item.Modifier.Pay
+		if item.Anomaly.Hazard then pay *= config.HazardMult end
+	end
+	return pay
+end
+
+function Progression.Bonus(data, room, streak, item)
+	local cash = math.round(payout(data,room,streak,item)*0.5)
+	local xp = math.round(config.BaseXP*0.5)
+	data.Cash += cash
+	data.XP += xp
+	return cash, xp
+end
+
+function Progression.Reward(data, room, streak)
+	local cash = math.round(payout(data,room,streak,room.FirstFound))
 	data.Cash += cash
 	data.XP += config.BaseXP
 	if not room.Vault then data.BestStreak = math.max(data.BestStreak, streak + 1) end

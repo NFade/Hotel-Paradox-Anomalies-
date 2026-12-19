@@ -32,31 +32,31 @@ end
 -- The local +Z axis points into the bedroom. The middle lane stays open.
 function Interior.Bedroom(model, frame, id, location, anchors)
 	local make = furniture(model, frame)
-	make("Parquet",V(22,1,21),CF(0,-0.5,10.5),"674139",Enum.Material.WoodPlanks)
-	make("Ceiling",V(22,1,21),CF(0,14.5,10.5),"25243A")
-	make("Wallpaper",V(22,14,1),CF(0,7,21),location.Wall)
+	make("Parquet",V(22,0.5,21),CF(0,-0.25,10.5),"674139",Enum.Material.WoodPlanks)
+	make("Ceiling",V(22,0.5,21),CF(0,10.25,10.5),"25243A")
+	make("Wallpaper",V(22,10,1),CF(0,5,21),location.Wall)
 	for _, x in {-11,11} do
-		make("Wallpaper",V(1,14,21),CF(x,7,10.5),location.Wall)
+		make("Wallpaper",V(1,10,21),CF(x,5,10.5),location.Wall)
 	end
 	make("RugBorder",V(8,0.08,14),CF(0,0,10),brass)
 	make("Rug",V(7.5,0.1,13.5),CF(0,0,10),location.Carpet,Enum.Material.Fabric)
 	make("Headboard",V(6.6,4.8,0.6),CF(-6.8,2.4,20),walnut,wood)
-	make("Bed",V(6.4,1.6,9),CF(-6.8,0.8,15.2),walnut,wood)
-	make("Linen",V(6.2,0.8,8.9),CF(-6.8,2,15.2),cream,Enum.Material.Fabric)
-	make("Duvet",V(6.3,0.32,6),CF(-6.8,2.46,13.7),location.Carpet,Enum.Material.Fabric)
+	make("Bed",V(6.4,1.2,9),CF(-6.8,0.6,15.2),walnut,wood)
+	make("Linen",V(6.2,0.8,8.9),CF(-6.8,1.6,15.2),cream,Enum.Material.Fabric)
+	make("Duvet",V(6.3,0.32,6),CF(-6.8,2.06,13.7),location.Carpet,Enum.Material.Fabric)
 	for _, x in {-8.3,-5.3} do
-		make("Pillow",V(2.6,0.55,1.8),CF(x,2.65,18.3),"FFF8E9",Enum.Material.Fabric)
+		make("Pillow",V(2.6,0.55,1.8),CF(x,2.25,18.3),"FFF8E9",Enum.Material.Fabric)
 	end
 	make("Nightstand",V(2.6,2.5,3),CF(-2,1.25,18.7),walnut,wood)
 	make("Drawer",V(1,0.2,0.2),CF(-2,1.8,17.1),brass,metal)
 	tableLamp(make,-2,2.5,18.7)
-	make("Wardrobe",V(5.5,9,3.5),CF(7.4,4.5,18.7),walnut,wood)
+	make("Wardrobe",V(5.5,7.6,3.5),CF(7.4,3.8,18.7),walnut,wood)
 	for _, x in {6.1,8.7} do
-		make("Panel",V(2.4,8.4,0.15),CF(x,4.5,16.9),"794735",wood)
-		make("Handle",V(0.18,1.2,0.3),CF(x,4.6,16.7),brass,metal)
+		make("Panel",V(2.4,7,0.15),CF(x,3.8,16.9),"794735",wood)
+		make("Handle",V(0.18,1.2,0.3),CF(x,3.8,16.7),brass,metal)
 	end
-	make("Desk",V(4,0.35,7),CF(8.4,3.1,8),walnut,wood)
-	for _, z in {5,11} do make("Leg",V(3.6,3,0.32),CF(8.4,1.5,z),walnut,wood) end
+	make("Desk",V(4,0.35,7),CF(8.4,2.65,8),walnut,wood)
+	for _, z in {5,11} do make("Leg",V(3.6,2.5,0.32),CF(8.4,1.25,z),walnut,wood) end
 	if tonumber(id) % 2 == 0 then
 		make("MirrorFrame", V(0.5,4.6,5), CF(10,6.3,8), brass, metal)
 		make("Mirror", V(0.12,4,4.4), CF(9.7,6.3,8), "AFC6CB", metal).Reflectance = 0.35
@@ -64,9 +64,9 @@ function Interior.Bedroom(model, frame, id, location, anchors)
 		make("TV", V(0.5,3.7,6), CF(10,6,8), "100E1E")
 		make("Screen", V(0.1,3.25,5.5), CF(9.7,6,8), "25354E", Enum.Material.Glass)
 	end
-	tableLamp(make,7.4,3.3,5.6)
-	painting(model,frame*CF(-6.6,8,20.33),location.Carpet)
-	parts.Light(make("Pendant",V(3,0.45,3),CF(0,12.5,10),cream,neon),21,1.4)
+	tableLamp(make,7.4,2.85,5.6)
+	painting(model,frame*CF(-6.6,7.3,20.33),location.Carpet)
+	parts.Light(make("Pendant",V(3,0.45,3),CF(0,9.55,6),cream,neon),21,1.4)
 	Interior.Anchor(anchors, id, frame*CF(0,0.1,11)*angle(0,math.pi,0), "номер "..id, "Bedroom")
 end
 
@@ -79,69 +79,75 @@ end
 
 function Interior.Reception(model, location, anchors)
 	local make = furniture(model, CF())
-	make("ConciergeDesk", V(5,3.6,10), CF(14,1.8,-13), walnut, wood)
-	make("Counter", V(5.5,0.5,10.5), CF(14,3.85,-13), cream, Enum.Material.Marble)
-	local keys = make("KeyPanel", V(0.6,5.5,12), CF(20,6,-13), walnut, wood)
+	make("ConciergeDesk", V(3.2,3,8), CF(9.8,1.5,-13), walnut, wood)
+	make("Counter", V(3.6,0.35,8.4), CF(9.8,3.175,-13), cream, Enum.Material.Marble)
+	local keys = make("KeyPanel", V(0.35,4,9), CF(14.25,4.3,-13), walnut, wood)
 	for i = 1, 6 do
 		for row = 1, 3 do
-			make("Key", V(0.3,0.65,0.26), keys.CFrame*CF(-0.45, row*1.3-2.7, i*1.65-5.7), brass, metal)
+			make("Key", V(0.2,0.55,0.2), keys.CFrame*CF(-0.25,row-2,i*1.35-4.7), brass, metal)
 		end
 	end
-	tableLamp(make, 13, 4.1, -16)
-	local clock = make("Clock", V(0.35,3.7,3.7), CF(20.3,10,-13), brass, metal)
+	tableLamp(make, 9.5, 3.35, -16)
+	local clock = make("Clock", V(0.3,2.6,2.6), CF(14.25,8,-13), brass, metal)
 	clock.Shape = Enum.PartType.Cylinder
-	make("MinuteHand", V(0.14,1.35,0.13), CF(20.06,10.55,-13), walnut, metal)
-	make("HourHand", V(0.14,0.13,0.9), CF(20.05,10,-12.63), walnut, metal)
-	for _, z in {-9,-22} do
-		make("Sofa", V(5,1.6,8), CF(-17,0.8,z), location.Carpet, Enum.Material.Fabric)
-		make("SofaBack", V(1,2.7,8), CF(-19,2.55,z), location.Carpet, Enum.Material.Fabric)
-		for _, offset in {-3.6,3.6} do
-			make("Armrest", V(5,1.2,0.9), CF(-17,1.65,z+offset), walnut, wood)
-		end
-		make("Planter", V(2.4,1.9,2.4), CF(17,0.95,z+4), "9C6745", Enum.Material.CeramicTiles)
-		make("Leaves", V(3.2,4,3.2), CF(17,3.6,z+4), "3A7351", Enum.Material.Grass).Shape = Enum.PartType.Ball
+	make("MinuteHand", V(0.12,1,0.1), CF(14.06,8.45,-13), walnut, metal)
+	make("HourHand", V(0.12,0.1,0.75), CF(14.05,8,-12.7), walnut, metal)
+	for _, z in {-5,-22} do
+		make("Planter", V(2,1.6,2), CF(12,0.8,z), "9C6745", Enum.Material.CeramicTiles)
+		make("Leaves", V(2.6,3,2.6), CF(12,3,z), "3A7351", Enum.Material.Grass).Shape = Enum.PartType.Ball
 	end
-	make("CoffeeTable", V(4,0.45,4.8), CF(-13,2,-15), walnut, wood)
-	make("Pedestal", V(1,1.8,1), CF(-13,0.9,-15), brass, metal)
-	painting(model, CF(-20.35,7,-15)*angle(0,-math.pi/2,0), location.Carpet)
-	Interior.Anchor(anchors, "Near", CF(-7.3,0.1,-19), "ресепшн", "Reception")
+	Interior.Anchor(anchors, "Near", CF(-4.6,0.1,-19), "ресепшн", "Reception")
 end
 
-function Interior.Bathroom(model, frame, anchors)
+function Interior.Lounge(model, location, frame)
+	local make = furniture(model, frame)
+	for _, z in {-8,-20} do
+		make("Sofa", V(3.5,1.5,7), CF(12,0.75,z), location.Carpet, Enum.Material.Fabric)
+		make("SofaBack", V(0.8,2.3,7), CF(13.5,2.15,z), location.Carpet, Enum.Material.Fabric)
+		for _, offset in {-3.2,3.2} do
+			make("Armrest", V(3.5,1,0.6), CF(12,1.65,z+offset), walnut, wood)
+		end
+		painting(model, frame*CF(14.25,6.1,z)*angle(0,math.pi/2,0), location.Carpet)
+	end
+	make("CoffeeTable", V(3,0.28,4), CF(9,1.65,-14), walnut, wood)
+	make("Pedestal", V(1,1.6,1), CF(9,0.8,-14), brass, metal)
+end
+
+function Interior.Bathroom(model, frame, anchors, id)
 	local make = furniture(model, frame)
 	local tile = Enum.Material.CeramicTiles
-	make("Tile", V(22,1,21), CF(0,-0.5,10.5), "B9C9C6", tile)
-	make("Ceiling", V(22,1,21), CF(0,14.5,10.5), "E2EAEA")
+	make("Tile", V(22,0.5,21), CF(0,-0.25,10.5), "B9C9C6", tile)
+	make("Ceiling", V(22,0.5,21), CF(0,10.25,10.5), "E2EAEA")
 	for _, x in {-11,11} do
-		make("TileWall", V(1,14,21), CF(x,7,10.5), "689597", tile)
+		make("TileWall", V(1,10,21), CF(x,5,10.5), "689597", tile)
 	end
-	make("TileWall", V(22,14,1), CF(0,7,21), "689597", tile)
-	make("Vanity", V(5.8,3,3), CF(-6.9,1.5,17.5), "526362", wood)
-	make("Basin", V(4.5,0.55,2.8), CF(-6.9,3.25,17.5), "F3F9F8", tile)
-	make("Bowl", V(3.1,0.08,1.8), CF(-6.9,3.55,17.4), "8EA8AB", tile)
-	make("Tap", V(0.42,0.76,0.42), CF(-6.9,3.97,18.55), "DAEAE9", metal)
+	make("TileWall", V(22,10,1), CF(0,5,21), "689597", tile)
+	make("Vanity", V(5.8,2.45,3), CF(-6.9,1.225,17.5), "526362", wood)
+	make("Basin", V(4.5,0.55,2.8), CF(-6.9,2.7,17.5), "F3F9F8", tile)
+	make("Bowl", V(3.1,0.08,1.8), CF(-6.9,3,17.4), "8EA8AB", tile)
+	make("Tap", V(0.42,0.76,0.42), CF(-6.9,3.4,18.55), "DAEAE9", metal)
 	make("MirrorFrame", V(5.5,4.1,0.35), CF(-6.9,6.2,20.25), brass, metal)
 	make("Mirror", V(5,3.55,0.16), CF(-6.9,6.2,20), "B3D9E1", metal).Reflectance = 0.4
 	make("ShowerTray", V(6,0.3,6), CF(7,0.15,17), "EFF6F0", tile)
 	make("ShowerGlass", V(0.2,8,6), CF(4.1,4,17), "ABE4E8", Enum.Material.Glass).Transparency = 0.45
 	make("ShowerPipe", V(0.24,5,0.24), CF(8.7,4.9,19.5), "D1E6E7", metal)
 	make("ShowerHead", V(1.6,0.26,1.6), CF(8.7,7.4,18.9), "D1E6E7", metal)
-	make("WC", V(2.4,1.8,2.7), CF(-8,0.9,6.8), "FAFCF9", tile)
+	make("WC", V(2.4,1.5,2.7), CF(-8,0.75,6.8), "FAFCF9", tile)
 	make("Cistern", V(0.8,2.9,2.8), CF(-9.4,1.45,6.8), "FAFCF9", tile)
-	parts.Light(make("VanityLamp", V(6,0.35,1), CF(-6,11.8,18), "D8FFF5", neon), 20, 1.65)
-	Interior.Anchor(anchors, "Bathroom", frame*CF(0,0.1,14)*angle(0,math.pi,0), "санузел", "Bathroom")
+	parts.Light(make("VanityLamp", V(6,0.35,1), CF(-6,9.4,18), "D8FFF5", neon), 20, 1.65)
+	Interior.Anchor(anchors, id, frame*CF(0,0.1,14)*angle(0,math.pi,0), "санузел", "Bathroom")
 end
 
-function Interior.Corridor(model, location)
+function Interior.Corridor(model, location, frame)
 	local halfWidth = location.Width/2
 	for z = -31, -location.Length+5, -12 do
-		local lamp = parts.Block(model, "Pendant", V(4.8,0.35,2.5), CF(0,13.2,z), cream, neon)
+		local lamp = parts.Block(model, "Pendant", V(4.8,0.35,2.5), frame*CF(0,9.55,z), cream, neon)
 		parts.Light(lamp, 23, 1.65)
 	end
-	local lamp = parts.Block(model, "HallPendant", V(10.5,0.45,3), CF(0,13,-13), cream, neon)
+	local lamp = parts.Block(model, "HallPendant", V(10.5,0.45,3), frame*CF(0,9.55,-13), cream, neon)
 	parts.Light(lamp, 29, 2)
 	for _, side in {-1,1} do
-		painting(model, CF(side*(halfWidth-0.58),6.8,-31)*angle(0,side*math.pi/2,0), location.Carpet)
+		painting(model, frame*CF(side*(halfWidth-0.65),6.1,-31)*angle(0,side*math.pi/2,0), location.Carpet)
 	end
 end
 

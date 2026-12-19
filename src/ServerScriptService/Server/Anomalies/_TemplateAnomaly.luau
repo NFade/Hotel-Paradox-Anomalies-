@@ -5,7 +5,7 @@ return function(id, build)
 	local anomaly = { Id = id }
 	function anomaly.Spawn(ctx)
 		local model = Instance.new("Model")
-		model.Name = "Anomaly"
+		model.Name = id
 		model.WorldPivot = ctx.Anchor.CFrame
 		local function add(name, size, cf, color, material)
 			local p = parts.Block(model, name, size, ctx.Anchor.CFrame * cf, color, material)
@@ -15,7 +15,7 @@ return function(id, build)
 		end
 		local stop = build(add, parts)
 		model.Parent = ctx.RoomModel
-		return function()
+		return model, function()
 			if stop then stop() end
 			model:Destroy()
 		end

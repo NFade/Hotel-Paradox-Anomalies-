@@ -29,16 +29,16 @@ return function(world, interact)
 	end
 
 	block("Marble", V(76,1,66), CF(0,-0.5,0), "263148", Enum.Material.Marble)
-	block("Ceiling", V(76,1,66), CF(0,20,0), navy)
+	block("Ceiling", V(76,1,66), CF(0,10.5,0), navy)
 	for _, x in {-38,38} do
-		block("Wall", V(1,20,66), CF(x,10,0), "25203A")
+		block("Wall", V(1,10,66), CF(x,5,0), "25203A")
 	end
 	for _, z in {-33,33} do
-		block("Wall", V(76,20,1), CF(0,10,z), "382339")
+		block("Wall", V(76,10,1), CF(0,5,z), "382339")
 	end
 	for _, x in {-25,0,25} do
 		for _, z in {-20,0,20} do
-			local lamp = block("Pendant", V(8,0.3,1), CF(x,18,z), "FFDCAA", neon)
+			local lamp = block("Pendant", V(8,0.3,1), CF(x,9.5,z), "FFDCAA", neon)
 			parts.Light(lamp, 32, 1.7)
 		end
 	end
@@ -51,14 +51,14 @@ return function(world, interact)
 			block("Chevron", V(2.4,0.12,0.3), CF(sign,0,z)*CFrame.Angles(0,-sign*0.52,0), mint, neon)
 		end
 	end
-	parts.Label(block("Marquee", V(29,3.8,0.5), CF(0,16.3,-32)*facing, navy), "H O T E L    /    1 3", gold)
+	parts.Label(block("Marquee", V(22,1.4,0.5), CF(0,8.8,-19)*facing, navy), "H O T E L    /    1 3", gold)
 	local function arch(x, name, subtitle, color, id)
-		for _, dx in {-6,6} do
-			block("Frame", V(1,13,2), CF(x+dx,6.5,-30), gold, Enum.Material.Metal)
-			block("Edge", V(0.24,12,0.2), CF(x+dx,6,-28.9), color, neon)
+		for _, dx in {-2.45,2.45} do
+			block("Frame", V(0.5,8,2), CF(x+dx,4,-30), gold, Enum.Material.Metal)
+			block("Edge", V(0.24,8,0.2), CF(x+dx,4,-28.9), color, neon)
 		end
-		parts.Label(block("Header", V(13,2.4,2), CF(x,12.5,-30)*facing, navy), name, color)
-		local door = block(id, V(11,11,0.6), CF(x,5.5,-30)*facing, "182638")
+		parts.Label(block("Header", V(8,1.5,2), CF(x,8.7,-30)*facing, navy), name, color)
+		local door = block(id, V(4.4,7.8,0.6), CF(x,3.9,-30)*facing, "182638")
 		parts.Label(door, subtitle, color)
 		parts.Light(door, 14, 0.8).Color = Color3.fromHex(color)
 		prompt(door, "Enter", id)
@@ -67,17 +67,17 @@ return function(world, interact)
 	arch(0, "MAIN SHIFT", "01\nENTER", mint, "Main")
 	arch(18, "HARD SHIFT", "🔒 Prestige 1\nMore rares\n+ modifiers", "D694FF", "Hard")
 	-- Reception and the brass key rack frame the left side of the lobby.
-	block("Desk", V(17,4,5), CF(-23,2,-23), "5E3141", Enum.Material.Wood)
-	block("Counter", V(18,0.4,5.5), CF(-23,4,-23), "EAB375", Enum.Material.Marble)
-	parts.Label(block("Reception", V(14,2,0.3), CF(-23,2,-20.4)*facing, navy), "R E C E P T I O N", gold)
+	block("Desk", V(13,3,4), CF(-23,1.5,-23), "5E3141", Enum.Material.Wood)
+	block("Counter", V(14,0.4,4.5), CF(-23,3.2,-23), "EAB375", Enum.Material.Marble)
+	parts.Label(block("Reception", V(11,1.5,0.3), CF(-23,1.5,-20.9)*facing, navy), "R E C E P T I O N", gold)
 	for i = 0,6 do
 		local x = -30+i*2.35
-		block("KeyPanel", V(2,10,0.7), CF(x,7,-32), navy)
+		block("KeyPanel", V(2,6,0.7), CF(x,4.5,-32), navy)
 		for j = 1,4 do
-			block("Key", V(0.35,1,0.25), CF(x,2+j*2,-31.5), gold, Enum.Material.Metal)
+			block("Key", V(0.35,1,0.25), CF(x,1.4+j*1.25,-31.5), gold, Enum.Material.Metal)
 		end
 	end
-	parts.Label(block("FloorGuide", V(16,3,0.5), CF(-23,14,-32)*facing, navy), "NIGHT   /   DESK", gold)
+	parts.Label(block("FloorGuide", V(16,1.5,0.5), CF(-23,8.5,-32)*facing, navy), "NIGHT   /   DESK", gold)
 	local terminal = block("Luck", V(8,6,3), CF(-14,3,-12)*facing, "173449")
 	parts.Label(terminal, "LUCK  ↑\nUPGRADE", mint)
 	block("Trim", V(8,0.3,3), CF(-14,6,-12), mint, neon)
@@ -95,13 +95,13 @@ return function(world, interact)
 		parts.Label(pad,if speed then "SPEED ↑" else "LUCK ↑",mint)
 		prompt(pad,"Улучшить",name)
 	end
-	parts.Label(block("VaultHeader", V(30,3,1), CF(36,13,0)*inward, navy), "OFFLINE   /   VAULT", gold)
+	parts.Label(block("VaultHeader", V(30,1.3,1), CF(36,9,0)*inward, navy), "OFFLINE   /   VAULT", gold)
 	for slot, requirement in config.VaultRequirements do
 		local z = (slot - 3) * 10
-		local p = block("Vault"..slot, V(8,10,1), CF(36,5,z)*inward, navy)
+		local p = block("Vault"..slot, V(4.4,7.8,1), CF(36,3.9,z)*inward, navy)
 		local locked = requirement > 0
 		parts.Label(p, if locked then "🔒 Prestige "..requirement else "0"..slot.."\nКупите дрон", gold)
-		local strip = block("Lock"..slot, V(8,0.25,1), CF(36,10,z)*inward, if locked then "D694FF" else mint, neon)
+		local strip = block("Lock"..slot, V(4.4,0.25,1), CF(36,7.8,z)*inward, if locked then "D694FF" else mint, neon)
 		parts.Light(strip, 10, 0.7)
 		prompt(p, "Проверить", slot)
 	end

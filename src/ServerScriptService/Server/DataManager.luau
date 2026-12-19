@@ -8,7 +8,7 @@ local store = ProfileStore.New(if studio then "HotelParadox_Studio_v1" else "Hot
 	Upgrades = { LuckLevel = 0, DroneUnlocked = false, DroneSpeedLevel = 0, DroneLuckLevel = 0 },
 	Index = { Anomalies = {}, Locations = {}, EquippedTitle = "", EquippedShowcaseId = "" },
 	Vault = { MaxSlots = 3, Doors = {}, FirstStarted = false },
-	LastLogoutUnix = 0, MockExtraScan = false, CompletedFirstOnboarding = false,
+	LastLogoutUnix = 0, MockExtraScan = false, CompletedFirstOnboarding = false, CleanRooms = 0, SeenCleanIntro = false,
 })
 local sessions = {}
 local DataManager = {}

@@ -3,6 +3,7 @@ local pathfinding = game:GetService("PathfindingService")
 local shared = game:GetService("ReplicatedStorage").Shared
 local config = require(shared.Configs.UpgradesConfig)
 local remotes = require(shared.Remotes)
+local doors = require(script.Parent.Doors)
 local Chase = {}
 
 local function horizontal(offset)
@@ -10,8 +11,7 @@ local function horizontal(offset)
 end
 
 function Chase.Start(player, room, caught)
-	local target = room.Target
-	local giant = room.Modifier and room.Modifier.Id == "Giant"
+	local target = room.Hazard.Target
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = {target, player.Character}
@@ -34,8 +34,8 @@ function Chase.Start(player, room, caught)
 		lastGoal = goal
 		task.spawn(function()
 			local path = pathfinding:CreatePath({
-				AgentRadius = if giant then 3 else 2,
-				AgentHeight = if giant then 10 else 7,
+				AgentRadius = 1.5,
+				AgentHeight = 6,
 				AgentCanJump = false,
 				WaypointSpacing = 4,
 			})
@@ -64,7 +64,7 @@ function Chase.Start(player, room, caught)
 		local offset = goal-pos
 		local visible = not workspace:Raycast(pos+lift,offset,params)
 		if not room.Triggered then
-			if room.Scanned or not visible or offset.Magnitude > 22 then return end
+			if room.Hazard.Found or not visible or offset.Magnitude > 22 then return end
 			room.Triggered = now
 			remotes.Scare:FireClient(player,room.Serial)
 		end
@@ -73,6 +73,7 @@ function Chase.Start(player, room, caught)
 			return
 		end
 
+		doors.OpenNearby(room.Model,pos+lift)
 		local direct = visible and math.abs(offset.Y) < 1.5
 		local destination = goal
 		if direct then
@@ -87,7 +88,7 @@ function Chase.Start(player, room, caught)
 		if step.Magnitude < 0.01 then return end
 		local travel = math.min(step.Magnitude,delta*config.PursuerSpeed)
 		if direct then travel = math.min(travel,math.max(0,offset.Magnitude-2.6)) end
-		local nextPos = ground(pos+step.Unit*travel,0.95,2.3)
+		local nextPos = ground(pos+step.Unit*travel,1.6,3.3)
 		if not nextPos or workspace:Raycast(pos+lift,nextPos-pos,params) then
 			route = {}
 			return
