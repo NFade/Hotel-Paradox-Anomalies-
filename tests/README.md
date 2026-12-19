@@ -32,6 +32,20 @@ local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Previ
 - В Blue Gallery начните погоню в Poolrooms, закройте дверь за собой и уведите Pursuer на другой этаж в обычный номер. Проверьте, что Pursuer открывает двери и доходит до игрока. Сканирование преследователя оглушает его на 3,5 секунды.
 - В остальных примерах проверьте гостиную наверху, перевёрнутую мебель и радиационный отсек.
 
+### Точки для проверки 3.6 (Темы, Граф-генератор, Film и Золотой Ключ 13)
+
+`ShiftManager.Preview(player, locationId, anomalyId, anchorName, seed, themeId, forceKey)`:
+
+```luau
+local s = require(game.ServerScriptService.Server.ShiftManager); s.Preview(game.Players:GetPlayers()[1], "Hotel_Expanded_Promenade", "InvertedChair", "Near", 41, "Medieval", true)
+local s = require(game.ServerScriptService.Server.ShiftManager); s.Preview(game.Players:GetPlayers()[1], "Hotel_Expanded_Promenade", "InvertedChair", "Near", 41, "Overgrown", true)
+local s = require(game.ServerScriptService.Server.ShiftManager); s.Preview(game.Players:GetPlayers()[1], "Hotel_Expanded_Promenade", "InvertedChair", "Near", 41, "Frost", true)
+local s = require(game.ServerScriptService.Server.ShiftManager); s.Preview(game.Players:GetPlayers()[1], "Hotel_Expanded_Promenade", "InvertedChair", "Near", 41, "Golden", true)
+local s = require(game.ServerScriptService.Server.ShiftManager); s.Preview(game.Players:GetPlayers()[1], "Hotel_Expanded_Promenade", "InvertedChair", "Near", 41, "CyberNoir", true)
+local s = require(game.ServerScriptService.Server.ShiftManager); s.Preview(game.Players:GetPlayers()[1], "Hotel_Expanded_Promenade", "InvertedChair", "Near", 41, "Void", true)
+local s = require(game.ServerScriptService.Server.ShiftManager); s.Preview(game.Players:GetPlayers()[1], "Hotel_Expanded_Promenade", "InvertedChair", "Near", 41, "Inferno", true)
+```
+
 ### Точки для проверки 3.4
 
 Последний аргумент Preview задаёт сид планировки. ID биома в команде сохраняется при смене номера. Если нужен номер и этаж Void до входа, нажмите TEST 💡 Подсказка.

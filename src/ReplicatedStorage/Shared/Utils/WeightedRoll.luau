@@ -2,6 +2,7 @@ local configs = script.Parent.Parent.Configs
 local rarity = require(configs.RarityConfig)
 local locations = require(configs.LocationsConfig)
 local anomalies = require(configs.AnomaliesConfig)
+local themes = require(configs.HotelThemesConfig)
 local Roll = {}
 
 local function pick(rng, pool, weight)
@@ -35,9 +36,26 @@ local function locationWeight(location, luck)
 	return rarity.Locations[location.Tier].Weight * boost * location.Weight / totals[location.Tier]
 end
 
+local function countPool(tierName, hard)
+	if tierName == "Epic" or tierName == "Legendary" or tierName == "Mythic" then
+		return rarity.Counts.High
+	elseif tierName == "Expanded" or tierName == "Rare" then
+		return if hard then rarity.Counts.High else rarity.Counts.Elevated
+	end
+	return if hard then rarity.Counts.Elevated else rarity.Counts.Standard
+end
+
+function Roll.Theme(rng, luck, hard)
+	local effective = math.max(1, (luck or 1) * (if hard then rarity.HardLuck else 1))
+	local boost = math.min(6, math.sqrt(effective))
+	return pick(rng, themes.List, function(item)
+		return item.Weight * (if item.Id == "Classic" then 1 else boost)
+	end)
+end
+
 function Roll.Onboarding(step)
-	if step == 1 then return locations[1], nil, nil end
-	return locations[1], anomalies[1], rarity.Modifiers[1]
+	if step == 1 then return locations[1], nil, nil, themes.ById.Classic end
+	return locations[1], anomalies[1], rarity.Modifiers[1], themes.ById.Classic
 end
 
 -- Main and Hard share a profile counter. Story and Vault have fixed encounters.
@@ -48,11 +66,12 @@ function Roll.Next(rng, luck, hard, cleanRooms)
 	local location = pick(rng, locations, function(item)
 		return locationWeight(item, boost)
 	end)
+	local theme = Roll.Theme(rng, luck, hard)
 	local tier = rarity.Locations[location.Tier]
 	local chance = math.min(0.9, tier.Chance + (effective-1)*0.05)
 	local encounters = {}
 	if (cleanRooms or 0) < 2 and rng:NextNumber() >= chance then
-		return location, encounters
+		return location, encounters, theme
 	end
 
 	local minimum = rarity.Anomalies[tier.Min].Rank
@@ -61,8 +80,9 @@ function Roll.Next(rng, luck, hard, cleanRooms)
 		if rarity.Anomalies[item.Tier].Rank >= minimum then table.insert(pool, item) end
 	end
 	assert(#pool > 0, "No anomalies for "..location.Tier)
-	local draw = rng:NextNumber()
-	local count = if draw < rarity.ThirdChance then 3 elseif draw < rarity.SecondChance then 2 else 1
+	local count = pick(rng, countPool(location.Tier, hard), function(entry)
+		return entry.Weight
+	end).Count
 	for _ = 1, math.min(count, #pool) do
 		local anomaly = pick(rng, pool, function(item)
 			local rank = rarity.Anomalies[item.Tier].Rank
@@ -74,7 +94,7 @@ function Roll.Next(rng, luck, hard, cleanRooms)
 		end)
 		table.insert(encounters, {Anomaly = anomaly, Modifier = modifier})
 	end
-	return location, encounters
+	return location, encounters, theme
 end
 
 function Roll.Drone(rng, excluded, level)

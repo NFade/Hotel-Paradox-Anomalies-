@@ -177,4 +177,46 @@ function Interior.Corridor(model, location, frame, anchors, level)
 	end
 end
 
+function Interior.Painting(model, frame, accent)
+	local anchor = parts.Marker(model, "PaintingAnchor", frame)
+	anchor:SetAttribute("ThemeProp", "Painting")
+	painting(model, frame, accent)
+end
+
+function Interior.AtriumReception(model, location, anchors, origin)
+	local make = furniture(model, origin)
+	make("ConciergeDesk", V(3.2,3,8), CF(7.4,1.5,1.5), walnut, wood)
+	make("Counter", V(3.6,0.35,8.4), CF(7.4,3.175,1.5), cream, Enum.Material.Marble)
+	local keys = make("KeyPanel", V(0.35,4,8), CF(10.8,4.3,1.5), walnut, wood)
+	for i = 1, 6 do
+		for row = 1, 3 do
+			make("Key", V(0.2,0.55,0.2), keys.CFrame*CF(-0.25,row-2,i*1.2-4.2), brass, metal)
+		end
+	end
+	tableLamp(make, 7.1, 3.35, -1.2)
+	local clock = make("Clock", V(0.3,2.4,2.4), CF(10.8,7.9,1.5), brass, metal)
+	clock.Shape = Enum.PartType.Cylinder
+	make("MinuteHand", V(0.12,0.9,0.1), CF(10.62,8.3,1.5), walnut, metal)
+	make("HourHand", V(0.12,0.1,0.65), CF(10.6,7.9,1.8), walnut, metal)
+	local plant = make("Planter", V(2,1.6,2), CF(8.2,0.8,7.8), "9C6745", Enum.Material.CeramicTiles)
+	plant:SetAttribute("ThemeRole", "Wood")
+	make("Leaves", V(2.4,2.8,2.4), CF(8.2,2.9,7.8), "3A7351", Enum.Material.Grass).Shape = Enum.PartType.Ball
+	local anchor = Interior.Anchor(anchors, "Near", origin*CF(-2.5,0.1,-4), "ресепшн", "Reception")
+	anchor:SetAttribute("Level", 1)
+end
+
+function Interior.AtriumLounge(model, location, anchors, origin)
+	local make = furniture(model, origin)
+	make("Sofa", V(3.4,1.5,6.8), CF(8.2,0.75,0), location.Carpet, Enum.Material.Fabric):SetAttribute("ThemeRole", "Carpet")
+	make("SofaBack", V(0.8,2.3,6.8), CF(9.6,2.15,0), location.Carpet, Enum.Material.Fabric):SetAttribute("ThemeRole", "Carpet")
+	for _, offset in {-3.1, 3.1} do
+		make("Armrest", V(3.4,1,0.6), CF(8.2,1.65,offset), walnut, wood)
+	end
+	Interior.Painting(model, origin*CF(10.8,6.1,0)*angle(0,math.pi/2,0), location.Carpet)
+	make("CoffeeTable", V(2.8,0.28,4), CF(5.4,1.65,0), walnut, wood)
+	make("Pedestal", V(0.9,1.6,0.9), CF(5.4,0.8,0), brass, metal):SetAttribute("ThemeRole", "Trim")
+	local anchor = Interior.Anchor(anchors, "UpperLevel", origin*CF(-1.5,0.1,0)*angle(0,math.pi,0), "гостиная", "UpperLevel")
+	anchor:SetAttribute("Level", 2)
+end
+
 return Interior

@@ -26,4 +26,9 @@ return {
 	HardLuck = 1.8,
 	SecondChance = 0.27,
 	ThirdChance = 0.06,
+	Counts = {
+		Standard = { { Count = 1, Weight = 25 }, { Count = 2, Weight = 50 }, { Count = 3, Weight = 25 } },
+		Elevated = { { Count = 1, Weight = 10 }, { Count = 2, Weight = 45 }, { Count = 3, Weight = 35 }, { Count = 4, Weight = 10 } },
+		High = { { Count = 2, Weight = 25 }, { Count = 3, Weight = 45 }, { Count = 4, Weight = 30 } },
+	},
 }

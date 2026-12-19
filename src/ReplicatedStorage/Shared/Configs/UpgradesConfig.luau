@@ -8,6 +8,9 @@ local Config = {
 	MaxStreakBonusSteps = 15,
 	BaseCash = 100,
 	BaseXP = 10,
+	BaseFilm = 1,
+	KeyMult = 1.5,
+	KeyBaseChance = 0.22,
 	PrestigeLevel = 3,
 	VaultRequirements = { 0, 0, 0, 1, 3 },
 	VaultSeconds = 1200,
@@ -36,6 +39,14 @@ end
 function Config.SearchSeconds(level: number, offline: boolean): number
 	local base = if offline then Config.DroneOfflineSeconds else Config.DroneOnlineSeconds
 	return math.max(if offline then 300 else 30, math.round(base / (1 + 0.25 * level)))
+end
+
+function Config.FilmCost(level: number): number
+	return math.round(250 * 2.35 ^ level)
+end
+
+function Config.MaxFilm(level: number, hasPass: boolean): number
+	return Config.BaseFilm + level + (if hasPass then 1 else 0)
 end
 
 function Config.LuckCost(level: number): number

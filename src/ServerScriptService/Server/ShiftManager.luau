@@ -4,12 +4,14 @@ local config = require(shared.Configs.UpgradesConfig)
 local rarity = require(shared.Configs.RarityConfig)
 local locations = require(shared.Configs.LocationsConfig)
 local anomalies = require(shared.Configs.AnomaliesConfig)
+local themes = require(shared.Configs.HotelThemesConfig)
 local roll = require(shared.Utils.WeightedRoll)
 local dataManager = require(script.Parent.DataManager)
 local progression = require(script.Parent.Progression)
 local builder = require(script.Parent.LocationBuilder)
 local spawner = require(script.Parent.AnomalySpawner)
 local vault = require(script.Parent.OfflineVaultManager)
+local goldenKey = require(script.Parent.GoldenKey)
 
 local market = require(script.Parent.MarketplaceHandler)
 local chase = require(script.Parent.Chase)
@@ -33,14 +35,21 @@ function Shift.Update(player)
 	if not session then return end
 	local data, room = session.Data, runs[player]
 	remotes.Update:FireClient(player, {
-		Cash = data.Cash, XP = data.XP, Level = data.Upgrades.LuckLevel, Prestige = data.Prestige,
+		Cash = data.Cash, XP = data.XP, Level = data.Upgrades.LuckLevel, FilmLevel = data.Upgrades.FilmLevel or 0,
+		Prestige = data.Prestige,
 		Streak = session.Streak, Luck = luck(session), Index = data.Index, Timers = vault.Timers(data),
 		Location = room and room.Location.Name, Scanned = room and room.Found > 0,
-		Found = room and room.Found, Complete = room and room.Found > 0 and room.Found == #room.Encounters,
+		Found = room and room.Found, TotalAnomalies = room and #room.Encounters or 0,
+		Complete = room and room.Found > 0 and room.Found == #room.Encounters,
 		Number = room and room.Number, Onboarding = room and room.Onboarding,
 		Mode = room and room.Mode, Serial = session.Serial,
-		Shots = room and room.Shots, Retry = room and room.OfferUntil,
+		Shots = room and room.Shots, MaxShots = room and room.MaxShots, Retry = room and room.OfferUntil,
 		UsedRetry = room and room.UsedRetry, Extract = room and room.Extract,
+		Theme = room and room.Theme and room.Theme.Name,
+		ThemeId = room and room.Theme and room.Theme.Id,
+		ThemePay = room and room.Theme and room.Theme.Pay,
+		ThemeColor = room and room.Theme and room.Theme.Color,
+		HasKey = room and room.HasKey == true,
 		Hint = room and room.Hint, Pass = market.HasPass(data), Mock = studio,
 		Drone = data.Upgrades.DroneUnlocked, Speed = data.Upgrades.DroneSpeedLevel,
 		DroneLuck = data.Upgrades.DroneLuckLevel, SearchAt = vault.NextSearch(data,os.time()),
@@ -78,6 +87,7 @@ local function removeRoom(player)
 	if not room then return end
 	runs[player] = nil
 	if room.StopChase then room.StopChase() end
+	if room.GoldenKey then room.GoldenKey.Cleanup() end
 	for _, item in room.Encounters do item.Cleanup() end
 	room.Model:Destroy()
 	slots[room.Slot] = nil
@@ -107,8 +117,9 @@ function Shift.Reset(player, teleport, keepStreak)
 	Shift.Update(player)
 end
 
-local function nextRoom(player, session, mode, vaultSlot, location, encounters, number, onboarding, previewModel)
+local function nextRoom(player, session, mode, vaultSlot, location, encounters, number, onboarding, previewModel, theme, forceKey)
 	local data = session.Data
+	local options
 	if not location then
 		if not number then
 			number = 1
@@ -117,26 +128,35 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 			end
 		end
 		if onboarding then
-			local intro, anomaly, modifier = roll.Onboarding(onboarding)
-			location = intro
+			local intro, anomaly, modifier, introTheme = roll.Onboarding(onboarding)
+			location, theme = intro, introTheme
+			options = { Straight = true }
 			encounters = if anomaly then {{Anomaly = anomaly, Modifier = modifier, AnchorName = "Near"}} else {}
 		else
-			location, encounters = roll.Next(rng, luck(session), mode == "Hard", data.CleanRooms)
+			location, encounters, theme = roll.Next(rng, luck(session), mode == "Hard", data.CleanRooms)
 		end
 	end
+	theme = theme or themes.ById.Classic
 	local slot = 1
 	while slots[slot] do slot += 1 end
 	session.Serial = (session.Serial or 0) + 1
-	local model = previewModel or builder.Generate(location,layoutRng:NextInteger(1,2^31-1))
-	builder.Place(model,slot,session.Serial%2 == 1,player)
+	local model = previewModel or builder.Generate(location, layoutRng:NextInteger(1, 2^31 - 1), theme, options)
+	builder.Place(model, slot, session.Serial % 2 == 1, player)
 	model.Name = "Run_" .. player.UserId
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	local maxShots = config.MaxFilm(data.Upgrades.FilmLevel or 0, market.HasPass(data))
 	local room = {
 		Mode = mode, Model = model, Location = location, Encounters = encounters, Found = 0,
 		Slot = slot, Vault = vaultSlot, Number = number, Onboarding = onboarding, NextScan = 0,
-		Serial = session.Serial, Shots = if market.HasPass(data) then 2 else 1,
+		Serial = session.Serial, MaxShots = maxShots, Shots = maxShots,
+		Theme = theme, HasKey = false,
 	}
 	spawner.Spawn(room, player, rng)
+	goldenKey.Spawn(room, player, rng, luck(session), forceKey, function()
+		if runs[player] ~= room then return end
+		Shift.Update(player)
+		toast(player, "🔑 Золотой Ключ 13  •  Награда этажа ×1.5", "FFD66E")
+	end)
 	if mode == "Main" or mode == "Hard" then
 		data.CleanRooms = if #encounters == 0 then data.CleanRooms+1 else 0
 		if onboarding == 1 then data.SeenCleanIntro = true end
@@ -147,7 +167,7 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 			if runs[player] ~= room or not player.Character or not hit:IsDescendantOf(player.Character) then return end
 			local root = living(player)
 			if not root or (root.Position-door.Position).Magnitude > 9 or not dataManager.Get(player) then return end
-			if room.OfferUntil or math.abs(root.Position.X-door.Position.X) > 2.4 then return end
+			if room.OfferUntil or math.abs(door.CFrame:PointToObjectSpace(root.Position).X) > 2.4 then return end
 			if not safe and room.Found == 0 then
 				if not room.Warned then
 					room.Warned = true
@@ -199,6 +219,9 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 		end)
 	end
 	Shift.Update(player)
+	if not onboarding and theme.Pay > 1 then
+		toast(player, theme.Name .. "  •  ×" .. tostring(theme.Pay), theme.Color)
+	end
 end
 
 local function upgrade(player, session)
@@ -210,6 +233,16 @@ local function upgrade(player, session)
 	end
 end
 
+local function upgradeFilm(player, session)
+	if progression.UpgradeFilm(session.Data) then
+		local count = config.MaxFilm(session.Data.Upgrades.FilmLevel or 0, market.HasPass(session.Data))
+		Shift.Update(player)
+		toast(player, "Плёнка: "..count.." кадр.", "FFCA76")
+	else
+		toast(player, "Need $"..config.FilmCost(session.Data.Upgrades.FilmLevel or 0))
+	end
+end
+
 local function interact(player, part, id)
 	local session, root = dataManager.Get(player), living(player)
 	if not session or not root or runs[player] or (root.Position-part.Position).Magnitude > 12 then return end
@@ -217,6 +250,8 @@ local function interact(player, part, id)
 	session.InteractAt = os.clock()+0.55
 	if id == "Luck" then
 		upgrade(player, session)
+	elseif id == "Film" then
+		upgradeFilm(player, session)
 	elseif id == "Drone" or id == "DroneLuck" or id == "Speed" then
 		local data = session.Data
 		vault.Tick(data,rng,os.time(),false)
@@ -289,11 +324,9 @@ local function scan(player, session, serial, hit, origin, direction)
 	local item = hitTarget(player, room, hit, origin, direction)
 	if item and item.Found then return end
 	if not item then
-		room.Shots -= 1
-		if room.Shots > 0 then
-			toast(player,"Промах  /  Остался один скан")
-		elseif room.Found > 0 then
-			toast(player,"Сканы закончились  /  QUARANTINE EXIT открыт")
+		room.Shots = 0
+		if room.Found > 0 then
+			toast(player,"Промах  /  Кадры закончились  •  QUARANTINE EXIT открыт")
 		elseif studio and (not room.UsedRetry or (room.Mode ~= "Preview" and not market.HasPass(session.Data))) then
 			local deadline = workspace:GetServerTimeNow()+config.RetrySeconds
 			room.OfferUntil = deadline
@@ -315,6 +348,7 @@ local function scan(player, session, serial, hit, origin, direction)
 	item.Found = true
 	item.Target:SetAttribute("Found",true)
 	room.Found += 1
+	room.Shots = math.max(0, room.Shots - 1)
 	room.FirstFound = room.FirstFound or item
 	if room.HintTarget == item then room.Hint, room.HintTarget = nil, nil end
 	if item.Anomaly.Hazard then chase.Stun(room) end
@@ -367,34 +401,37 @@ local function previewEncounters(model, location, ids, names)
 	return encounters
 end
 
-local function previewFloor(player, locationId, anomalyId, anchorName, seed)
+local function previewFloor(player, locationId, anomalyId, anchorName, seed, themeId, forceKey)
 	local session = dataManager.Get(player)
 	assert(session and living(player) and not runs[player], "Start a Play test and wait in the lobby")
 	seed = seed or 1
 	assert(type(seed) == "number" and seed%1 == 0 and seed >= 1 and seed < 2^31, "Use an integer layout seed from 1 to 2147483647")
 	local ids = if type(anomalyId) == "table" then anomalyId else {anomalyId or false}
 	local names = if type(anchorName) == "table" then anchorName else {anchorName}
-	assert(#ids >= 1 and #ids <= 3, "Select one to three anomalies")
+	assert(#ids >= 1 and #ids <= 4, "Select one to four anomalies")
+	local theme = if themeId == "Random" then roll.Theme(rng, luck(session), false)
+		elseif themeId then assert(themes.ById[themeId], "Unknown theme ID: "..tostring(themeId))
+		else themes.ById.Classic
 	for _, location in locations do
 		if location.Id ~= locationId then continue end
-		local model = builder.Generate(location,seed)
+		local model = builder.Generate(location, seed, theme)
 		local ok, encounters = pcall(previewEncounters,model,location,ids,names)
 		if not ok then
 			model:Destroy()
 			error(encounters)
 		end
-		nextRoom(player,session,"Preview",nil,location,encounters,nil,nil,model)
+		nextRoom(player,session,"Preview",nil,location,encounters,nil,nil,model,theme,forceKey)
 		return
 	end
 	error("Unknown floor ID: "..tostring(locationId))
 end
 
 -- Command Bar uses a separate require cache from the running game scripts.
-function Shift.Preview(player, locationId, anomalyId, anchorName, seed)
+function Shift.Preview(player, locationId, anomalyId, anchorName, seed, themeId, forceKey)
 	assert(studio, "Floor preview is Studio-only")
 	local preview = game:GetService("ServerStorage"):FindFirstChild("HotelFloorPreview")
 	assert(preview, "Start a Play test and switch to the server")
-	return preview:Invoke(player, locationId, anomalyId, anchorName, seed)
+	return preview:Invoke(player, locationId, anomalyId, anchorName, seed, themeId, forceKey)
 end
 
 function Shift.Start()
@@ -444,6 +481,8 @@ function Shift.Start()
 			end
 		elseif action == "Luck" then
 			upgrade(player, session)
+		elseif action == "Film" then
+			upgradeFilm(player, session)
 		elseif action == "Leave" and room and (room.Vault or room.Mode == "Preview") then
 			Shift.Reset(player, true, true)
 		elseif action == "Prestige" then

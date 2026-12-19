@@ -5,8 +5,8 @@ local config = require(game:GetService("ReplicatedStorage").Shared.Configs.Upgra
 local progression = require(script.Parent.Progression)
 local store = ProfileStore.New(if studio then "HotelParadox_Studio_v1" else "HotelParadox_v1", {
 	Cash = 0, XP = 0, Prestige = 0, BestStreak = 0,
-	Upgrades = { LuckLevel = 0, DroneUnlocked = false, DroneSpeedLevel = 0, DroneLuckLevel = 0 },
-	Index = { Anomalies = {}, Locations = {}, EquippedTitle = "", EquippedShowcaseId = "" },
+	Upgrades = { LuckLevel = 0, FilmLevel = 0, DroneUnlocked = false, DroneSpeedLevel = 0, DroneLuckLevel = 0 },
+	Index = { Anomalies = {}, Locations = {}, Themes = {}, EquippedTitle = "", EquippedShowcaseId = "" },
 	Vault = { MaxSlots = 3, Doors = {}, FirstStarted = false },
 	LastLogoutUnix = 0, MockExtraScan = false, CompletedFirstOnboarding = false, CleanRooms = 0, SeenCleanIntro = false,
 })

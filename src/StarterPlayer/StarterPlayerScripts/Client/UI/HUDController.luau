@@ -3,6 +3,7 @@ local remote = require(shared:WaitForChild("Remotes"))
 local config = require(shared.Configs.UpgradesConfig)
 local anomalies = require(shared.Configs.AnomaliesConfig)
 local locations = require(shared.Configs.LocationsConfig)
+local themes = require(shared.Configs.HotelThemesConfig).List
 local modifiers = require(shared.Configs.RarityConfig).Modifiers
 local player = game:GetService("Players").LocalPlayer
 local HUD = { State = {} }
@@ -45,7 +46,12 @@ local function indexText(state)
 	for _, mod in modifiers do
 		table.insert(mods, if seen[mod.Id] then mod.Id else "???")
 	end
-	return table.concat(lines,"\n").."\n\nCLEAR  /  "..table.concat(rooms," • ").."\nMODS  /  "..table.concat(mods," • ")
+	local themeList = {}
+	local discoveredThemes = state.Index.Themes or {}
+	for _, theme in themes do
+		table.insert(themeList, if discoveredThemes[theme.Id] then theme.Name else "???")
+	end
+	return table.concat(lines,"\n").."\n\nCLEAR  /  "..table.concat(rooms," • ").."\nTHEMES  /  "..table.concat(themeList," • ").."\nMODS  /  "..table.concat(mods," • ")
 end
 
 local function prestigeText(state)
@@ -69,15 +75,19 @@ function HUD.Start()
 	local function tile(name, start, width, bg, fg, action)
 		return box(bar,name,UDim2.new(width,-4,1,0),UDim2.fromScale(start,0),bg,fg,16,action)
 	end
-	local stats = tile("Stats",0,0.41,ink,white)
+	local stats = tile("Stats",0,0.34,ink,white)
 	stats.Text = "Loading profile…"
-	local upgrade = tile("Luck",0.41,0.22,mint,ink,true)
-	local prestige = tile("Prestige",0.63,0.17,gold,ink,true)
-	local index = tile("Index",0.8,0.1,"34446A",white,true)
-	local leave = tile("Leave",0.9,0.1,"99294C",white,true)
+	local upgrade = tile("Luck",0.34,0.18,mint,ink,true)
+	local film = tile("Film",0.52,0.16,"9AC8FF",ink,true)
+	local prestige = tile("Prestige",0.68,0.14,gold,ink,true)
+	local index = tile("Index",0.82,0.09,"34446A",white,true)
+	local leave = tile("Leave",0.91,0.09,"99294C",white,true)
 	index.Text, leave.Text, leave.Visible = "Index", "Lobby", false
 	local hint = box(bar,"Hint",UDim2.new(0.47,0,0,38),UDim2.new(0.51,0,0,44),ink,white,15)
 	hint.AnchorPoint, hint.BackgroundTransparency = Vector2.new(0.5,0), 0.18
+	local keyBadge = box(bar,"KeyBadge",UDim2.fromOffset(78,28),UDim2.new(0.51,0,0,86),gold,ink,14)
+	keyBadge.AnchorPoint = Vector2.new(0.5,0)
+	keyBadge.Text, keyBadge.Visible = "🔑 ×1.5", false
 	local width = Instance.new("UISizeConstraint")
 	width.MaxSize, width.Parent = Vector2.new(540,36), hint
 	local toast = box(gui,"Toast",UDim2.new(0.76,0,0,36),UDim2.new(0.5,0,0,92),gold,ink,19)
@@ -120,6 +130,7 @@ function HUD.Start()
 		if mode == "Prestige" then remote.Action:FireServer("Prestige") end
 	end)
 	upgrade.Activated:Connect(function() remote.Action:FireServer("Luck") end)
+	film.Activated:Connect(function() remote.Action:FireServer("Film") end)
 	leave.Activated:Connect(function() remote.Action:FireServer("Leave") end)
 	local token = 0
 	remote.Toast.OnClientEvent:Connect(function(text, hex)
@@ -135,22 +146,29 @@ function HUD.Start()
 			panel.Visible = false
 		end
 		stats.Text = string.format("$%g   •   Streak %d   •   Luck ×%.2f",state.Cash,state.Streak,state.Luck)
-		upgrade.Text = string.format("Luck %d ↑  $%g",state.Level,config.LuckCost(state.Level))
-		prestige.Text, leave.Visible = "Prestige "..state.Prestige, (state.Mode == "Vault" or state.Mode == "Preview")
+		upgrade.Text = string.format("Luck %d ↑ $%g",state.Level,config.LuckCost(state.Level))
+		local filmLvl = state.FilmLevel or 0
+		film.Text = string.format("Film %d ↑ $%g",config.MaxFilm(filmLvl,state.Pass==true),config.FilmCost(filmLvl))
+		prestige.Text, leave.Visible = "P"..state.Prestige, (state.Mode == "Vault" or state.Mode == "Preview")
+		keyBadge.Visible = state.Location ~= nil and state.HasKey == true
+		local frames = string.format("Кадры: %d/%d", state.Shots or 0, state.MaxShots or 1)
+		local themeTag = if state.Theme and (state.ThemePay or 1) > 1 then " ["..state.Theme.." ×"..tostring(state.ThemePay).."]"
+			elseif state.Theme then " ["..state.Theme.."]"
+			else ""
 		if not state.Location then
 			hint.Text = if state.Drone then "MAIN SHIFT  /  Дрон в поиске" else "MAIN SHIFT  •  Дрон за $"..config.DronePrice
-		elseif state.Scanned and (state.Complete or state.Shots == 0) then
-			hint.Text = "Найдено: "..state.Found.."  →  QUARANTINE EXIT"
+		elseif state.Scanned and (state.Complete or (state.Shots or 0) == 0) then
+			hint.Text = "Найдено: "..state.Found.."  •  "..frames.."  →  QUARANTINE EXIT"
 		elseif state.Hint then
-			hint.Text = (if state.Scanned then "Найдено: "..state.Found.."  •  " else "")..state.Hint
+			hint.Text = (if state.Scanned then "Найдено: "..state.Found.."  •  " else "")..state.Hint.."  •  "..frames
 		elseif state.Scanned then
-			hint.Text = "Найдено: "..state.Found.."  •  Проверь оба этажа!  /  QUARANTINE открыт"
+			hint.Text = "Найдено: "..state.Found.."  •  "..frames.."  •  Ищи ещё или в QUARANTINE!"
 		elseif state.Onboarding == 1 then
 			hint.Text = "01  •  Запомни оба этажа. Чисто → SAFE EXIT"
 		elseif state.Onboarding == 2 then
-			hint.Text = "02  •  Снимок — Q или тап  /  Сканов "..state.Shots
+			hint.Text = "02  •  Снимок — Q или тап  /  "..frames
 		else
-			hint.Text = (state.Number or state.Mode).."  •  "..state.Location.."  /  Сканов "..state.Shots
+			hint.Text = (state.Number or state.Mode).." • "..state.Location..themeTag.." / "..frames
 		end
 		if panel.Visible then renderMenu() end
 	end)

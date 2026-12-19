@@ -118,8 +118,9 @@ function Scanner.Start(hud)
 		if not root or not marker or not camera or (root.Position-marker.Position).Magnitude > 9 then return end
 		lastEntry = entry
 		local center = root.Position+Vector3.new(0,1.5,0)
+		local look = marker.CFrame.LookVector
 		camera.Focus = CFrame.new(center)
-		camera.CFrame = CFrame.lookAt(center+Vector3.new(0,2,11),center)
+		camera.CFrame = CFrame.lookAt(center - look*11 + Vector3.new(0,2,0), center)
 	end)
 	local function shoot(point)
 		local camera, model = workspace.CurrentCamera, room()

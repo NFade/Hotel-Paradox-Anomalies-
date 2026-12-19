@@ -20,6 +20,13 @@ return function(hud)
 				pad.ProximityPrompt.ActionText = title.." ↑ $"..config.DroneCost(level)
 			end
 		end
+		local film = lobby:FindFirstChild("Film")
+		if film then
+			local level = state.FilmLevel or 0
+			local maxFilm = config.MaxFilm(level, state.Pass == true)
+			film.Sign.Title.Text = "FILM "..level.." ("..maxFilm..")\n↑ $"..config.FilmCost(level)
+			film.ProximityPrompt.ActionText = "Плёнка ↑ $"..config.FilmCost(level)
+		end
 		local hard = lobby:FindFirstChild("Hard")
 		if hard and state.Prestige >= 1 then
 			hard.Sign.Title.Text = "ENTER\nRare rooms + mods"

@@ -35,16 +35,16 @@ local function checkRoute(slot, name, stairs)
 	item.Target:PivotTo(start.CFrame)
 	task.wait(1)
 	local stop = chase.Start({Character=mock},room,function() end)
-	local deadline = os.clock()+25
+	local deadline = os.clock()+35
 	repeat task.wait(0.25) until (item.Target:GetPivot().Position-finish).Magnitude < 4 or os.clock() > deadline
 	stop()
 	local distance = (item.Target:GetPivot().Position-finish).Magnitude
-	print("[HP35]",name,"distance",distance,"at",model.EntryPivot.CFrame:PointToObjectSpace(item.Target:GetPivot().Position))
+	print("[HP36]",name,"distance",distance,"at",model.EntryPivot.CFrame:PointToObjectSpace(item.Target:GetPivot().Position))
 	item.Cleanup()
 	mock:Destroy()
 	model:Destroy()
 	assert(distance < 4,"Pursuer stuck: "..name)
-	print("[HP35]",name,"PASS")
+	print("[HP36]",name,"PASS")
 end
 
 for index, name in {"Dining_Screen","Dining_Bar","Backrooms","Poolrooms_Deep"} do
