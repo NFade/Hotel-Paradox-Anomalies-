@@ -175,7 +175,8 @@ local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarg
 	elseif roomSpec.Kind == "Bathroom" then
 		interior.Bathroom(model, fOut, anchors, roomSpec.Id, roomTag)
 	else
-		wings.Build(model, fOut, roomSpec.Kind, anchors, door, roomSpec.Level)
+		local wingSeed = (model:GetAttribute("LayoutSeed") or 1) + roomSpec.GX * 31 + roomSpec.GZ * 17
+		wings.Build(model, fOut, roomSpec.Kind, anchors, door, roomSpec.Level, wingSeed)
 		if isBiome then
 			local wingModel = model:FindFirstChild(roomSpec.Kind)
 			if wingModel then

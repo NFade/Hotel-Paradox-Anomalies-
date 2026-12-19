@@ -57,29 +57,90 @@ function Progression.Log(data, anomaly, modifier)
 	return entry.Count == 1
 end
 
-local function payout(data, room, streak, item)
-	local pay = config.BaseCash * rarity.Locations[room.Location.Tier].Pay
-		* (if room.Theme then room.Theme.Pay else 1)
-		* (if room.HasKey then config.KeyMult else 1)
-		* (1 + math.min(streak, config.MaxStreakBonusSteps) * config.StreakPay)
-		* config.CashMult(data.Prestige)
-	if item then
-		pay *= item.Anomaly.Pay * item.Modifier.Pay
-		if item.Anomaly.Hazard then pay *= config.HazardMult end
+function Progression.RoomMult(item)
+	local kind = item and item.Anchor and item.Anchor:GetAttribute("Kind")
+	return (rarity.RoomPay[kind] or 1.0), rarity.RoomNames[kind]
+end
+
+local function computeBreakdown(data, room, streak, item)
+	local pay = config.BaseCash
+	local steps = {}
+	local function push(mult, label, sub, color)
+		pay *= mult
+		table.insert(steps, { Label = label, Sub = sub or "", Mult = mult, Color = color })
 	end
+
+	local locMult = rarity.Locations[room.Location.Tier].Pay
+	local locInfo = rarity.Anomalies[room.Location.Tier]
+	if locMult > 1 then
+		push(locMult, string.upper(room.Location.Tier), room.Location.Name, locInfo and locInfo.Color or "98F0DA")
+	end
+
+	local themeMult = if room.Theme then room.Theme.Pay else 1
+	if themeMult > 1 then
+		push(themeMult, room.Theme.Name, "", room.Theme.Color)
+	end
+
+	if item then
+		push(item.Anomaly.Pay, string.upper(item.Anomaly.Tier), item.Anomaly.Name, rarity.Anomalies[item.Anomaly.Tier].Color)
+		if item.Modifier.Pay > 1 then
+			push(item.Modifier.Pay, string.upper(item.Modifier.Id), "", "DA96FF")
+		end
+	end
+
+	local roomMult, roomName = Progression.RoomMult(item)
+	if roomMult > 1 then
+		push(roomMult, roomName or "SPECIAL", "", "69CBFF")
+	end
+
+	if room.HasKey then
+		push(config.KeyMult, "GOLDEN KEY", "", "FFD66E")
+	end
+
+	if item and item.Anomaly.Hazard then
+		push(config.HazardMult, "HAZARD", "", "FF6088")
+	end
+
+	local streakMult = 1 + math.min(streak, config.MaxStreakBonusSteps) * config.StreakPay
+	if streakMult > 1 then
+		push(streakMult, "STREAK", tostring(streak), "76FFD8")
+	end
+
+	local pMult = config.CashMult(data.Prestige)
+	if pMult > 1 then
+		push(pMult, "PRESTIGE P" .. data.Prestige, "", "EEA6FF")
+	end
+
+	return pay, {
+		ExitType = if item then "QUARANTINE" else "SAFE",
+		Base = config.BaseCash,
+		Steps = steps,
+		Total = math.round(pay),
+		XP = config.BaseXP,
+	}
+end
+
+function Progression.Breakdown(data, room, streak, item)
+	local _, breakdown = computeBreakdown(data, room, streak, item)
+	return breakdown
+end
+
+local function payout(data, room, streak, item)
+	local pay = computeBreakdown(data, room, streak, item)
 	return pay
 end
 
 function Progression.Bonus(data, room, streak, item)
-	local cash = math.round(payout(data,room,streak,item)*0.5)
-	local xp = math.round(config.BaseXP*0.5)
+	local cash = math.round(payout(data, room, streak, item) * 0.5)
+	local xp = math.round(config.BaseXP * 0.5)
 	data.Cash += cash
 	data.XP += xp
 	return cash, xp
 end
 
 function Progression.Reward(data, room, streak)
-	local cash = math.round(payout(data,room,streak,room.FirstFound))
+	local breakdown = Progression.Breakdown(data, room, streak, room.FirstFound)
+	local cash = breakdown.Total
 	data.Cash += cash
 	data.XP += config.BaseXP
 	if not room.Vault then data.BestStreak = math.max(data.BestStreak, streak + 1) end
@@ -88,7 +149,7 @@ function Progression.Reward(data, room, streak)
 		data.Index.Themes = data.Index.Themes or {}
 		data.Index.Themes[room.Theme.Id] = true
 	end
-	return cash
+	return cash, breakdown
 end
 
 return Progression

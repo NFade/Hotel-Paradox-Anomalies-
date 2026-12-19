@@ -15,7 +15,9 @@ local goldenKey = require(script.Parent.GoldenKey)
 
 local market = require(script.Parent.MarketplaceHandler)
 local chase = require(script.Parent.Chase)
-local studio = game:GetService("RunService"):IsStudio()
+local players = game:GetService("Players")
+local runService = game:GetService("RunService")
+local studio = runService:IsStudio()
 local Shift = {}
 local rng = Random.new()
 local layoutRng = Random.new()
@@ -82,15 +84,24 @@ function Shift.Loaded(player)
 	end
 end
 
-local function removeRoom(player)
-	local room = runs[player]
-	if not room then return end
-	runs[player] = nil
-	if room.StopChase then room.StopChase() end
+local function destroyRoom(room)
+	if not room or room.Destroyed then return end
+	room.Destroyed = true
+	if room.StopChase then
+		room.StopChase()
+		room.StopChase = nil
+	end
 	if room.GoldenKey then room.GoldenKey.Cleanup() end
 	for _, item in room.Encounters do item.Cleanup() end
-	room.Model:Destroy()
+	if room.Model then room.Model:Destroy() end
 	slots[room.Slot] = nil
+	if room.Owner and runs[room.Owner] == room then
+		runs[room.Owner] = nil
+	end
+end
+
+local function removeRoom(player)
+	destroyRoom(runs[player])
 end
 
 local function living(player)
@@ -99,25 +110,71 @@ local function living(player)
 	return hum and hum.Health > 0 and character:FindFirstChild("HumanoidRootPart")
 end
 
-local function move(player, destination)
+local function safeMove(player, destination)
 	local root = living(player)
-	if root then
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.AssemblyAngularVelocity = Vector3.zero
-		player.Character:PivotTo(destination)
-	end
+	if not root or not player.Character then return end
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	local pad = Instance.new("Part")
+	pad.Name = "SpawnSafetyPad"
+	pad.Anchored = true
+	pad.CanCollide = true
+	pad.CanQuery = false
+	pad.CanTouch = false
+	pad.Transparency = 1
+	pad.Size = Vector3.new(10, 1, 10)
+	pad.CFrame = CFrame.new(destination.Position - Vector3.new(0, 3.6, 0))
+	pad.Parent = workspace
+	root.Anchored = true
+	player.Character:PivotTo(destination)
+	task.spawn(function()
+		local start = os.clock()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		while true do
+			local elapsed = os.clock() - start
+			if elapsed >= 0.45 or not root.Parent or not player.Character then break end
+			if elapsed >= 0.35 then
+				params.FilterDescendantsInstances = { player.Character, pad }
+				if workspace:Raycast(root.Position, Vector3.new(0, -10, 0), params) then
+					break
+				end
+			end
+			task.wait(0.05)
+		end
+		if root.Parent then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			root.Anchored = false
+		end
+		local remaining = 0.8 - (os.clock() - start)
+		if remaining > 0 then task.wait(remaining) end
+		pad:Destroy()
+	end)
 end
 
 function Shift.Reset(player, teleport, keepStreak)
-	removeRoom(player)
+	local oldRoom = runs[player]
+	if oldRoom then
+		oldRoom.Exiting = true
+		if oldRoom.StopChase then
+			oldRoom.StopChase()
+			oldRoom.StopChase = nil
+		end
+	end
 	local session = dataManager.Get(player)
-	if not session then return end
-	if not keepStreak then session.Streak = 0 end
-	if teleport then move(player, arrival.CFrame + Vector3.new(0,3.5,0)) end
-	Shift.Update(player)
+	if session and not keepStreak then session.Streak = 0 end
+	if teleport and arrival then
+		pcall(function() player:RequestStreamAroundAsync(arrival.CFrame.Position, 1.5) end)
+		safeMove(player, arrival.CFrame + Vector3.new(0, 3.5, 0))
+	end
+	destroyRoom(oldRoom)
+	if session and dataManager.Get(player) == session then
+		Shift.Update(player)
+	end
 end
 
-local function nextRoom(player, session, mode, vaultSlot, location, encounters, number, onboarding, previewModel, theme, forceKey)
+local function nextRoom(player, session, mode, vaultSlot, location, encounters, number, onboarding, previewModel, theme, forceKey, oldRoom)
 	local data = session.Data
 	local options
 	if not location then
@@ -146,6 +203,7 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local maxShots = config.MaxFilm(data.Upgrades.FilmLevel or 0, market.HasPass(data))
 	local room = {
+		Owner = player,
 		Mode = mode, Model = model, Location = location, Encounters = encounters, Found = 0,
 		Slot = slot, Vault = vaultSlot, Number = number, Onboarding = onboarding, NextScan = 0,
 		Serial = session.Serial, MaxShots = maxShots, Shots = maxShots,
@@ -155,6 +213,12 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 	goldenKey.Spawn(room, player, rng, luck(session), forceKey, function()
 		if runs[player] ~= room then return end
 		Shift.Update(player)
+		remotes.Banner:FireClient(player, {
+			Kind = "Key",
+			Mult = config.KeyMult,
+			Title = "GOLDEN KEY 13",
+			Color = "FFD66E",
+		})
 		toast(player, "🔑 Золотой Ключ 13  •  Награда этажа ×1.5", "FFD66E")
 	end)
 	if mode == "Main" or mode == "Hard" then
@@ -164,7 +228,7 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 
 	local function bind(door, safe)
 		door.Touched:Connect(function(hit)
-			if runs[player] ~= room or not player.Character or not hit:IsDescendantOf(player.Character) then return end
+			if room.Exiting or runs[player] ~= room or not player.Character or not hit:IsDescendantOf(player.Character) then return end
 			local root = living(player)
 			if not root or (root.Position-door.Position).Magnitude > 9 or not dataManager.Get(player) then return end
 			if room.OfferUntil or math.abs(door.CFrame:PointToObjectSpace(root.Position).X) > 2.4 then return end
@@ -176,17 +240,24 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 				return
 			end
 			if safe and #encounters > 0 then
+				room.Exiting = true
 				Shift.Reset(player, true, mode == "Preview")
 				toast(player, if mode == "Preview" then "TEST / Wrong exit" else "Wrong exit  /  Streak lost", "FF697D")
 				return
 			end
 			if mode == "Preview" then
+				room.Exiting = true
 				Shift.Reset(player, true, true)
 				return
 			end
-			-- Clear ownership before the award so queued touches cannot pay twice.
-			removeRoom(player)
-			local cash = progression.Reward(data, room, session.Streak)
+			-- Lock the room immediately so queued touches cannot pay twice or trigger watchdog rescue.
+			room.Exiting = true
+			if room.StopChase then
+				room.StopChase()
+				room.StopChase = nil
+			end
+			local cash, breakdown = progression.Reward(data, room, session.Streak)
+			remotes.Payout:FireClient(player, breakdown)
 			if vaultSlot then
 				data.Vault.Doors[tostring(vaultSlot)] = nil
 				Shift.Reset(player, true, true)
@@ -197,28 +268,49 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 				end
 				vault.Advance(data, os.time())
 				if room.Extract then
-					Shift.Reset(player,true,true)
+					Shift.Reset(player, true, true)
 				else
-					nextRoom(player, session, mode, nil, nil, nil, number+1, if onboarding == 1 then 2 else nil)
+					nextRoom(player, session, mode, nil, nil, nil, number+1, if onboarding == 1 then 2 else nil, nil, nil, nil, room)
 				end
 			end
-			local bonus = if room.FirstFound and room.FirstFound.Anomaly.Hazard then "Hazard +50%   /   " else ""
-			toast(player, bonus.."+ $"..cash.."   /   +"..config.BaseXP.." XP", "76FFD8")
+			if player.Parent then
+				local bonus = if room.FirstFound and room.FirstFound.Anomaly.Hazard then "Hazard +50%   /   " else ""
+				toast(player, bonus.."+ $"..cash.."   /   +"..config.BaseXP.." XP", "76FFD8")
+			end
 		end)
 	end
 	bind(model.SafeExit, true)
 	bind(model.QuarantineExit, false)
-	slots[slot], runs[player] = true, room
+	slots[slot] = true
 	model.Parent = world
-	move(player, model.EntryPivot.CFrame)
+	pcall(function() player:RequestStreamAroundAsync(model.EntryPivot.CFrame.Position, 1.5) end)
+	session.EnteringUntil = nil
+	if dataManager.Get(player) ~= session or not player.Parent then
+		destroyRoom(room)
+		destroyRoom(oldRoom)
+		return
+	end
+	runs[player] = room
+	safeMove(player, model.EntryPivot.CFrame)
+	destroyRoom(oldRoom)
 	if room.Hazard then
 		room.StopChase = chase.Start(player,room,function()
-			if runs[player] ~= room then return end
+			if room.Exiting or runs[player] ~= room then return end
 			Shift.Reset(player,true,mode == "Preview")
 			toast(player,if mode == "Preview" then "TEST / Вас догнали" else "Вас догнали  /  Серия сброшена","FF637C")
 		end)
 	end
 	Shift.Update(player)
+	if not onboarding then
+		remotes.Banner:FireClient(player, {
+			Kind = "Theme",
+			Title = theme.Name,
+			Subtitle = location.Name,
+			Mult = theme.Pay,
+			Color = theme.Color,
+			Epic = (theme.Pay >= 5.5),
+		})
+	end
 	if not onboarding and theme.Pay > 1 then
 		toast(player, theme.Name .. "  •  ×" .. tostring(theme.Pay), theme.Color)
 	end
@@ -245,7 +337,7 @@ end
 
 local function interact(player, part, id)
 	local session, root = dataManager.Get(player), living(player)
-	if not session or not root or runs[player] or (root.Position-part.Position).Magnitude > 12 then return end
+	if not session or not root or runs[player] or (session.EnteringUntil and os.clock() < session.EnteringUntil) or (root.Position-part.Position).Magnitude > 12 then return end
 	if os.clock() < (session.InteractAt or 0) then return end
 	session.InteractAt = os.clock()+0.55
 	if id == "Luck" then
@@ -268,6 +360,7 @@ local function interact(player, part, id)
 	elseif type(id) == "number" then
 		local status, loc, anomaly, modifier = vault.Use(session.Data, id, os.time())
 		if status == "Ready" and loc and anomaly and modifier then
+			session.EnteringUntil = os.clock() + 2.5
 			nextRoom(player, session, "Vault", id, loc, {{Anomaly = anomaly, Modifier = modifier}})
 		else
 			local messages = {
@@ -280,6 +373,7 @@ local function interact(player, part, id)
 			Shift.Update(player)
 		end
 	else
+		session.EnteringUntil = os.clock() + 2.5
 		nextRoom(player, session, id)
 	end
 end
@@ -315,7 +409,7 @@ end
 
 local function scan(player, session, serial, hit, origin, direction)
 	local room = runs[player]
-	if not room or room.Serial ~= serial or (room.Found > 0 and room.Found == #room.Encounters) or room.Shots <= 0 or os.clock() < room.NextScan or not living(player) then return end
+	if not room or room.Exiting or room.Serial ~= serial or (room.Found > 0 and room.Found == #room.Encounters) or room.Shots <= 0 or os.clock() < room.NextScan or not living(player) then return end
 	if not player.Character:FindFirstChild("Scanner") then
 		toast(player, "Equip the scanner")
 		return
@@ -331,7 +425,7 @@ local function scan(player, session, serial, hit, origin, direction)
 			local deadline = workspace:GetServerTimeNow()+config.RetrySeconds
 			room.OfferUntil = deadline
 			task.delay(config.RetrySeconds,function()
-				if runs[player] == room and room.OfferUntil == deadline then
+				if not room.Exiting and runs[player] == room and room.OfferUntil == deadline then
 					Shift.Reset(player,true,room.Mode == "Preview")
 					toast(player,if room.Mode == "Preview" then "TEST / Сканы закончились" else "Сканы закончились  /  Серия сброшена","FF637C")
 				end
@@ -369,7 +463,21 @@ local function scan(player, session, serial, hit, origin, direction)
 		end
 	end
 	local prefix = if modifier.Id == "Normal" then "" else modifier.Id.." "
+	local roomMult, roomName = progression.RoomMult(item)
 	Shift.Update(player)
+	remotes.Banner:FireClient(player, {
+		Kind = "Scan",
+		Name = anomaly.Name,
+		Tier = anomaly.Tier,
+		AnomalyMult = anomaly.Pay,
+		ModId = modifier.Id,
+		ModMult = modifier.Pay,
+		Hazard = anomaly.Hazard == true,
+		HazardMult = config.HazardMult,
+		RoomName = roomName,
+		RoomMult = roomMult,
+		Color = rarity.Anomalies[anomaly.Tier].Color,
+	})
 	toast(player, (if anomaly.Hazard then "Оглушён 3,5 с  /  " elseif fresh then "NEW  /  " else "")..anomaly.Tier.."  •  "..prefix..anomaly.Name..bonus,
 		rarity.Anomalies[anomaly.Tier].Color)
 end
@@ -446,6 +554,25 @@ function Shift.Start()
 		preview.OnInvoke = previewFloor
 		preview.Parent = game:GetService("ServerStorage")
 	end
+	local watchdogElapsed = 0
+	runService.Heartbeat:Connect(function(dt)
+		watchdogElapsed += dt
+		if watchdogElapsed < 0.25 then return end
+		watchdogElapsed = 0
+		for _, player in players:GetPlayers() do
+			local root = living(player)
+			if not root or root.Position.Y >= 15 then continue end
+			local room = runs[player]
+			if room then
+				if not room.Exiting and room.Model and room.Model.Parent then
+					local entry = room.Model:FindFirstChild("EntryPivot")
+					if entry then safeMove(player, entry.CFrame) end
+				end
+			elseif arrival then
+				safeMove(player, arrival.CFrame + Vector3.new(0, 3.5, 0))
+			end
+		end
+	end)
 	remotes.Action.OnServerEvent:Connect(function(player, action, ...)
 		local session = dataManager.Get(player)
 		if not session then
@@ -468,7 +595,7 @@ function Shift.Start()
 		if now < (session.ActionAt or 0) then return end
 		session.ActionAt = now+0.12
 		local room = runs[player]
-		if action == "Extract" and room and not room.Vault and room.Serial == (...) then
+		if action == "Extract" and room and not room.Exiting and not room.Vault and room.Serial == (...) then
 			room.Extract = not room.Extract
 			Shift.Update(player)
 		elseif action == "Mock" then
@@ -483,7 +610,7 @@ function Shift.Start()
 			upgrade(player, session)
 		elseif action == "Film" then
 			upgradeFilm(player, session)
-		elseif action == "Leave" and room and (room.Vault or room.Mode == "Preview") then
+		elseif action == "Leave" and room and not room.Exiting and (room.Vault or room.Mode == "Preview") then
 			Shift.Reset(player, true, true)
 		elseif action == "Prestige" then
 			if runs[player] then

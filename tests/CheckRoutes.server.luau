@@ -133,7 +133,16 @@ local function coversInterval(intervals, targetMin, targetMax, tol)
 	return false
 end
 
-local function auditModelGeometry(loc, seed)
+local EXPECTED_VARIANTS = {
+	Backrooms = { "L_Maze", "T_Cross", "U_Loop", "Alcove_Hall" },
+	Poolrooms = { "L_Basin", "Island_Bridge", "T_Canals", "U_Atrium" },
+}
+local VARIANT_BOUNDS = {
+	Backrooms = { minX = -25.5, maxX = 25.5, minZ = -0.5, maxZ = 62.5 },
+	Poolrooms = { minX = -23.5, maxX = 23.5, minZ = -0.5, maxZ = 60.5 },
+}
+
+local function auditModelGeometry(loc, seed, seenVariants)
 	local plan = builder.Plan(loc, seed)
 	local model = builder.Generate(loc, seed)
 	local origin = model.EntryPivot.CFrame * CFrame.new(0, -3.5, -4)
@@ -318,32 +327,104 @@ local function auditModelGeometry(loc, seed)
 		end
 	end
 
+	-- 4. Variant Coverage, Footprint Bounds & Poolrooms Water Separation Check
+	local variantFails = 0
+	for _, rm in plan.Rooms do
+		local bounds = VARIANT_BOUNDS[rm.Kind]
+		if not bounds then continue end
+		local wingModel = model:FindFirstChild(rm.Kind)
+		if not wingModel then
+			variantFails += 1
+			warn(string.format("[HP34.2] MISSING WING MODEL %s seed=%d | %s", loc.Id, seed, rm.Kind))
+			continue
+		end
+		local vName = wingModel:GetAttribute("Variant")
+		if typeof(vName) ~= "string" or vName == "" then
+			variantFails += 1
+			warn(string.format("[HP34.2] MISSING VARIANT ATTR %s seed=%d | %s", loc.Id, seed, rm.Kind))
+		elseif seenVariants and seenVariants[rm.Kind] then
+			seenVariants[rm.Kind][vName] = true
+		end
+
+		local d = plan.Dirs[rm.Dir]
+		local dv = Vector3.new(d.DX, 0, -d.DZ)
+		local cellCenter = origin * CFrame.new(rm.GX * plan.CellSize, (rm.Level - 1) * plan.Pitch, -rm.GZ * plan.CellSize)
+		local fOut = cellCenter * CFrame.lookAt(dv * 12.5, dv * 11.5)
+		local basinTops, waterTops = {}, {}
+		for _, desc in wingModel:GetDescendants() do
+			if not desc:IsA("BasePart") then continue end
+			local minX, maxX, minY, maxY, minZ, maxZ = localAABB(fOut, desc)
+			if minX < bounds.minX - EPS or maxX > bounds.maxX + EPS or minZ < bounds.minZ - EPS or maxZ > bounds.maxZ + EPS then
+				variantFails += 1
+				warn(string.format(
+					"[HP34.2] VARIANT BOUNDS %s seed=%d | %s (%s) %s localX=[%.2f..%.2f] localZ=[%.2f..%.2f]",
+					loc.Id, seed, rm.Kind, tostring(vName), desc.Name, minX, maxX, minZ, maxZ
+				))
+			end
+			if rm.Kind == "Poolrooms" then
+				if desc.Name == "BasinFloor" then
+					table.insert(basinTops, maxY)
+				elseif desc.Name == "Water" then
+					table.insert(waterTops, maxY)
+				end
+			end
+		end
+		if rm.Kind == "Poolrooms" then
+			if #basinTops == 0 or #waterTops == 0 then
+				variantFails += 1
+				warn(string.format("[HP34.2] POOLROOMS MISSING BASIN/WATER %s seed=%d | %s", loc.Id, seed, tostring(vName)))
+			else
+				for _, bt in basinTops do
+					for _, wt in waterTops do
+						local sep = wt - bt
+						if math.abs(sep - 2.6) > 0.05 then
+							variantFails += 1
+							warn(string.format("[HP34.2] POOLROOMS WATER SEP %s seed=%d | %s sep=%.3f", loc.Id, seed, tostring(vName), sep))
+						end
+					end
+				end
+			end
+		end
+	end
+
 	model:Destroy()
-	return overlapFails, sealFails, stairFails, untaggedCount
+	return overlapFails, sealFails, stairFails, untaggedCount, variantFails
 end
 
 local function runGeometryAudit()
 	local totalModels = 0
-	local totalOverlaps, totalSeal, totalStairs, totalUntagged = 0, 0, 0, 0
+	local totalOverlaps, totalSeal, totalStairs, totalUntagged, totalVariants = 0, 0, 0, 0, 0
+	local seenVariants = { Backrooms = {}, Poolrooms = {} }
 	for _, locId in AUDIT_LOCATION_IDS do
 		local loc = assert(locationsById[locId], "Missing location " .. locId)
 		for _, seed in AUDIT_SEEDS do
-			local ov, sl, st, ut = auditModelGeometry(loc, seed)
+			local ov, sl, st, ut, vf = auditModelGeometry(loc, seed, seenVariants)
 			totalModels += 1
 			totalOverlaps += ov
 			totalSeal += sl
 			totalStairs += st
 			totalUntagged += ut
+			totalVariants += vf
 			if totalModels % 4 == 0 then task.wait() end
 		end
 	end
+	local variantList = {}
+	for kind, expected in EXPECTED_VARIANTS do
+		local names = {}
+		for _, name in expected do
+			assert(seenVariants[kind][name], "[HP34.2] Missing audited " .. kind .. " variant: " .. name)
+			table.insert(names, name)
+		end
+		table.insert(variantList, kind .. "=" .. table.concat(names, "/"))
+	end
 	print(string.format(
-		"[HP34.2] Geometry Audit: %d models | overlaps=%d frontWallGaps=%d stairClearance=%d untaggedParts=%d",
-		totalModels, totalOverlaps, totalSeal, totalStairs, totalUntagged
+		"[HP34.2] Geometry Audit: %d models | overlaps=%d frontWallGaps=%d stairClearance=%d variantFails=%d untaggedParts=%d | variants: %s",
+		totalModels, totalOverlaps, totalSeal, totalStairs, totalVariants, totalUntagged, table.concat(variantList, "; ")
 	))
 	assert(totalOverlaps == 0, "[HP34.2] AABB overlap violations detected: " .. totalOverlaps)
 	assert(totalSeal == 0, "[HP34.2] FrontWall sealing gaps detected: " .. totalSeal)
 	assert(totalStairs == 0, "[HP34.2] Stairwell clearance violations detected: " .. totalStairs)
+	assert(totalVariants == 0, "[HP34.2] Variant bounds/Poolrooms violations detected: " .. totalVariants)
 	print("[HP34.2] 3D Geometry Audit PASS (" .. totalModels .. " models)")
 end
 

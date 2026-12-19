@@ -191,8 +191,76 @@ for _, an in catalog do
 end
 local payRoom = { FirstFound = { Anomaly = hazard, Modifier = normal }, Location = loc, Theme = themesConfig.ById.Inferno, HasKey = true }
 local expectedPay = math.round(config.BaseCash * rarity.Locations[loc.Tier].Pay * 20 * 1.5 * config.CashMult(d.Prestige) * hazard.Pay * config.HazardMult)
-assert(prog.Reward(d, payRoom, 0) == expectedPay and d.Index.Themes.Inferno == true)
-print("[HP36] Theme x20 & GoldenKey x1.5 payout + Index PASS")
+local breakdown = prog.Breakdown(d, payRoom, 0, payRoom.FirstFound)
+local rewarded, rewardBreakdown = prog.Reward(d, payRoom, 0)
+assert(rewarded == expectedPay and breakdown.Total == rewarded and rewardBreakdown.Total == rewarded and d.Index.Themes.Inferno == true)
+
+-- Room multiplier contract checks (all 8 room kinds)
+local expectedRoomMults = {
+	Backrooms = 2.5,
+	Poolrooms = 3.0,
+	Radiation = 4.0,
+	Rift = 5.0,
+	Void = 6.0,
+	Dining = 1.5,
+	Bathroom = 1.3,
+	Bedroom = 1.0,
+}
+for kind, expectedMult in expectedRoomMults do
+	local marker = Instance.new("Part")
+	marker:SetAttribute("Kind", kind)
+	local mult = prog.RoomMult({ Anchor = marker })
+	marker:Destroy()
+	assert(mult == expectedMult, string.format("RoomMult mismatch for %s: got %s expected %s", kind, tostring(mult), tostring(expectedMult)))
+end
+do
+	local marker = Instance.new("Part")
+	marker:SetAttribute("Kind", "Poolrooms")
+	local poolPayRoom = { FirstFound = { Anomaly = hazard, Modifier = normal, Anchor = marker }, Location = loc, Theme = themesConfig.ById.Inferno, HasKey = true }
+	local bd = prog.Breakdown(d, poolPayRoom, 2, poolPayRoom.FirstFound)
+	local rew = prog.Reward(d, poolPayRoom, 2)
+	marker:Destroy()
+	assert(bd.Total == rew, "Breakdown.Total must match Reward for room-multiplied payout")
+end
+print("[HP36] Theme x20, GoldenKey x1.5, RoomMult & Breakdown payout + Index PASS")
+
+-- Varied Backrooms & Poolrooms Variant + BasinFloor/Water 2.6-stud separation check
+do
+	local expectedB = { "L_Maze", "T_Cross", "U_Loop", "Alcove_Hall" }
+	local expectedP = { "L_Basin", "Island_Bridge", "T_Canals", "U_Atrium" }
+	local seenB, seenP = {}, {}
+	local function allSeen(list, seen)
+		for _, v in list do
+			if not seen[v] then return false end
+		end
+		return true
+	end
+	for s = 1, 32 do
+		local m = builder.Generate(loc, s, themesConfig.ById.Classic)
+		local br = assert(m:FindFirstChild("Backrooms"), "Missing Backrooms wing")
+		local pr = assert(m:FindFirstChild("Poolrooms"), "Missing Poolrooms wing")
+		local bv = br:GetAttribute("Variant")
+		local pv = pr:GetAttribute("Variant")
+		assert(typeof(bv) == "string" and bv ~= "", "Backrooms missing Variant attribute")
+		assert(typeof(pv) == "string" and pv ~= "", "Poolrooms missing Variant attribute")
+		seenB[bv] = true
+		seenP[pv] = true
+		local basin = assert(pr:FindFirstChild("BasinFloor"), "Poolrooms missing BasinFloor")
+		local water = assert(pr:FindFirstChild("Water"), "Poolrooms missing Water")
+		local basinTop = basin.Position.Y + basin.Size.Y * 0.5
+		local waterTop = water.Position.Y + water.Size.Y * 0.5
+		assert(math.abs((waterTop - basinTop) - 2.6) <= 0.05, "Poolrooms BasinFloor/Water separation must be 2.6 studs")
+		m:Destroy()
+		if allSeen(expectedB, seenB) and allSeen(expectedP, seenP) then break end
+	end
+	for _, v in expectedB do
+		assert(seenB[v], "Missing Backrooms variant: " .. v)
+	end
+	for _, v in expectedP do
+		assert(seenP[v], "Missing Poolrooms variant: " .. v)
+	end
+	print("[HP36] All 4 Backrooms & 4 Poolrooms variants + BasinFloor/Water 2.6 separation PASS")
+end
 
 -- 32 combinations & compact Tendrils wardrobe test
 local function create(location, alternate, straight)

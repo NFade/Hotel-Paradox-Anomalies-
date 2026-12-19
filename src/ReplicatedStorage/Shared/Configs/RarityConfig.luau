@@ -31,4 +31,14 @@ return {
 		Elevated = { { Count = 1, Weight = 10 }, { Count = 2, Weight = 45 }, { Count = 3, Weight = 35 }, { Count = 4, Weight = 10 } },
 		High = { { Count = 2, Weight = 25 }, { Count = 3, Weight = 45 }, { Count = 4, Weight = 30 } },
 	},
+	RoomPay = {
+		Bedroom = 1.0, Corridor = 1.0, Reception = 1.0, UpperLevel = 1.0,
+		Wardrobe = 1.0, UnderDesk = 1.0, BehindDoor = 1.0, FloorCorner = 1.0, CeilingCorner = 1.0,
+		Bathroom = 1.3, Laundry = 1.4, Storage = 1.4, Dining = 1.5,
+		Backrooms = 2.5, Poolrooms = 3.0, Radiation = 4.0, Rift = 5.0, Void = 6.0,
+	},
+	RoomNames = {
+		Bathroom = "BATHROOM", Laundry = "LAUNDRY", Storage = "STORAGE", Dining = "DINING",
+		Backrooms = "BACKROOMS", Poolrooms = "POOLROOMS", Radiation = "RADIATION", Rift = "RIFT", Void = "VOID",
+	},
 }

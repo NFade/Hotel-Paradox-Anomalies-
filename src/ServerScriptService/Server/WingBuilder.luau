@@ -108,66 +108,550 @@ local function storage(make)
 	end
 end
 
-local function backrooms(make, anchor)
-	local function partition(x,z,w,d)
-		make("Partition",V(w,10,d),CF(x,5,z),"AC9C60",Enum.Material.Fabric)
-		make("Skirting",V(w+0.06,0.45,d+0.06),CF(x,0.225,z),"635939",Enum.Material.Wood)
+local function subtractInterval(a, b, blockers)
+	local segs = { { a, b } }
+	for _, blk in blockers do
+		local nextSegs = {}
+		for _, s in segs do
+			local sa, sb = s[1], s[2]
+			if blk[2] <= sa + 1e-4 or blk[1] >= sb - 1e-4 then
+				table.insert(nextSegs, s)
+			else
+				if blk[1] > sa + 1e-4 then table.insert(nextSegs, { sa, blk[1] }) end
+				if blk[2] < sb - 1e-4 then table.insert(nextSegs, { blk[2], sb }) end
+			end
+		end
+		segs = nextSegs
 	end
-	-- Offset L, T and L walls leave two approaches to the middle junction.
-	partition(-4.5,12,23,0.8)
-	partition(7,16.5,0.8,9)
-	partition(9,31,31,0.8)
-	partition(-6.5,31,0.8,18)
-	partition(-9,49,31,0.8)
-	partition(6.5,45.5,0.8,7)
-	for _, desk in {{-21,19},{-21,29},{20,38},{20,48},{-19,58},{-9,58}} do
-		local x,z = desk[1],desk[2]
-		make("CubicleDesk",V(5.5,2.6,2.6),CF(x,1.3,z),"93815A",Enum.Material.Wood)
-		make("Monitor",V(2.4,1.8,0.55),CF(x,3.5,z+0.45),"47483F")
-		make("OfficeChair",V(2,1.75,2),CF(x,0.875,z-2.6),"675E4B",Enum.Material.Fabric)
-		make("CubicleScreen",V(6,5.6,0.4),CF(x,2.8,z+1.6),"948B65",Enum.Material.Fabric)
+	return segs
+end
+
+local function coversPoint(rects, x, z)
+	for _, r in rects do
+		if x > r[1] + 1e-4 and x < r[2] - 1e-4 and z > r[3] + 1e-4 and z < r[4] - 1e-4 then
+			return true
+		end
 	end
-	anchor("Backrooms",-1,0,55,"Backrooms, дальний офис")
-	anchor("Backrooms_Elbow",1,0,18,"Backrooms, за первым поворотом")
-	anchor("Backrooms_Junction",-13,0,34,"Backrooms, за Т-образной стеной")
-	anchor("Backrooms_Cubicles",14,0,39,"Backrooms, у офисных столов")
+	return false
+end
+
+local function buildShell(make, rects, style, mat, bottom, emitFloor, fixtures)
+	local wallH = 10 - bottom
+	local wallY = (10 + bottom) * 0.5
+	local placedCorners = {}
+	local function addCorner(cx, cz)
+		local key = string.format("%.2f,%.2f", cx, cz)
+		if placedCorners[key] then return end
+		placedCorners[key] = true
+		make("CornerWall", V(1, wallH, 1), CF(cx, wallY, cz), style.Wall, mat)
+	end
+
+	for _, r in rects do
+		local x0, x1, z0, z1 = r[1], r[2], r[3], r[4]
+		local cx, w = (x0 + x1) * 0.5, x1 - x0
+		local zSpan0 = if z0 <= 0.51 then 0.0 else z0
+		local czSpan, dSpan = (zSpan0 + z1) * 0.5, z1 - zSpan0
+		if emitFloor then
+			make("Floor", V(w, 0.5, dSpan), CF(cx, -0.25, czSpan), style.Floor, mat)
+		end
+		make("Ceiling", V(w, 0.5, dSpan), CF(cx, 10.25, czSpan), style.Wall)
+
+		local bW, bE, bS, bN = {}, {}, {}, {}
+		for _, o in rects do
+			if o == r then continue end
+			if math.abs(o[2] - x0) < 1e-3 and o[4] > z0 and o[3] < z1 then
+				table.insert(bW, { math.max(z0, o[3]), math.min(z1, o[4]) })
+			end
+			if math.abs(o[1] - x1) < 1e-3 and o[4] > z0 and o[3] < z1 then
+				table.insert(bE, { math.max(z0, o[3]), math.min(z1, o[4]) })
+			end
+			if math.abs(o[4] - z0) < 1e-3 and o[2] > x0 and o[1] < x1 then
+				table.insert(bS, { math.max(x0, o[1]), math.min(x1, o[2]) })
+			end
+			if math.abs(o[3] - z1) < 1e-3 and o[2] > x0 and o[1] < x1 then
+				table.insert(bN, { math.max(x0, o[1]), math.min(x1, o[2]) })
+			end
+		end
+
+		for _, s in subtractInterval(z0, z1, bW) do
+			local len = s[2] - s[1]
+			if len > 0.05 then
+				make("SideWall", V(1, wallH, len), CF(x0 - 0.5, wallY, (s[1] + s[2]) * 0.5), style.Wall, mat)
+			end
+		end
+		for _, s in subtractInterval(z0, z1, bE) do
+			local len = s[2] - s[1]
+			if len > 0.05 then
+				make("SideWall", V(1, wallH, len), CF(x1 + 0.5, wallY, (s[1] + s[2]) * 0.5), style.Wall, mat)
+			end
+		end
+		if z0 > 0.51 then
+			for _, s in subtractInterval(x0, x1, bS) do
+				local a, b = s[1], s[2]
+				if coversPoint(rects, a - 0.5, z0 - 0.5) then a += 1 end
+				if coversPoint(rects, b + 0.5, z0 - 0.5) then b -= 1 end
+				local len = b - a
+				if len > 0.05 then
+					make("EndWall", V(len, wallH, 1), CF((a + b) * 0.5, wallY, z0 - 0.5), style.Wall, mat)
+				end
+			end
+		end
+		for _, s in subtractInterval(x0, x1, bN) do
+			local a, b = s[1], s[2]
+			if coversPoint(rects, a - 0.5, z1 + 0.5) then a += 1 end
+			if coversPoint(rects, b + 0.5, z1 + 0.5) then b -= 1 end
+			local len = b - a
+			if len > 0.05 then
+				make("EndWall", V(len, wallH, 1), CF((a + b) * 0.5, wallY, z1 + 0.5), style.Wall, mat)
+			end
+		end
+
+		if not coversPoint(rects, x0 - 0.5, z1 + 0.5) and not coversPoint(rects, x0 - 0.5, z1 - 0.5) and not coversPoint(rects, x0 + 0.5, z1 + 0.5) then
+			addCorner(x0 - 0.5, z1 + 0.5)
+		end
+		if not coversPoint(rects, x1 + 0.5, z1 + 0.5) and not coversPoint(rects, x1 + 0.5, z1 - 0.5) and not coversPoint(rects, x1 - 0.5, z1 + 0.5) then
+			addCorner(x1 + 0.5, z1 + 0.5)
+		end
+		if z0 > 0.51 then
+			if not coversPoint(rects, x0 - 0.5, z0 - 0.5) and not coversPoint(rects, x0 - 0.5, z0 + 0.5) and not coversPoint(rects, x0 + 0.5, z0 - 0.5) then
+				addCorner(x0 - 0.5, z0 - 0.5)
+			end
+			if not coversPoint(rects, x1 + 0.5, z0 - 0.5) and not coversPoint(rects, x1 + 0.5, z0 + 0.5) and not coversPoint(rects, x1 - 0.5, z0 - 0.5) then
+				addCorner(x1 + 0.5, z0 - 0.5)
+			end
+		end
+	end
+
+	if fixtures and style.Lamp then
+		for _, lp in fixtures do
+			local lamp = make("Fixture", V(3.6, 0.2, 1.2), CF(lp[1], 9.75, lp[2]), style.Lamp, neon)
+			parts.Light(lamp, 24, 0.95)
+		end
+	end
+end
+
+local BACKROOMS_VARIANTS = {
+	{
+		Name = "L_Maze",
+		Rects = {
+			{ -8, 14, 0.5, 24 },
+			{ 14, 24.5, 8, 20 },
+			{ -24.5, 24.5, 24, 42 },
+			{ -24.5, 4, 42, 61.5 },
+			{ 4, 14, 42, 52 },
+		},
+		Partitions = {
+			{ 5, 13, 0.8, 10 },
+			{ -12, 33, 0.8, 6 },
+			{ 10, 33, 10, 0.8 },
+		},
+		Pillars = {
+			{ -1, 33, 2.4 },
+			{ -14, 47, 2.4 },
+		},
+		Desks = {
+			{ 19.5, 16 },
+			{ -19, 57 },
+			{ -10, 58.5 },
+			{ 9, 48 },
+		},
+		Fixtures = {
+			{ 0, 8 }, { 0, 19 }, { 19, 14 },
+			{ -16, 33 }, { 0, 29 }, { 15, 28 }, { 15, 38 },
+			{ -16, 48 }, { -2, 50 }, { -12, 57 }, { 9, 47 },
+		},
+		Anchors = {
+			{ "Backrooms", 0, 0, 55, "Backrooms, дальний офис" },
+			{ "Backrooms_Elbow", -1, 0, 18, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Junction", -17, 0, 33, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", 18, 0, 37, "Backrooms, у офисных столов" },
+		},
+	},
+	{
+		Name = "T_Cross",
+		Rects = {
+			{ -9, 9, 0.5, 24 },
+			{ -18, -9, 10, 20 },
+			{ -24.5, 24.5, 24, 48 },
+			{ -12, 16, 48, 61.5 },
+		},
+		Partitions = {
+			{ 0, 14, 0.8, 9 },
+			{ -10, 34, 9, 0.8 },
+			{ 10, 34, 9, 0.8 },
+			{ 0, 48, 12, 0.8 },
+		},
+		Pillars = {
+			{ -14, 29, 2.4 },
+			{ 14, 29, 2.4 },
+			{ -6, 41, 2.4 },
+		},
+		Desks = {
+			{ -13.5, 16 },
+			{ -20, 44 },
+			{ 20, 44 },
+			{ 11, 57 },
+		},
+		Fixtures = {
+			{ 0, 7 }, { -5, 18 }, { 5, 18 }, { -13.5, 15 },
+			{ -17, 30 }, { 0, 30 }, { 17, 30 },
+			{ -16, 41 }, { 0, 40 }, { 16, 41 },
+			{ -5, 55 }, { 8, 55 },
+		},
+		Anchors = {
+			{ "Backrooms", -4, 0, 56, "Backrooms, дальний офис" },
+			{ "Backrooms_Elbow", 5, 0, 18, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Junction", -18, 0, 29, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", 18, 0, 34, "Backrooms, у офисных столов" },
+		},
+	},
+	{
+		Name = "U_Loop",
+		Rects = {
+			{ -20, 20, 0.5, 16 },
+			{ -24.5, -7, 16, 42 },
+			{ 7, 24.5, 16, 42 },
+			{ -24.5, 24.5, 42, 61.5 },
+		},
+		Partitions = {
+			{ -10.5, 26, 7, 0.8 },
+			{ 10.5, 32, 7, 0.8 },
+			{ 0, 49, 10, 0.8 },
+		},
+		Pillars = {
+			{ -11, 9, 2.4 },
+			{ 11, 9, 2.4 },
+			{ -10, 51, 2.4 },
+			{ 10, 51, 2.4 },
+		},
+		Desks = {
+			{ -20, 35 },
+			{ 20, 23 },
+			{ -19, 57 },
+			{ 19, 57 },
+			{ 1, 58 },
+		},
+		Fixtures = {
+			{ -10, 8 }, { 0, 8 }, { 10, 8 },
+			{ -16, 22 }, { -16, 35 },
+			{ 16, 22 }, { 16, 35 },
+			{ -16, 49 }, { 0, 45 }, { 16, 49 }, { 0, 56 },
+		},
+		Anchors = {
+			{ "Backrooms", -6, 0, 55, "Backrooms, дальний офис" },
+			{ "Backrooms_Elbow", 14, 0, 11, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Junction", -18, 0, 23, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", 16, 0, 36, "Backrooms, у офисных столов" },
+		},
+	},
+	{
+		Name = "Alcove_Hall",
+		Rects = {
+			{ -10, 10, 0.5, 14 },
+			{ -24.5, 6, 14, 26 },
+			{ 6, 20, 18, 26 },
+			{ -6, 24.5, 26, 40 },
+			{ -24.5, -6, 32, 46 },
+			{ -6, 14, 40, 50 },
+			{ -18, 18, 50, 61.5 },
+		},
+		Partitions = {
+			{ -1, 33, 0.8, 7 },
+			{ 0, 58, 0.8, 6 },
+		},
+		Pillars = {
+			{ -5, 19, 2.6 },
+			{ 12, 33, 2.6 },
+			{ 6, 45, 2.6 },
+		},
+		Desks = {
+			{ 15, 23 },
+			{ -19.5, 41 },
+			{ 20, 34 },
+			{ -13, 57 },
+			{ 13, 57 },
+		},
+		Fixtures = {
+			{ 0, 7 }, { -14, 20 }, { 0, 20 }, { 13, 22 },
+			{ -15, 38 }, { 4, 33 }, { 16, 33 },
+			{ 4, 45 }, { -10, 55 }, { 10, 55 },
+		},
+		Anchors = {
+			{ "Backrooms", -4, 0, 56, "Backrooms, дальний офис" },
+			{ "Backrooms_Elbow", -12, 0, 20, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Junction", 6, 0, 33, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", -13, 0, 37, "Backrooms, у офисных столов" },
+		},
+	},
+}
+
+local function backrooms(make, anchor, style, variant, section)
+	local spec = BACKROOMS_VARIANTS[variant] or BACKROOMS_VARIANTS[1]
+	section:SetAttribute("Variant", spec.Name)
+	local function partition(x, z, w, d)
+		make("Partition", V(w, 10, d), CF(x, 5, z), "AC9C60", Enum.Material.Fabric)
+		make("Skirting", V(w + 0.06, 0.45, d + 0.06), CF(x, 0.225, z), "635939", Enum.Material.Wood)
+	end
+	local function pillar(x, z, size)
+		make("Pillar", V(size, 10, size), CF(x, 5, z), "9A8D55", Enum.Material.Concrete)
+		make("Skirting", V(size + 0.08, 0.45, size + 0.08), CF(x, 0.225, z), "635939", Enum.Material.Wood)
+	end
+	buildShell(make, spec.Rects, style, Enum.Material.Concrete, 0, true, spec.Fixtures)
+	for _, p in spec.Partitions do
+		partition(p[1], p[2], p[3], p[4])
+	end
+	for _, c in spec.Pillars do
+		pillar(c[1], c[2], c[3])
+	end
+	for _, desk in spec.Desks do
+		local x, z = desk[1], desk[2]
+		make("CubicleDesk", V(5.5, 2.6, 2.6), CF(x, 1.3, z), "93815A", Enum.Material.Wood)
+		make("Monitor", V(2.4, 1.8, 0.55), CF(x, 3.5, z + 0.45), "47483F")
+		make("OfficeChair", V(2, 1.75, 2), CF(x, 0.875, z - 2.6), "675E4B", Enum.Material.Fabric)
+		make("CubicleScreen", V(6, 5.6, 0.4), CF(x, 2.8, z + 1.6), "948B65", Enum.Material.Fabric)
+	end
+	for _, a in spec.Anchors do
+		anchor(a[1], a[2], a[3], a[4], a[5])
+	end
 end
 
 local basinDrop = 2.7
-local function poolrooms(make, anchor, style)
-	local width, depth = style.Width, style.Depth
-	local deck, run = 10, 8
+local function buildPoolSteps(make, style, x0, x1, zHigh, zLow)
 	local bottom = -basinDrop
-	-- A single solid slab extends under the deck and every stair.
-	make("BasinFloor",V(width,0.7,depth),CF(0,bottom-0.35,depth/2),style.Floor,tile)
-	make("Deck",V(width,basinDrop,deck),CF(0,bottom/2,deck/2), "A2BFC2",tile)
-	for i = 1,6 do
-		local h = basinDrop*(1-(i-0.5)/6)
-		local step = make("PoolStep",V(width-1,h,run/6),CF(0,bottom+h/2,deck+(i-0.5)*run/6),"91B7B9",tile)
-		step.CanCollide, step.CanTouch, step.CanQuery = false,false,false
+	local cx, w = (x0 + x1) * 0.5, x1 - x0
+	local run = math.abs(zLow - zHigh)
+	local dirZ = if zLow >= zHigh then 1 else -1
+	for i = 1, 6 do
+		local h = basinDrop * (1 - (i - 0.5) / 6)
+		local step = make("PoolStep", V(w, h, run / 6), CF(cx, bottom + h * 0.5, zHigh + dirZ * (i - 0.5) * run / 6), "91B7B9", tile)
+		step.CanCollide, step.CanTouch, step.CanQuery = false, false, false
 	end
-	local slope = math.atan2(basinDrop,run)
-	local ramp = make("PoolRamp",V(width-1,0.4,math.sqrt(run^2+basinDrop^2)),
-		CF(0,bottom/2-0.2/math.cos(slope),deck+run/2)*angle(slope,0,0),style.Floor)
+	local slope = math.atan2(basinDrop, run)
+	local rampLen = math.sqrt(run * run + basinDrop * basinDrop)
+	local thick = 0.4
+	local midZ = (zHigh + zLow) * 0.5
+	local yaw = if dirZ > 0 then 0 else math.pi
+	local ramp = make("PoolRamp", V(w, thick, rampLen),
+		CF(cx, -basinDrop * 0.5 - (thick * 0.5) * math.cos(slope), midZ - dirZ * (thick * 0.5) * math.sin(slope))
+			* angle(0, yaw, 0) * angle(slope, 0, 0),
+		style.Floor)
 	ramp.Transparency = 1
-	local surface = make("Water",V(width-1,0.12,depth-deck-0.5),
-		CF(0,-0.16,(depth+deck-0.5)/2),"429AA7",Enum.Material.SmoothPlastic)
-	surface.Transparency, surface.Reflectance = 0.46, 0.09
-	surface.CanCollide, surface.CanTouch, surface.CanQuery = false,false,false
-	for _, z in {21,37,53} do
-		for _, x in {-16,16} do
-			make("PoolColumn",V(3,10+basinDrop,3),CF(x,(10+bottom)/2,z),"A4BFC0",tile)
-			local lamp = make("PoolLight",V(0.15,0.38,1.5),CF(x*0.9,-1.45,z),"72B6BE",Enum.Material.Glass)
-			parts.Light(lamp,15,0.75)
-		end
+end
+
+local POOLROOMS_VARIANTS = {
+	{
+		Name = "L_Basin",
+		Rects = {
+			{ -12, 16, 0.5, 22 },
+			{ -22.5, 22.5, 22, 42 },
+			{ -22.5, 4, 42, 59.5 },
+			{ 4, 14, 42, 50 },
+		},
+		Decks = {
+			{ -12, 16, 0.0, 9.0 },
+		},
+		Steps = {
+			{ -12, 16, 9.0, 17.0 },
+		},
+		Waters = {
+			{ -12, 16, 9.0, 22 },
+			{ -22.5, 22.5, 22, 42 },
+			{ -22.5, 4, 42, 59.5 },
+			{ 4, 14, 42, 50 },
+		},
+		Ledges = {},
+		Columns = {
+			{ -15, 32 }, { 15, 32 }, { -15, 50 }, { 2, 23 },
+		},
+		Screens = {
+			{ -2, 32, 16, 1 },
+			{ 5.5, 35, 1, 5 },
+		},
+		Fixtures = {
+			{ 0, 6 }, { 0, 17 },
+			{ -14, 28 }, { 14, 28 }, { -12, 38 }, { 12, 38 },
+			{ -10, 51 }, { 9, 46 },
+		},
+		Anchors = {
+			{ "Poolrooms", -6, -basinDrop, 53, "Poolrooms, дальний край бассейна" },
+			{ "Poolrooms_Turn", -14, -basinDrop, 26, "Poolrooms, за углом в воде" },
+			{ "Poolrooms_Column", 15, -basinDrop, 38, "Poolrooms, за колонной" },
+			{ "Poolrooms_Deep", 9, -basinDrop, 46, "Poolrooms, в глубине за стеной" },
+		},
+	},
+	{
+		Name = "Island_Bridge",
+		Rects = {
+			{ -18, 18, 0.5, 18 },
+			{ -22.5, 22.5, 18, 48 },
+			{ -16, 16, 48, 59.5 },
+		},
+		Decks = {
+			{ -18, 18, 0.0, 9.0 },
+			{ -5, 5, 9.0, 26.0 },
+			{ -8, 8, 26.0, 40.0 },
+		},
+		Steps = {
+			{ -18, -5, 9.0, 17.0 },
+			{ 5, 18, 9.0, 17.0 },
+			{ -6, 6, 40.0, 47.0 },
+		},
+		Waters = {
+			{ -18, -5, 9.0, 18 },
+			{ 5, 18, 9.0, 18 },
+			{ -22.5, -8, 18, 48 },
+			{ 8, 22.5, 18, 48 },
+			{ -8, -5, 18, 26 },
+			{ 5, 8, 18, 26 },
+			{ -8, 8, 40, 48 },
+			{ -16, 16, 48, 59.5 },
+		},
+		Ledges = {},
+		Columns = {
+			{ -15, 23 }, { 15, 23 }, { -15, 34 }, { 15, 34 }, { -15, 45 }, { 15, 45 },
+		},
+		Screens = {
+			{ 0, 52, 12, 1 },
+		},
+		Fixtures = {
+			{ -9, 6 }, { 9, 6 }, { 0, 19.5 },
+			{ -14, 29 }, { 0, 33 }, { 14, 29 },
+			{ -14, 42 }, { 14, 42 },
+			{ -8, 54 }, { 8, 54 },
+		},
+		Anchors = {
+			{ "Poolrooms", 0, -basinDrop, 56, "Poolrooms, дальний край бассейна" },
+			{ "Poolrooms_Turn", -12, -basinDrop, 34, "Poolrooms, за углом в воде" },
+			{ "Poolrooms_Column", 1, 0, 33, "Poolrooms, на центральном острове" },
+			{ "Poolrooms_Deep", 11, -basinDrop, 52, "Poolrooms, в глубине за стеной" },
+		},
+	},
+	{
+		Name = "T_Canals",
+		Rects = {
+			{ -8, 8, 0.5, 19 },
+			{ -22.5, 22.5, 19, 39 },
+			{ -22.5, -8, 39, 54 },
+			{ 8, 22.5, 39, 54 },
+			{ -8, 8, 39, 59.5 },
+		},
+		Decks = {
+			{ -8, 8, 0.0, 9.0 },
+		},
+		Steps = {
+			{ -8, 8, 9.0, 17.0 },
+		},
+		Waters = {
+			{ -8, 8, 9.0, 19 },
+			{ -22.5, 22.5, 19, 39 },
+			{ -22.5, -8, 39, 54 },
+			{ 8, 22.5, 39, 54 },
+			{ -8, 8, 39, 59.5 },
+		},
+		Ledges = {
+			{ -22.5, -21, 39, 54 },
+			{ 21, 22.5, 39, 54 },
+		},
+		Columns = {
+			{ -16, 24 }, { 16, 24 }, { -15, 46 }, { 15, 46 },
+		},
+		Screens = {
+			{ -11.5, 30, 7, 1 },
+			{ 11.5, 30, 7, 1 },
+		},
+		Fixtures = {
+			{ 0, 6 }, { 0, 16 },
+			{ -14, 26 }, { 0, 29 }, { 14, 26 },
+			{ -14, 46 }, { 0, 44 }, { 14, 46 }, { 0, 55 },
+		},
+		Anchors = {
+			{ "Poolrooms", 0, -basinDrop, 54, "Poolrooms, дальний край бассейна" },
+			{ "Poolrooms_Turn", -18, -basinDrop, 35, "Poolrooms, за углом в воде" },
+			{ "Poolrooms_Column", 16, -basinDrop, 42, "Poolrooms, за колонной" },
+			{ "Poolrooms_Deep", -14, -basinDrop, 50, "Poolrooms, в глубине за стеной" },
+		},
+	},
+	{
+		Name = "U_Atrium",
+		Rects = {
+			{ -19, 19, 0.5, 16 },
+			{ -22.5, -6, 16, 40 },
+			{ 6, 22.5, 16, 40 },
+			{ -22.5, 22.5, 40, 59.5 },
+		},
+		Decks = {
+			{ -19, 19, 0.0, 9.0 },
+			{ -6, 6, 9.0, 16.0 },
+		},
+		Steps = {
+			{ -19, -6, 9.0, 16.0 },
+			{ 6, 19, 9.0, 16.0 },
+		},
+		Waters = {
+			{ -19, -6, 9.0, 16 },
+			{ 6, 19, 9.0, 16 },
+			{ -22.5, -6, 16, 40 },
+			{ 6, 22.5, 16, 40 },
+			{ -22.5, 22.5, 40, 59.5 },
+		},
+		Ledges = {},
+		Columns = {
+			{ -16, 22 }, { -16, 34 }, { 16, 22 }, { 16, 34 }, { -13, 50 }, { 13, 50 },
+		},
+		Screens = {
+			{ 0, 48, 12, 1 },
+		},
+		Fixtures = {
+			{ -10, 6 }, { 0, 8 }, { 10, 6 },
+			{ -14, 24 }, { -14, 36 },
+			{ 14, 24 }, { 14, 36 },
+			{ -12, 48 }, { 0, 54 }, { 12, 48 },
+		},
+		Anchors = {
+			{ "Poolrooms", 0, -basinDrop, 55, "Poolrooms, дальний край бассейна" },
+			{ "Poolrooms_Turn", -11, -basinDrop, 28, "Poolrooms, за углом в воде" },
+			{ "Poolrooms_Column", 11, -basinDrop, 34, "Poolrooms, за колонной" },
+			{ "Poolrooms_Deep", 14, -basinDrop, 45, "Poolrooms, в глубине за стеной" },
+		},
+	},
+}
+
+local function poolrooms(make, anchor, style, variant, section)
+	local spec = POOLROOMS_VARIANTS[variant] or POOLROOMS_VARIANTS[1]
+	section:SetAttribute("Variant", spec.Name)
+	local bottom = -basinDrop
+	buildShell(make, spec.Rects, style, tile, bottom, false, spec.Fixtures)
+	for _, r in spec.Rects do
+		local zSpan0 = if r[3] <= 0.51 then 0.0 else r[3]
+		make("BasinFloor", V(r[2] - r[1], 0.7, r[4] - zSpan0), CF((r[1] + r[2]) * 0.5, bottom - 0.35, (zSpan0 + r[4]) * 0.5), style.Floor, tile)
 	end
-	make("PoolScreen",V(25,10+basinDrop,1),CF(-10,(10+bottom)/2,27),"709BA4",tile)
-	make("PoolReturn",V(1,10+basinDrop,6),CF(2,(10+bottom)/2,30.5),"709BA4",tile)
-	make("PoolScreen",V(25,10+basinDrop,1),CF(10,(10+bottom)/2,44),"709BA4",tile)
-	anchor("Poolrooms",0,bottom,53,"Poolrooms, дальний край бассейна")
-	anchor("Poolrooms_Turn",-6,bottom,34,"Poolrooms, за углом в воде")
-	anchor("Poolrooms_Column",16,bottom,32,"Poolrooms, за колонной")
-	anchor("Poolrooms_Deep",9,bottom,50,"Poolrooms, в глубине за стеной")
+	for _, d in spec.Decks do
+		make("Deck", V(d[2] - d[1], basinDrop, d[4] - d[3]), CF((d[1] + d[2]) * 0.5, bottom * 0.5, (d[3] + d[4]) * 0.5), "A2BFC2", tile)
+	end
+	for _, st in spec.Steps do
+		buildPoolSteps(make, style, st[1], st[2], st[3], st[4])
+	end
+	for _, wt in spec.Waters do
+		local surface = make("Water", V(wt[2] - wt[1], 0.12, wt[4] - wt[3]), CF((wt[1] + wt[2]) * 0.5, -0.16, (wt[3] + wt[4]) * 0.5), "429AA7", Enum.Material.SmoothPlastic)
+		surface.Transparency, surface.Reflectance = 0.46, 0.09
+		surface.CanCollide, surface.CanTouch, surface.CanQuery = false, false, false
+	end
+	for _, lg in spec.Ledges do
+		make("PoolLedge", V(lg[2] - lg[1], 1.2, lg[4] - lg[3]), CF((lg[1] + lg[2]) * 0.5, bottom + 0.6, (lg[3] + lg[4]) * 0.5), "91B7B9", tile)
+	end
+	for _, col in spec.Columns do
+		local x, z = col[1], col[2]
+		make("PoolColumn", V(3, 10 + basinDrop, 3), CF(x, (10 + bottom) * 0.5, z), "A4BFC0", tile)
+		local offsetX = if x > 0 then -1.58 else 1.58
+		local lamp = make("PoolLight", V(0.15, 0.38, 1.5), CF(x + offsetX, -1.45, z), "72B6BE", Enum.Material.Glass)
+		parts.Light(lamp, 15, 0.75)
+	end
+	for _, scr in spec.Screens do
+		make("PoolScreen", V(scr[3], 10 + basinDrop, scr[4]), CF(scr[1], (10 + bottom) * 0.5, scr[2]), "709BA4", tile)
+	end
+	for _, a in spec.Anchors do
+		anchor(a[1], a[2], a[3], a[4], a[5])
+	end
 end
 
 local function radiation(make)
@@ -242,9 +726,10 @@ local decorate = {
 	Poolrooms = poolrooms, Radiation = radiation, Rift = rift, Void = void,
 }
 
-function Wing.Build(model, frame, kind, anchors, door, level)
+function Wing.Build(model, frame, kind, anchors, door, level, seed)
 	local style = styles[kind]
 	local width, depth = style.Width, style.Depth
+	local variant = ((math.abs(math.floor(seed or 1))) % 4) + 1
 	local section = Instance.new("Model")
 	section.Name = kind
 	section.Parent = model
@@ -264,25 +749,27 @@ function Wing.Build(model, frame, kind, anchors, door, level)
 	end
 
 	local material = wallMaterial(kind)
-	local bottom = if kind == "Poolrooms" then -basinDrop else 0
-	if kind ~= "Void" and kind ~= "Poolrooms" then
-		make("Floor",V(width,0.5,depth),CF(0,-0.25,depth/2),style.Floor,material)
-	end
-	make("Ceiling",V(width,0.5,depth),CF(0,10.25,depth/2),style.Wall)
-	make("EndWall",V(width,10-bottom,1),CF(0,5+bottom/2,depth),style.Wall,material)
-	for _, side in {-1,1} do
-		make("SideWall",V(1,10-bottom,depth-0.5),CF(side*width/2,5+bottom/2,depth/2+0.25),style.Wall,material)
-	end
-	if style.Lamp then
-		local rows = if width >= 40 then {-12,12} elseif width >= 30 then {-7,7} else {0}
-		for _, x in rows do
-			for z = 7, depth-3, 15 do
-				local lamp = make("Fixture",V(3.6,0.2,1.2),CF(x,9.75,z),style.Lamp,neon)
-				parts.Light(lamp,22,0.95)
+	if kind ~= "Backrooms" and kind ~= "Poolrooms" then
+		local bottom = 0
+		if kind ~= "Void" then
+			make("Floor",V(width,0.5,depth),CF(0,-0.25,depth/2),style.Floor,material)
+		end
+		make("Ceiling",V(width,0.5,depth),CF(0,10.25,depth/2),style.Wall)
+		make("EndWall",V(width,10-bottom,1),CF(0,5+bottom/2,depth),style.Wall,material)
+		for _, side in {-1,1} do
+			make("SideWall",V(1,10-bottom,depth-0.5),CF(side*width/2,5+bottom/2,depth/2+0.25),style.Wall,material)
+		end
+		if style.Lamp then
+			local rows = if width >= 40 then {-12,12} elseif width >= 30 then {-7,7} else {0}
+			for _, x in rows do
+				for z = 7, depth-3, 15 do
+					local lamp = make("Fixture",V(3.6,0.2,1.2),CF(x,9.75,z),style.Lamp,neon)
+					parts.Light(lamp,22,0.95)
+				end
 			end
 		end
 	end
-	decorate[kind](make,anchor,style)
+	decorate[kind](make,anchor,style,variant,section)
 	if kind ~= "Backrooms" and kind ~= "Poolrooms" and kind ~= "Dining" then
 		anchor(kind,0,0,depth-8,style.Zone)
 	end

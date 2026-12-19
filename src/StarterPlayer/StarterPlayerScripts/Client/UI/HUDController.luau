@@ -86,12 +86,12 @@ function HUD.Start()
 	local hint = box(bar,"Hint",UDim2.new(0.47,0,0,38),UDim2.new(0.51,0,0,44),ink,white,15)
 	hint.AnchorPoint, hint.BackgroundTransparency = Vector2.new(0.5,0), 0.18
 	local keyBadge = box(bar,"KeyBadge",UDim2.fromOffset(78,28),UDim2.new(0.51,0,0,86),gold,ink,14)
-	keyBadge.AnchorPoint = Vector2.new(0.5,0)
+	keyBadge.AnchorPoint, keyBadge.ZIndex = Vector2.new(0.5,0), 2
 	keyBadge.Text, keyBadge.Visible = "🔑 ×1.5", false
 	local width = Instance.new("UISizeConstraint")
 	width.MaxSize, width.Parent = Vector2.new(540,36), hint
-	local toast = box(gui,"Toast",UDim2.new(0.76,0,0,36),UDim2.new(0.5,0,0,92),gold,ink,19)
-	toast.AnchorPoint, toast.Visible = Vector2.new(0.5,0), false
+	local toast = box(gui,"Toast",UDim2.new(0.76,0,0,34),UDim2.new(0.5,0,0,92),gold,ink,19)
+	toast.AnchorPoint, toast.Visible, toast.ZIndex = Vector2.new(0.5,0), false, 4
 	width:Clone().Parent = toast
 	local panel = Instance.new("Frame")
 	panel.Name, panel.BackgroundColor3 = "Menu", Color3.fromHex(ink)
