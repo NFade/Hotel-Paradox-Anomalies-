@@ -11,6 +11,7 @@ local DIRS = {
 	S = { Name = "S", DX = 0, DZ = -1, Opp = "N" },
 	W = { Name = "W", DX = -1, DZ = 0, Opp = "E" },
 }
+Generator.Dirs = DIRS
 local DIR_ORDER = { "N", "E", "S", "W" }
 
 -- Right/left turn mapping when facing dir (traveling INTO a cell along dir).
@@ -233,7 +234,7 @@ local function buildRandomGraph(location, rng, cellsByLevel, lists, occupied)
 		local topRight = walkLine(c1, l1, o1, 1, topLeft, sideA, w)
 		local botRight = walkLine(c1, l1, o1, 1, topRight, "S", h)
 		local bot = walkLine(c1, l1, o1, 1, botRight, sideB, w)
-		connect(c1, bot, stem)
+		if bot ~= stem then connect(c1, bot, stem) end
 		local spur = walkLine(c1, l1, o1, 1, topRight, "N", 1)
 		if #l1 < target then
 			walkLine(c1, l1, o1, 1, spur, sideA, 1)
@@ -266,19 +267,37 @@ local function buildRandomGraph(location, rng, cellsByLevel, lists, occupied)
 				farthest, bestDist = cell, dist
 			end
 		end
-		for _, dirName in { "N", "E", "W", "S" } do
-			local d = DIRS[dirName]
-			if not farthest.Edges[dirName] and not o1[key(farthest.GX + d.DX, farthest.GZ + d.DZ)] then
-				exitCell = walkLine(c1, l1, o1, 1, farthest, dirName, 1)
-				break
+		local candidates = { farthest }
+		for _, cell in l1 do
+			if not cell.IsAtrium and cell ~= farthest then
+				table.insert(candidates, cell)
 			end
 		end
+		for _, base in candidates do
+			for _, dirName in { "N", "E", "W", "S" } do
+				local d = DIRS[dirName]
+				if not base.Edges[dirName] and not o1[key(base.GX + d.DX, base.GZ + d.DZ)] then
+					exitCell = walkLine(c1, l1, o1, 1, base, dirName, 1)
+					break
+				end
+			end
+			if exitCell then break end
+		end
+		exitCell = exitCell or farthest
 	end
 	exitCell.IsExit = true
 	-- Exit door sits on the wall opposite the incoming corridor edge.
 	for dirName in exitCell.Edges do
 		exitCell.ExitDir = DIRS[dirName].Opp
 		break
+	end
+	if not exitCell.ExitDir then
+		for _, dirName in DIR_ORDER do
+			if not exitCell.Edges[dirName] then
+				exitCell.ExitDir = dirName
+				break
+			end
+		end
 	end
 
 	-- Choose 1 stair (or 2 on Rare/Epic/Legendary/Mythic floors).
@@ -342,39 +361,50 @@ local function buildRandomGraph(location, rng, cellsByLevel, lists, occupied)
 		sc.FlightSide = s.FlightSide
 		table.insert(stair2Cells, sc)
 	end
-	-- Connect multiple stairs on Level 2 cleanly while respecting FlightSide.
+	-- Connect multiple stairs on Level 2 cleanly using bounded BFS avoiding FlightSides.
 	if #stair2Cells >= 2 then
 		local a, b = stair2Cells[1], stair2Cells[2]
-		local cur = a
-		local guard = 0
-		while cur ~= b and guard < 40 do
-			guard += 1
-			local stepDir
-			if cur.GX < b.GX and cur.FlightSide ~= "E" then stepDir = "E"
-			elseif cur.GX > b.GX and cur.FlightSide ~= "W" then stepDir = "W"
-			elseif cur.GZ < b.GZ and cur.FlightSide ~= "N" then stepDir = "N"
-			elseif cur.GZ > b.GZ and cur.FlightSide ~= "S" then stepDir = "S"
-			else
-				for _, alt in DIR_ORDER do
-					if alt ~= cur.FlightSide then
-						stepDir = alt
-						break
-					end
-				end
+		local blockedFace = {}
+		for _, sc in stair2Cells do
+			blockedFace[sc.Key] = sc.FlightSide
+		end
+		local minX = math.min(a.GX, b.GX) - 2
+		local maxX = math.max(a.GX, b.GX) + 2
+		local minZ = math.min(a.GZ, b.GZ) - 2
+		local maxZ = math.max(a.GZ, b.GZ) + 2
+		local startK, goalK = key(a.GX, a.GZ), key(b.GX, b.GZ)
+		local prev = { [startK] = false }
+		local queue = { { GX = a.GX, GZ = a.GZ, Key = startK } }
+		local head = 1
+		local reached = false
+		while head <= #queue do
+			local cur = queue[head]
+			head += 1
+			if cur.Key == goalK then
+				reached = true
+				break
 			end
-			local d = DIRS[stepDir]
-			local nxt = makeCell(c2, l2, o2, 2, cur.GX + d.DX, cur.GZ + d.DZ)
-			if nxt.FlightSide ~= d.Opp then
-				connect(c2, cur, nxt)
-			else
-				-- Step sideways around closed face
-				local side = TURN_RIGHT[stepDir]
-				local sd = DIRS[side]
-				local mid = makeCell(c2, l2, o2, 2, cur.GX + sd.DX, cur.GZ + sd.DZ)
-				connect(c2, cur, mid)
-				nxt = mid
+			local curBlocked = blockedFace[cur.Key]
+			for _, dirName in DIR_ORDER do
+				if curBlocked == dirName then continue end
+				local d = DIRS[dirName]
+				local nx, nz = cur.GX + d.DX, cur.GZ + d.DZ
+				if nx < minX or nx > maxX or nz < minZ or nz > maxZ then continue end
+				local nk = key(nx, nz)
+				if blockedFace[nk] == d.Opp then continue end
+				if prev[nk] ~= nil then continue end
+				prev[nk] = cur
+				table.insert(queue, { GX = nx, GZ = nz, Key = nk })
 			end
-			cur = nxt
+		end
+		assert(reached, "Could not connect two stairs on Level 2")
+		local node = { GX = b.GX, GZ = b.GZ, Key = goalK }
+		while prev[node.Key] do
+			local p = prev[node.Key]
+			local cellA = makeCell(c2, l2, o2, 2, p.GX, p.GZ)
+			local cellB = makeCell(c2, l2, o2, 2, node.GX, node.GZ)
+			connect(c2, cellA, cellB)
+			node = p
 		end
 	end
 
@@ -440,8 +470,6 @@ end
 local function freeFaces(cell)
 	local faces = {}
 	for _, dirName in DIR_ORDER do
-		if cell.IsAtrium and cell.Level == 1 and (dirName == "S" or dirName == "E") then continue end
-		if cell.IsAtrium and cell.Level == 2 and dirName == "E" then continue end
 		if cell.Edges[dirName] then continue end
 		if cell.IsAtrium and cell.Level == 1 and (dirName == "S" or dirName == "E") then continue end
 		if cell.IsAtrium and cell.Level == 2 and dirName == "E" then continue end
@@ -479,7 +507,7 @@ local function tryAttach(lists, occupied, level, spec, rng)
 	end
 	local pool = if #preferred > 0 then preferred else candidates
 	local chosen = pool[rng:NextInteger(1, #pool)]
-	reserveFootprint(occupied, level, chosen.Footprint, spec.Id, isUpperPool)
+	reserveFootprint(occupied, level, chosen.Footprint, spec.Id or spec.Kind, isUpperPool)
 	local room = {
 		Id = spec.Id,
 		Kind = spec.Kind,

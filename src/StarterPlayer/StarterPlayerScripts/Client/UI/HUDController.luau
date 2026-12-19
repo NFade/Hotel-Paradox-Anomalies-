@@ -148,7 +148,7 @@ function HUD.Start()
 		stats.Text = string.format("$%g   •   Streak %d   •   Luck ×%.2f",state.Cash,state.Streak,state.Luck)
 		upgrade.Text = string.format("Luck %d ↑ $%g",state.Level,config.LuckCost(state.Level))
 		local filmLvl = state.FilmLevel or 0
-		film.Text = string.format("Film %d ↑ $%g",config.MaxFilm(filmLvl,state.Pass==true),config.FilmCost(filmLvl))
+		film.Text = string.format("Кадры: %d ↑ $%g",config.MaxFilm(filmLvl,state.Pass==true),config.FilmCost(filmLvl))
 		prestige.Text, leave.Visible = "P"..state.Prestige, (state.Mode == "Vault" or state.Mode == "Preview")
 		keyBadge.Visible = state.Location ~= nil and state.HasKey == true
 		local frames = string.format("Кадры: %d/%d", state.Shots or 0, state.MaxShots or 1)

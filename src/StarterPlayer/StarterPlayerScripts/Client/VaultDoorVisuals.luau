@@ -24,7 +24,7 @@ return function(hud)
 		if film then
 			local level = state.FilmLevel or 0
 			local maxFilm = config.MaxFilm(level, state.Pass == true)
-			film.Sign.Title.Text = "FILM "..level.." ("..maxFilm..")\n↑ $"..config.FilmCost(level)
+			film.Sign.Title.Text = "FILM: "..maxFilm.." кадр\n↑ $"..config.FilmCost(level)
 			film.ProximityPrompt.ActionText = "Плёнка ↑ $"..config.FilmCost(level)
 		end
 		local hard = lobby:FindFirstChild("Hard")

@@ -190,7 +190,7 @@ function Interior.AtriumReception(model, location, anchors, origin)
 	local keys = make("KeyPanel", V(0.35,4,8), CF(10.8,4.3,1.5), walnut, wood)
 	for i = 1, 6 do
 		for row = 1, 3 do
-			make("Key", V(0.2,0.55,0.2), keys.CFrame*CF(-0.25,row-2,i*1.2-4.2), brass, metal)
+			make("Key", V(0.2,0.55,0.2), CF(10.55, 4.3 + row - 2, 1.5 + i*1.2 - 4.2), brass, metal)
 		end
 	end
 	tableLamp(make, 7.1, 3.35, -1.2)
