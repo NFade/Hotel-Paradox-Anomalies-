@@ -26,17 +26,17 @@ local function inferRole(part)
 	local explicit = part:GetAttribute("ThemeRole")
 	if explicit then return explicit end
 	local name = part.Name
-	if name == "Wall" or name == "BackWall" or name == "ExitWall" or name == "HallReturn" or name == "Fascia" or name == "Lintel" or name == "Wallpaper" or name == "AlcoveWall" then
+	if name == "Wall" or name == "BackWall" or name == "ExitWall" or name == "HallReturn" or name == "Fascia" or name == "Lintel" or name == "Wallpaper" or name == "AlcoveWall" or name == "FrontWall" then
 		return "Wall"
-	elseif name == "Floor" or name == "CorridorFloor" or name == "HallFloor" or name == "Parquet" or name == "Landing" or name == "AlcoveFloor" then
+	elseif name == "Floor" or name == "CorridorFloor" or name == "HallFloor" or name == "Parquet" or name == "Landing" or name == "AlcoveFloor" or name == "ThresholdFloor" then
 		return "Floor"
-	elseif name == "Ceiling" or name == "CorridorCeiling" or name == "HallCeiling" or name == "AlcoveCeiling" then
+	elseif name == "Ceiling" or name == "CorridorCeiling" or name == "HallCeiling" or name == "AlcoveCeiling" or name == "ThresholdCeiling" then
 		return "Ceiling"
-	elseif name == "Carpet" or name == "Rug" or name == "DiningRunner" then
+	elseif name == "Carpet" or name == "Rug" or name == "DiningRunner" or name == "AlcoveCarpet" or name == "StairRunner" then
 		return "Carpet"
-	elseif name == "Trim" or name == "CarpetSeam" or name == "DoorFrame" or name == "Handrail" or name == "RugBorder" then
+	elseif name == "Trim" or name == "CarpetSeam" or name == "DoorFrame" or name == "Handrail" or name == "RugBorder" or name == "StairRod" or name == "Baluster" then
 		return "Trim"
-	elseif name == "Headboard" or name == "Bed" or name == "Nightstand" or name == "Desk" or name == "Leg" or name == "ConciergeDesk" or name == "CoffeeTable" or name == "Armrest" or name == "WardrobeSide" or name == "WardrobeShelf" or name == "WardrobeBack" then
+	elseif name == "Headboard" or name == "Bed" or name == "Nightstand" or name == "Desk" or name == "Leg" or name == "ConciergeDesk" or name == "CoffeeTable" or name == "Armrest" or name == "WardrobeSide" or name == "WardrobeShelf" or name == "WardrobeBack" or name == "Tread" or name == "Riser" or name == "Stringer" or name == "Newel" then
 		return "Wood"
 	elseif name == "Panel" then
 		return "Door"

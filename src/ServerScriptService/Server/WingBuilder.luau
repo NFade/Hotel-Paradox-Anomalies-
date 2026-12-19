@@ -22,12 +22,22 @@ local styles = {
 	Void = {Width=22, Depth=102, Floor="09090F", Wall="06060C", Zone="Void, Бездна"},
 }
 
+local function wallMaterial(kind)
+	return if kind == "Poolrooms" or kind == "Laundry" then tile else Enum.Material.Concrete
+end
+
 function Wing.Width(kind)
 	return styles[kind].Width
 end
 
 function Wing.ServiceLabel(kind)
 	return serviceLabels[kind]
+end
+
+function Wing.WallStyle(kind)
+	local style = styles[kind]
+	if not style then return nil end
+	return { Color = style.Wall, Material = wallMaterial(kind) }
 end
 
 local function laundry(make)
@@ -239,7 +249,9 @@ function Wing.Build(model, frame, kind, anchors, door, level)
 	section.Name = kind
 	section.Parent = model
 	local function make(name, size, offset, color, material)
-		return parts.Block(section, name, size, frame*offset, color, material)
+		local p = parts.Block(section, name, size, frame*offset, color, material)
+		p:SetAttribute("SegmentTag", "Wing:" .. kind)
+		return p
 	end
 	local disguised = not Wing.ServiceLabel(kind)
 	local function anchor(name,x,y,z,zone)
@@ -251,7 +263,7 @@ function Wing.Build(model, frame, kind, anchors, door, level)
 		end
 	end
 
-	local material = if kind == "Poolrooms" or kind == "Laundry" then tile else Enum.Material.Concrete
+	local material = wallMaterial(kind)
 	local bottom = if kind == "Poolrooms" then -basinDrop else 0
 	if kind ~= "Void" and kind ~= "Poolrooms" then
 		make("Floor",V(width,0.5,depth),CF(0,-0.25,depth/2),style.Floor,material)

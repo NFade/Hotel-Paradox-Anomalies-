@@ -5,9 +5,11 @@ local wood, metal, neon = Enum.Material.Wood, Enum.Material.Metal, Enum.Material
 local walnut, brass, cream = "492830", "DEAD64", "FFE7BA"
 local Interior = {Width = {Bedroom = 22, Bathroom = 12}}
 
-local function furniture(model, frame)
+local function furniture(model, frame, segmentTag)
 	return function(name, size, offset, color, material)
-		return parts.Block(model, name, size, frame * offset, color, material)
+		local p = parts.Block(model, name, size, frame * offset, color, material)
+		if segmentTag then p:SetAttribute("SegmentTag", segmentTag) end
+		return p
 	end
 end
 
@@ -18,8 +20,8 @@ local function tableLamp(make, x, y, z)
 	parts.Light(shade,10,0.52)
 end
 
-local function painting(model, frame, accent)
-	local make = furniture(model, frame)
+local function painting(model, frame, accent, segmentTag)
+	local make = furniture(model, frame, segmentTag)
 	make("GiltFrame", V(6,4.4,0.24), CF(), brass,metal)
 	make("Dusk", V(5.5,3.9,0.14), CF(0,0,-0.18), "282846")
 	make("Moon", V(0.12,1.45,1.45), CF(1.35,0.75,-0.31)*angle(0,math.pi/2,0), cream).Shape = Enum.PartType.Cylinder
@@ -31,16 +33,16 @@ local function painting(model, frame, accent)
 end
 
 -- The local +Z axis points into the bedroom. The middle lane stays open.
-function Interior.Bedroom(model, frame, id, location, anchors)
-	local make = furniture(model, frame)
+function Interior.Bedroom(model, frame, id, location, anchors, segmentTag)
+	local make = furniture(model, frame, segmentTag)
 	make("Parquet",V(22,0.5,21),CF(0,-0.25,10.5),"674139",Enum.Material.WoodPlanks)
 	make("Ceiling",V(22,0.5,21),CF(0,10.25,10.5),"25243A")
-	make("Wallpaper",V(22,10,1),CF(0,5,21),location.Wall)
+	make("Wallpaper",V(23,10,1),CF(0,5,21),location.Wall)
 	for _, x in {-11,11} do
-		make("Wallpaper",V(1,10,20.5),CF(x,5,10.75),location.Wall)
+		make("Wallpaper",V(1,10,20),CF(x,5,10.5),location.Wall)
 	end
-	make("RugBorder",V(8,0.08,14),CF(0,0,10),brass)
-	make("Rug",V(7.5,0.1,13.5),CF(0,0,10),location.Carpet,Enum.Material.Fabric)
+	make("RugBorder",V(8,0.04,14),CF(0,0.02,10),brass)
+	make("Rug",V(7.5,0.06,13.5),CF(0,0.03,10),location.Carpet,Enum.Material.Fabric)
 	make("Headboard",V(6.6,4.8,0.6),CF(-6.8,2.4,20),walnut,wood)
 	make("Bed",V(6.4,1.2,9),CF(-6.8,0.6,15.2),walnut,wood)
 	make("Linen",V(6.2,0.8,8.9),CF(-6.8,1.6,15.2),cream,Enum.Material.Fabric)
@@ -69,7 +71,7 @@ function Interior.Bedroom(model, frame, id, location, anchors)
 		make("Screen", V(0.1,3.25,5.5), CF(9.7,6,8), "25354E", Enum.Material.Glass)
 	end
 	tableLamp(make,7.4,2.85,5.6)
-	painting(model,frame*CF(-6.6,7.3,20.33),location.Carpet)
+	painting(model,frame*CF(-6.6,7.3,20.33),location.Carpet,segmentTag)
 	parts.Light(make("Pendant",V(3,0.45,3),CF(0,9.55,6),"D3B68E",neon),17,0.78)
 	local zone = "номер "..id
 	Interior.Anchor(anchors,id,frame*CF(0,0.1,11)*angle(0,math.pi,0),zone,"Bedroom",id)
@@ -135,16 +137,16 @@ function Interior.Lounge(model, location, frame)
 	make("Pedestal", V(1,1.6,1), CF(9,0.8,-14), brass, metal)
 end
 
-function Interior.Bathroom(model, frame, anchors, id)
-	local make = furniture(model, frame)
+function Interior.Bathroom(model, frame, anchors, id, segmentTag)
+	local make = furniture(model, frame, segmentTag)
 	local tile = Enum.Material.CeramicTiles
 	local width = Interior.Width.Bathroom
 	make("Tile", V(width,0.5,12), CF(0,-0.25,6), "A2B0AF", tile)
 	make("Ceiling", V(width,0.5,12), CF(0,10.25,6), "B9C1BF")
 	for _, x in {-width/2,width/2} do
-		make("TileWall", V(1,10,11.5), CF(x,5,6.25), "57777A", tile)
+		make("TileWall", V(1,10,11), CF(x,5,6), "57777A", tile)
 	end
-	make("TileWall", V(width,10,1), CF(0,5,12), "57777A", tile)
+	make("TileWall", V(width+1,10,1), CF(0,5,12), "57777A", tile)
 	make("Vanity", V(4.4,2.4,2.4), CF(-2.95,1.2,10.2), "474B46", wood)
 	make("Basin", V(4.5,0.45,2.6), CF(-2.95,2.625,10.2), "DDDCD5", tile)
 	make("Bowl", V(3,0.08,1.6), CF(-2.95,2.86,10), "829797", tile)
@@ -185,36 +187,39 @@ end
 
 function Interior.AtriumReception(model, location, anchors, origin)
 	local make = furniture(model, origin)
-	make("ConciergeDesk", V(3.2,3,8), CF(7.4,1.5,1.5), walnut, wood)
-	make("Counter", V(3.6,0.35,8.4), CF(7.4,3.175,1.5), cream, Enum.Material.Marble)
-	local keys = make("KeyPanel", V(0.35,4,8), CF(10.8,4.3,1.5), walnut, wood)
+	-- Strictly tucked against guaranteed-closed E wall (x in [6.2, 10.8], wall inner face at x = 11.0).
+	make("ConciergeDesk", V(2.8,3,8), CF(7.8,1.5,1.5), walnut, wood)
+	make("Counter", V(3.2,0.35,8.4), CF(7.8,3.175,1.5), cream, Enum.Material.Marble)
+	make("KeyPanel", V(0.35,4,8), CF(10.8,4.2,1.5), walnut, wood)
 	for i = 1, 6 do
 		for row = 1, 3 do
-			make("Key", V(0.2,0.55,0.2), CF(10.55, 4.3 + row - 2, 1.5 + i*1.2 - 4.2), brass, metal)
+			make("Key", V(0.2,0.55,0.2), CF(10.525, 4.2 + row - 2, 1.5 + i*1.2 - 4.2), brass, metal)
 		end
 	end
-	tableLamp(make, 7.1, 3.35, -1.2)
-	local clock = make("Clock", V(0.3,2.4,2.4), CF(10.8,7.9,1.5), brass, metal)
+	tableLamp(make, 7.5, 3.35, -1.2)
+	local clock = make("Clock", V(0.3,2.4,2.4), CF(10.8,7.45,1.5), brass, metal)
 	clock.Shape = Enum.PartType.Cylinder
-	make("MinuteHand", V(0.12,0.9,0.1), CF(10.62,8.3,1.5), walnut, metal)
-	make("HourHand", V(0.12,0.1,0.65), CF(10.6,7.9,1.8), walnut, metal)
+	make("MinuteHand", V(0.1,0.9,0.1), CF(10.6,7.85,1.5), walnut, metal)
+	make("HourHand", V(0.1,0.1,0.65), CF(10.6,7.45,1.8), walnut, metal)
 	local plant = make("Planter", V(2,1.6,2), CF(8.2,0.8,7.8), "9C6745", Enum.Material.CeramicTiles)
 	plant:SetAttribute("ThemeRole", "Wood")
-	make("Leaves", V(2.4,2.8,2.4), CF(8.2,2.9,7.8), "3A7351", Enum.Material.Grass).Shape = Enum.PartType.Ball
+	make("Leaves", V(2.4,2.8,2.4), CF(8.2,3.0,7.8), "3A7351", Enum.Material.Grass).Shape = Enum.PartType.Ball
 	local anchor = Interior.Anchor(anchors, "Near", origin*CF(-2.5,0.1,-4), "ресепшн", "Reception")
 	anchor:SetAttribute("Level", 1)
 end
 
 function Interior.AtriumLounge(model, location, anchors, origin)
 	local make = furniture(model, origin)
-	make("Sofa", V(3.4,1.5,6.8), CF(8.2,0.75,0), location.Carpet, Enum.Material.Fabric):SetAttribute("ThemeRole", "Carpet")
-	make("SofaBack", V(0.8,2.3,6.8), CF(9.6,2.15,0), location.Carpet, Enum.Material.Fabric):SetAttribute("ThemeRole", "Carpet")
-	for _, offset in {-3.1, 3.1} do
-		make("Armrest", V(3.4,1,0.6), CF(8.2,1.65,offset), walnut, wood)
+	-- Strictly tucked against guaranteed-closed E wall (x in [6.2, 10.8], wall inner face at x = 11.0).
+	make("SofaBack", V(0.7,2.3,6.8), CF(10.45,1.15,0), location.Carpet, Enum.Material.Fabric):SetAttribute("ThemeRole", "Carpet")
+	make("Sofa", V(2.3,1.5,6.8), CF(8.95,0.75,0), location.Carpet, Enum.Material.Fabric):SetAttribute("ThemeRole", "Carpet")
+	for _, offset in {-3.675, 3.675} do
+		make("Armrest", V(2.3,1.95,0.55), CF(8.95,0.975,offset), walnut, wood)
 	end
-	Interior.Painting(model, origin*CF(10.8,6.1,0)*angle(0,math.pi/2,0), location.Carpet)
-	make("CoffeeTable", V(2.8,0.28,4), CF(5.4,1.65,0), walnut, wood)
-	make("Pedestal", V(0.9,1.6,0.9), CF(5.4,0.8,0), brass, metal):SetAttribute("ThemeRole", "Trim")
+	-- Painting GiltFrame depth is 0.24; x = 10.88 puts back face flush at 11.0 facing -X.
+	Interior.Painting(model, origin*CF(10.88,6.1,0)*angle(0,math.pi/2,0), location.Carpet)
+	make("CoffeeTable", V(1.4,0.22,3.6), CF(6.9,1.55,0), walnut, wood)
+	make("Pedestal", V(0.65,1.44,0.65), CF(6.9,0.72,0), brass, metal):SetAttribute("ThemeRole", "Trim")
 	local anchor = Interior.Anchor(anchors, "UpperLevel", origin*CF(-1.5,0.1,0)*angle(0,math.pi,0), "гостиная", "UpperLevel")
 	anchor:SetAttribute("Level", 2)
 end

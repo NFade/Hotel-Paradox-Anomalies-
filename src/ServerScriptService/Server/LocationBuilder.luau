@@ -4,9 +4,34 @@ local doors = require(script.Parent.Doors)
 local parts = require(script.Parent.Parts)
 local graph = require(script.Parent.FloorGraphGenerator)
 local themeApplier = require(script.Parent.ThemeApplier)
+local stairBuilder = require(script.Parent.StairBuilder)
 local V, CF, angle = Vector3.new, CFrame.new, CFrame.Angles
 local brass = "BD9765"
 local neon = Enum.Material.Neon
+local CORRIDOR_HALF = 6.0
+local LARGE_HALF = 11.5
+local WALL_T = 1.0
+local WALL_H = 10.0
+local TRIM_T = 0.08
+local TRIM_PROUD = 0.02
+local HUB_CARPET = 5.6
+local WING_WALL_COLORS = {
+	Laundry = "526967",
+	Dining = "5A3540",
+	Storage = "494957",
+	Backrooms = "837847",
+	Poolrooms = "537F91",
+	Radiation = "3B5042",
+	Rift = "4F315A",
+	Void = "06060C",
+}
+local BIOME_WINGS = {
+	Backrooms = true,
+	Poolrooms = true,
+	Radiation = true,
+	Rift = true,
+	Void = true,
+}
 local Builder = {}
 
 local function folder(parent, name)
@@ -35,9 +60,10 @@ local function outwardRoomFrame(center, dirName, dist)
 	return center * CFrame.lookAt(dv * dist, dv * (dist - 1))
 end
 
-local function block(parent, name, size, cf, color, mat, role)
+local function block(parent, name, size, cf, color, mat, role, segmentTag)
 	local p = parts.Block(parent, name, size, cf, color, mat)
 	if role then p:SetAttribute("ThemeRole", role) end
+	if segmentTag then p:SetAttribute("SegmentTag", segmentTag) end
 	return p
 end
 
@@ -57,90 +83,107 @@ local function addBoundaryLink(parent, frame, fromZ, toZ)
 	link.Parent = p
 end
 
-local function buildWallOpening(model, wallFrame, wallWidth, openingWidth, wallColor)
+-- Wall inner face is at local +Z = WALL_T / 2 (= 0.5). Trim is 0.08 thick, centered at d_inner - 0.02 (z_local = +0.52).
+local function wallTrim(model, wallFrame, width, segmentTag)
+	for _, y in { 0.6, 8.8 } do
+		block(model, "Trim", V(width, 0.2, TRIM_T), wallFrame * CF(0, y, WALL_T / 2 + TRIM_PROUD), brass, Enum.Material.Metal, "Trim", segmentTag)
+	end
+end
+
+local function buildWallOpening(model, wallFrame, wallWidth, openingWidth, wallColor, segmentTag)
 	local sideW = (wallWidth - openingWidth) / 2
 	if sideW > 0.05 then
 		for _, s in { -1, 1 } do
-			local seg = block(model, "Wall", V(sideW, 10, 1), wallFrame * CF(s * (openingWidth / 2 + sideW / 2), 5, 0), wallColor, nil, "Wall")
-			for _, y in { 0.6, 8.8 } do
-				block(model, "Trim", V(sideW, 0.2, 1.04), wallFrame * CF(s * (openingWidth / 2 + sideW / 2), y, 0), brass, Enum.Material.Metal, "Trim")
-			end
+			local segFrame = wallFrame * CF(s * (openingWidth / 2 + sideW / 2), 0, 0)
+			local seg = block(model, "Wall", V(sideW, WALL_H, WALL_T), segFrame * CF(0, WALL_H / 2, 0), wallColor, nil, "Wall", segmentTag)
+			wallTrim(model, segFrame, sideW, segmentTag)
 			seg.CanCollide = true
 		end
 	end
 end
 
-local function buildStairFlight(model, cellCenter, flightSide, location)
-	local pitch = graph.PITCH
-	local stair = folder(model, "Stairs")
-	-- Rotate so flight sits against local -X wall (opposite side is open).
-	local rot = outwardRoomFrame(cellCenter, flightSide, 0) * angle(0, -math.pi / 2, 0)
-	local function make(name, size, cf, color, role)
-		return block(stair, name, size, rot * cf, color, Enum.Material.Wood, role)
+local function buildExitWall(model, center, exitDir, wallColor, segmentTag)
+	-- Exit door front faces sit flush at d = 5.5 (inside wall plane d = 5.5..6.5) facing corridor (-Z_local).
+	local ef = outwardRoomFrame(center, exitDir, CORRIDOR_HALF - WALL_T / 2)
+	local doorCenterZ = WALL_T / 2
+	for _, safe in { true, false } do
+		local x = if safe then -2.45 else 2.45
+		local color = if safe then "47FFAB" else "FF5569"
+		local door = parts.Block(model, if safe then "SafeExit" else "QuarantineExit", V(4.3, 7.8, WALL_T), ef * CF(x, 3.9, doorCenterZ), "132236")
+		door:SetAttribute("SegmentTag", segmentTag)
+		parts.Label(door, if safe then "SAFE\nEXIT" else "QUARANTINE\n🔒 SCAN", color)
+		for _, dx in { -2.23, 2.23 } do
+			local frame = parts.Block(model, "ExitFrame", V(0.16, 7.8, 1.1), ef * CF(x + dx, 3.9, doorCenterZ), color, Enum.Material.Metal)
+			frame:SetAttribute("SegmentTag", segmentTag)
+		end
+		local lintel = parts.Block(model, "ExitLintel", V(4.62, 0.25, 1.1), ef * CF(x, 7.925, doorCenterZ), color, Enum.Material.Metal)
+		lintel:SetAttribute("SegmentTag", segmentTag)
+		parts.Light(lintel, 9, 0.42)
 	end
-	-- Flight spans X in [-10.75, -4.75] (width 6), rising from Z=+7.5 (y=0) to Z=-7.5 (y=pitch).
-	local run = 15
-	local slope = math.atan2(pitch, run)
-	local len = math.sqrt(pitch ^ 2 + run ^ 2)
-	local ramp = make("StairCollision", V(6, 0.5, len), CF(-7.75, pitch / 2 - 0.25 / math.cos(slope), 0) * angle(slope, 0, 0), "835F50", "Wood")
-	ramp.Transparency = 1
-	local lower = parts.Marker(stair, "Lower", rot * CF(-7.75, 0.3, 9.2))
-	local upper = parts.Marker(stair, "Upper", rot * CF(-7.75, pitch + 0.3, -9.2))
-	local link = Instance.new("PathfindingLink")
-	link.Attachment0 = Instance.new("Attachment", lower)
-	link.Attachment1 = Instance.new("Attachment", upper)
-	link.IsBidirectional = true
-	link.Parent = ramp
-	for i = 1, 22 do
-		local step = make("Tread", V(6, i / 2, run / 22), CF(-7.75, i / 4, 7.5 - (i - 0.5) * run / 22), "835F50", "Wood")
-		step.CanCollide, step.CanQuery, step.CanTouch = false, false, false
+	-- Surrounding wall segments strictly fitted between corner pillars (±5.5) with zero overlap/Z-fighting.
+	for _, s in { -1, 1 } do
+		local flankW = 5.5 - 4.76
+		block(model, "Wall", V(flankW, WALL_H, WALL_T), ef * CF(s * (4.76 + flankW / 2), WALL_H / 2, doorCenterZ), wallColor, nil, "Wall", segmentTag)
 	end
-	make("Stringer", V(0.35, pitch, run), CF(-4.65, pitch / 2, 0), "503341", "Wood")
-	make("End", V(6, pitch, 0.3), CF(-7.75, pitch / 2, -7.5), "503341", "Wood")
-	make("Rail", V(0.32, 3.2, run), CF(-4.65, pitch + 1.6, 0), "72463F", "Wood")
-	make("Rail", V(6.2, 3.2, 0.32), CF(-7.75, pitch + 1.6, 7.5), "72463F", "Wood")
-	block(stair, "Handrail", V(0.36, 0.24, len), rot * CF(-10.5, pitch / 2 + 3, 0) * angle(slope, 0, 0), brass, Enum.Material.Metal, "Trim")
-	parts.Label(make("Up", V(5.5, 1.3, 0.3), CF(-4.35, 6, 0) * angle(0, -math.pi / 2, 0), "241F30"), "←  2-Й ЭТАЖ", brass)
-	parts.Label(make("Down", V(5.5, 1.3, 0.3), CF(-4.35, 12.6, 0) * angle(0, -math.pi / 2, 0), "241F30"), "ВЫХОДЫ  •  1  →", brass)
-
-	-- Split Level 2 slab around stairwell cutout X in [-10.75,-4.75], Z in [-7.5,7.5].
-	block(model, "Landing", V(16.75, 1, 24), rot * CF(3.625, pitch - 0.5, 0), "533B44", nil, "Floor")
-	block(model, "Landing", V(7.25, 1, 4.5), rot * CF(-8.375, pitch - 0.5, -9.75), "533B44", nil, "Floor")
-	block(model, "Landing", V(7.25, 1, 4.5), rot * CF(-8.375, pitch - 0.5, 9.75), "533B44", nil, "Floor")
+	block(model, "Wall", V(0.28, 8.05, WALL_T), ef * CF(0, 4.025, doorCenterZ), wallColor, nil, "Wall", segmentTag)
+	block(model, "Wall", V(9.52, WALL_H - 8.05, WALL_T), ef * CF(0, 8.05 + (WALL_H - 8.05) / 2, doorCenterZ), wallColor, nil, "Wall", segmentTag)
+	-- Upper brass trim on corridor face (d = 5.48, proud by 0.02, matching full 11.0 width).
+	block(model, "Trim", V(11.0, 0.2, TRIM_T), ef * CF(0, 8.8, -TRIM_PROUD), brass, Enum.Material.Metal, "Trim", segmentTag)
+	return ef
 end
 
-local function attachRoom(model, anchors, location, cellCenter, roomSpec)
-	local level = roomSpec.Level
-	local halfSpan = if model:GetAttribute("LargeCell_" .. level .. "_" .. roomSpec.GX .. "_" .. roomSpec.GZ) then 11.5 else 6
-	local fOut = outwardRoomFrame(cellCenter, roomSpec.Dir, 12)
-	-- Recessed alcove connecting corridor inner wall (halfSpan) to room front wall (12).
-	local depth = 12 - halfSpan
-	if depth > 0.1 then
-		local alcCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, halfSpan + depth / 2)
-		block(model, "AlcoveFloor", V(7.4, 0.5, depth + 0.5), alcCenter * CF(0, -0.25, 0), "382B32", Enum.Material.WoodPlanks, "Floor")
-		block(model, "AlcoveCeiling", V(7.4, 0.5, depth + 0.5), alcCenter * CF(0, 10.25, 0), "242135", nil, "Ceiling")
-		block(model, "Carpet", V(4.6, 0.08, depth + 0.4), alcCenter, location.Carpet, Enum.Material.Fabric, "Carpet")
+local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarge, cellTag)
+	local isWing = roomSpec.Kind ~= "Bedroom" and roomSpec.Kind ~= "Bathroom"
+	local roomTag = if isWing then "Wing:" .. roomSpec.Kind else "Room:" .. tostring(roomSpec.Id)
+	local fOut = outwardRoomFrame(cellCenter, roomSpec.Dir, 12.5)
+	-- Recessed alcove connecting standard corridor inner wall (d = 6.0) to room front wall (d = 12.0).
+	if not isLarge then
+		local alcCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, 9.0)
+		local alcWallCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, 9.25)
+		block(model, "AlcoveFloor", V(7.0, 0.5, 6.0), alcCenter * CF(0, -0.25, 0), "382B32", Enum.Material.WoodPlanks, "Floor", cellTag)
+		block(model, "AlcoveCeiling", V(7.0, 0.5, 6.0), alcCenter * CF(0, 10.25, 0), "242135", nil, "Ceiling", cellTag)
 		for _, s in { -1, 1 } do
-			block(model, "AlcoveWall", V(1, 10, depth + 0.5), alcCenter * CF(s * 3.7, 5, 0), location.Wall, nil, "Wall")
+			block(model, "AlcoveWall", V(WALL_T, WALL_H, 5.5), alcWallCenter * CF(s * 3.5, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
 		end
 	end
+	-- Continuous carpet runner spanning d = 2.8..12.0 (center d = 7.4) with zero gap/overlap against hub carpet.
+	block(model, "AlcoveCarpet", V(4.4, 0.06, 9.2), outwardRoomFrame(cellCenter, roomSpec.Dir, 7.4) * CF(0, 0.03, 0), location.Carpet, Enum.Material.Fabric, "Carpet", cellTag)
 
-	-- Doorway wall flush at d = 12 facing into the corridor.
-	block(model, "Lintel", V(4.7, 2.1, 1), fOut * CF(0, 8.95, 0), location.Wall, nil, "Wall")
+	-- Seal 0.5-stud floor/ceiling threshold directly inside the doorway (d = 12.0..12.5).
+	block(model, "ThresholdFloor", V(4.7, 0.5, 0.5), fOut * CF(0, -0.25, -0.25), "382B32", Enum.Material.WoodPlanks, "Floor", roomTag)
+	block(model, "ThresholdCeiling", V(4.7, 0.5, 0.5), fOut * CF(0, 10.25, -0.25), "242135", nil, "Ceiling", roomTag)
+
+	-- Full-width sealed front wall & doorway at d = 12.0..13.0 (center d = 12.5).
+	block(model, "Lintel", V(4.7, 2.1, WALL_T), fOut * CF(0, 8.95, 0), location.Wall, nil, "Wall", roomTag)
+	local isBiome = BIOME_WINGS[roomSpec.Kind] == true
+	local frontColor = if isBiome then WING_WALL_COLORS[roomSpec.Kind] else location.Wall
+	local frontRole = if isBiome then nil else "Wall"
+	local outerEdge = roomSpec.Width / 2 + 0.5
+	local frontSideW = outerEdge - 2.35
+	local frontWalls = {}
 	for _, s in { -1, 1 } do
-		block(model, "Wall", V(1.6, 10, 1), fOut * CF(s * 3.15, 5, 0), location.Wall, nil, "Wall")
-		block(model, "DoorFrame", V(0.25, 7.9, 1.1), fOut * CF(s * 2.35, 3.95, 0), brass, Enum.Material.Metal, "Trim")
+		local fw = block(model, "FrontWall", V(frontSideW, WALL_H, WALL_T), fOut * CF(s * (2.35 + frontSideW / 2), WALL_H / 2, 0), frontColor, nil, frontRole, roomTag)
+		table.insert(frontWalls, fw)
+		block(model, "DoorFrame", V(0.25, 7.9, 1.1), fOut * CF(s * 2.35, 3.95, 0), brass, Enum.Material.Metal, "Trim", roomTag)
 	end
 	local label = block(model, "BranchPlaque", V(5.2, 1.15, 0.22), fOut * CF(0, 8.85, -0.62), "231C31")
 	parts.Label(label, roomSpec.Label, "FFE8BB")
 	local door = doors.Build(model.Doors, fOut, roomSpec.Id, roomSpec.Label)
 	label.Parent = door
 	if roomSpec.Kind == "Bedroom" then
-		interior.Bedroom(model, fOut, roomSpec.Id, location, anchors)
+		interior.Bedroom(model, fOut, roomSpec.Id, location, anchors, roomTag)
 	elseif roomSpec.Kind == "Bathroom" then
-		interior.Bathroom(model, fOut, anchors, roomSpec.Id)
+		interior.Bathroom(model, fOut, anchors, roomSpec.Id, roomTag)
 	else
-		wings.Build(model, fOut, roomSpec.Kind, anchors, door, level)
+		wings.Build(model, fOut, roomSpec.Kind, anchors, door, roomSpec.Level)
+		if isBiome then
+			local wingModel = model:FindFirstChild(roomSpec.Kind)
+			if wingModel then
+				for _, fw in frontWalls do
+					fw.Parent = wingModel
+				end
+			end
+		end
 	end
 end
 
@@ -149,27 +192,39 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 	local level = cell.Level
 	local center = CF(cell.GX * CELL, (level - 1) * PITCH, -cell.GZ * CELL)
 	local isLarge = cell.IsAtrium or cell.IsStair
-	local half = if isLarge then 11.5 else 6
-	local span = half * 2
+	local half = if isLarge then LARGE_HALF else CORRIDOR_HALF
+	local slabSpan = if isLarge then 24.0 else 12.0
+	local innerW = if isLarge then 22.0 else 11.0
+	local cellTag = "Cell:" .. level .. ":" .. cell.Key
 	if isLarge then
 		model:SetAttribute("LargeCell_" .. level .. "_" .. cell.GX .. "_" .. cell.GZ, true)
 	end
 
-	-- Floor & ceiling slabs (leave stairwell shaft open between L1 ceiling and L2 floor).
+	-- Floor & ceiling slabs (StairBuilder emits the 3 split L1-ceiling/L2-floor slabs for StairSegment).
 	if not (cell.IsStair and level == 2) then
-		block(model, "CorridorFloor", V(span + 1, 0.5, span + 1), center * CF(0, -0.25, 0), "382B32", Enum.Material.WoodPlanks, "Floor")
+		block(model, "CorridorFloor", V(slabSpan, 0.5, slabSpan), center * CF(0, -0.25, 0), "382B32", Enum.Material.WoodPlanks, "Floor", cellTag)
 	end
 	if not (cell.IsStair and level == 1) then
-		block(model, "CorridorCeiling", V(span + 1, 0.5, span + 1), center * CF(0, 10.25, 0), "242135", nil, "Ceiling")
+		block(model, "CorridorCeiling", V(slabSpan, 0.5, slabSpan), center * CF(0, 10.25, 0), "242135", nil, "Ceiling", cellTag)
 	end
 
-	-- Corridor center carpet & ceiling fixture
-	if not cell.IsStair then
-		block(model, "Carpet", V(6.2, 0.08, 6.2), center, location.Carpet, Enum.Material.Fabric, "Carpet")
+	-- 4 Corner pillars sealing wall intersections with zero overlap.
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			block(model, "CornerPillar", V(WALL_T, WALL_H, WALL_T), center * CF(sx * half, WALL_H / 2, sz * half), location.Wall, nil, "Wall", cellTag)
+		end
 	end
-	local lamp = parts.Block(model, "Pendant", V(if isLarge then 5 else 2.8, 0.25, if isLarge then 1.6 else 1.1), center * CF(0, 9.55, 0), "CCB595", neon)
-	tagProp(lamp, "CeilingDecor")
-	parts.Light(lamp, if isLarge then 22 else 16, if isLarge then 0.95 else 0.65)
+
+	-- Continuous central carpet hub ([-2.8, +2.8]) & ceiling fixture.
+	if not cell.IsStair then
+		block(model, "Carpet", V(HUB_CARPET, 0.06, HUB_CARPET), center * CF(0, 0.03, 0), location.Carpet, Enum.Material.Fabric, "Carpet", cellTag)
+	end
+	if not (cell.IsStair and level == 1) then
+		local lamp = parts.Block(model, "Pendant", V(if isLarge then 5 else 2.8, 0.25, if isLarge then 1.6 else 1.1), center * CF(0, 9.55, 0), "CCB595", neon)
+		lamp:SetAttribute("SegmentTag", cellTag)
+		tagProp(lamp, "CeilingDecor")
+		parts.Light(lamp, if isLarge then 22 else 16, if isLarge then 0.95 else 0.65)
+	end
 
 	-- Map rooms by direction for fast wall-opening lookup.
 	local roomByDir = {}
@@ -178,42 +233,48 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 	for _, dirName in { "N", "E", "S", "W" } do
 		local fFace = faceFrame(center, dirName, half)
 		if cell.Edges[dirName] then
-			-- Open corridor arm from half to 12.
-			local armLen = 12 - half
-			if armLen > 0.1 then
-				local armCenter = faceFrame(center, dirName, half + armLen / 2)
-				if not (cell.IsStair and level == 2) then
-					block(model, "CorridorFloor", V(12, 0.5, armLen + 0.5), armCenter * CF(0, -0.25, 0), "382B32", Enum.Material.WoodPlanks, "Floor")
-				else
-					block(model, "Landing", V(12, 1, armLen + 0.5), armCenter * CF(0, -0.5, 0), "533B44", nil, "Floor")
-				end
-				block(model, "CorridorCeiling", V(12, 0.5, armLen + 0.5), armCenter * CF(0, 10.25, 0), "242135", nil, "Ceiling")
-				block(model, "Carpet", V(6.2, 0.08, armLen + 0.4), armCenter, location.Carpet, Enum.Material.Fabric, "Carpet")
+			if isLarge then
+				-- Large cells already span to ±12.0; opening matches CORRIDOR_INNER (11.0) flush.
+				buildWallOpening(model, fFace, innerW, 11.0, location.Wall, cellTag)
+			else
+				-- Open corridor arm floor/ceiling strictly spanning d = 6.0..12.0 (center d = 9.0).
+				local armCenter = faceFrame(center, dirName, 9.0)
+				block(model, "CorridorFloor", V(12.0, 0.5, 6.0), armCenter * CF(0, -0.25, 0), "382B32", Enum.Material.WoodPlanks, "Floor", cellTag)
+				block(model, "CorridorCeiling", V(12.0, 0.5, 6.0), armCenter * CF(0, 10.25, 0), "242135", nil, "Ceiling", cellTag)
+				-- Arm walls strictly spanning d = 6.5..12.0 (center d = 9.25) so zero overlap with corner pillars.
+				local armWallCenter = faceFrame(center, dirName, 9.25)
 				for _, s in { -1, 1 } do
-					block(model, "Wall", V(1, 10, armLen + 0.5), armCenter * CF(s * 6, 5, 0), location.Wall, nil, "Wall")
+					block(model, "Wall", V(WALL_T, WALL_H, 5.5), armWallCenter * CF(s * CORRIDOR_HALF, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
 					for _, y in { 0.6, 8.8 } do
-						block(model, "Trim", V(1.04, 0.2, armLen + 0.5), armCenter * CF(s * 6, y, 0), brass, Enum.Material.Metal, "Trim")
+						block(model, "Trim", V(TRIM_T, 0.2, 5.5), armWallCenter * CF(s * (CORRIDOR_HALF - WALL_T / 2 - TRIM_PROUD), y, 0), brass, Enum.Material.Metal, "Trim", cellTag)
 					end
 				end
-				buildWallOpening(model, fFace, span + 1, 11.5, location.Wall)
+			end
+			-- Continuous arm carpet spanning d = 2.8..12.0 (center d = 7.4, y = 0.03).
+			if not cell.IsStair then
+				block(model, "Carpet", V(HUB_CARPET, 0.06, 9.2), faceFrame(center, dirName, 7.4) * CF(0, 0.03, 0), location.Carpet, Enum.Material.Fabric, "Carpet", cellTag)
 			end
 			-- Place seam PathfindingLink once per undirected edge.
 			if dirName == "N" or dirName == "E" then
 				addBoundaryLink(model, faceFrame(center, dirName, 12), 2.5, -2.5)
 			end
 		elseif roomByDir[dirName] then
-			buildWallOpening(model, fFace, span + 1, 6.4, location.Wall)
+			buildWallOpening(model, fFace, innerW, 6.0, location.Wall, cellTag)
+		elseif cell.IsExit and dirName == cell.ExitDir then
+			local ef = buildExitWall(model, center, cell.ExitDir, location.Wall, cellTag)
+			local far = interior.Anchor(anchors, "Far", ef * CF(0, 0.1, -3.5) * angle(0, math.pi, 0), "коридор у выходов", "Corridor")
+			far:SetAttribute("Level", 1)
+			parts.Marker(model, "ExitPivot", ef * CF(0, 3, -3.5))
 		else
-			-- Closed solid wall with themed decor slots.
-			block(model, "Wall", V(span + 1, 10, 1), fFace * CF(0, 5, 0), location.Wall, nil, "Wall")
-			for _, y in { 0.6, 8.8 } do
-				block(model, "Trim", V(span + 1, 0.2, 1.04), fFace * CF(0, y, 0), brass, Enum.Material.Metal, "Trim")
-			end
-			if not (cell.IsExit and dirName == cell.ExitDir) and not (cell.IsStair and dirName == cell.FlightSide) then
-				local decorAnchor = parts.Marker(model, "WallLampSlot", fFace * CF(-3.2, 6.2, -0.55) * angle(0, math.pi, 0))
+			-- Closed solid wall fitting strictly between corner pillars.
+			block(model, "Wall", V(innerW, WALL_H, WALL_T), fFace * CF(0, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
+			wallTrim(model, fFace, innerW, cellTag)
+			-- Decor slots sit INSIDE the corridor (+Z_local from fFace wall center) facing inward.
+			if not (cell.IsStair and dirName == cell.FlightSide) and not (cell.IsAtrium and dirName == "E") then
+				local decorAnchor = parts.Marker(model, "WallLampSlot", fFace * CF(-3.2, 6.2, 0.55) * angle(0, math.pi, 0))
 				tagProp(decorAnchor, "WallLamp")
 				if not cell.IsAtrium or level == 2 then
-					interior.Painting(model, fFace * CF(1.6, 6.0, -0.58) * angle(0, math.pi, 0), location.Carpet)
+					interior.Painting(model, fFace * CF(1.6, 6.0, 0.62) * angle(0, math.pi, 0), location.Carpet)
 				end
 			end
 		end
@@ -222,34 +283,16 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 	-- Special cell interiors & anchors.
 	if cell.IsAtrium and level == 1 then
 		interior.AtriumReception(model, location, anchors, center)
-		local plaque = block(model, "FloorPlaque", V(11, 1.4, 0.35), center * CF(0, 8.9, -10.8), "242135")
+		local plaque = block(model, "FloorPlaque", V(11, 1.4, 0.35), center * CF(0, 8.9, -10.75) * angle(0, math.pi, 0), "242135", nil, nil, cellTag)
 		parts.Label(plaque, "1  /  " .. location.Name, "FFE5B5")
 	elseif cell.IsAtrium and level == 2 then
 		interior.AtriumLounge(model, location, anchors, center)
-		local plaque = block(model, "FloorPlaque", V(11, 1.4, 0.35), center * CF(0, 8.9, -10.8), "242135")
+		local plaque = block(model, "FloorPlaque", V(11, 1.4, 0.35), center * CF(0, 8.9, -10.75) * angle(0, math.pi, 0), "242135", nil, nil, cellTag)
 		parts.Label(plaque, "2  /  " .. location.Name, "FFE5B5")
 	end
 
 	if cell.IsStair and level == 1 then
-		buildStairFlight(model, center, cell.FlightSide, location)
-	end
-
-	if cell.IsExit then
-		local ef = outwardRoomFrame(center, cell.ExitDir, half - 0.85)
-		local exitFacing = angle(0, math.pi, 0)
-		for _, safe in { true, false } do
-			local x = if safe then -2.45 else 2.45
-			local color = if safe then "47FFAB" else "FF5569"
-			local door = parts.Block(model, if safe then "SafeExit" else "QuarantineExit", V(4.3, 7.8, 1), ef * CF(x, 3.9, 0), "132236")
-			parts.Label(door, if safe then "SAFE\nEXIT" else "QUARANTINE\n🔒 SCAN", color)
-			for _, dx in { -2.15, 2.15 } do
-				parts.Block(model, "ExitFrame", V(0.16, 7.8, 1.1), ef * CF(x + dx, 3.9, 0), color, Enum.Material.Metal)
-			end
-			parts.Light(parts.Block(model, "ExitLintel", V(4.46, 0.25, 1.1), ef * CF(x, 7.9, 0), color, Enum.Material.Metal), 9, 0.42)
-		end
-		local far = interior.Anchor(anchors, "Far", ef * CF(0, 0.1, -3.5) * exitFacing, "коридор у выходов", "Corridor")
-		far:SetAttribute("Level", 1)
-		parts.Marker(model, "ExitPivot", ef * CF(0, 3, -3.5))
+		stairBuilder.Build(model, center, cell.FlightSide, location, "Stair:" .. cell.Key)
 	end
 
 	-- Extra corridor & corner anchors for multi-anomaly floors, Golden Key, and theme decor.
@@ -273,7 +316,7 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 
 	-- Build attached rooms/wings.
 	for _, r in cell.Rooms do
-		attachRoom(model, anchors, location, center, r)
+		attachRoom(model, anchors, location, center, r, isLarge, cellTag)
 	end
 end
 

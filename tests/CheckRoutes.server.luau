@@ -1,53 +1,455 @@
 if not game:GetService("RunService"):IsStudio() or game.PlaceId ~= 0 then return end
+local pathfinding = game:GetService("PathfindingService")
 local server = game.ServerScriptService.Server
 local builder = require(server.LocationBuilder)
 local spawnAnomaly = require(server.AnomalySpawner)
 local chase = require(server.Chase)
 local configs = game.ReplicatedStorage.Shared.Configs
 local normal = require(configs.RarityConfig).Modifiers[1]
-local pursuer, location
+local locationsConfig = require(configs.LocationsConfig)
+
+local EPS = 0.15
+local AUDIT_LOCATION_IDS = {
+	"Hotel_Corridor_A",
+	"Hotel_Expanded_Promenade",
+	"Hotel_Rare_Aquatic",
+	"Hotel_Epic_Drowned",
+	"Hotel_Mythic_Paradox",
+}
+local AUDIT_SEEDS = {
+	1, 7, 17, 41,
+	48271, 96542, 144813, 193084,
+	241355, 289626, 337897, 386168,
+}
+local SKIP_CONTAINERS = {
+	ThemeDecor = true,
+	Anomalies = true,
+	GoldenKey13 = true,
+	AnomalyAnchor = true,
+	Doors = true,
+	Wardrobes = true,
+}
+local SKIP_NAMES = {
+	Carpet = true,
+	Trim = true,
+	WallLampSlot = true,
+	CornerDecorSlot = true,
+	PaintingAnchor = true,
+}
+
+local pursuer
 for _, entry in require(configs.AnomaliesConfig) do
 	if entry.Id == "Pursuer" then pursuer = entry end
 end
-for _, entry in require(configs.LocationsConfig) do
-	if entry.Id == "Hotel_Expanded_Promenade" then location = entry end
+local locationsById = {}
+for _, entry in locationsConfig do
+	locationsById[entry.Id] = entry
+end
+local location = locationsById["Hotel_Expanded_Promenade"]
+
+-- Exact world-space AABB from all 8 corners of an oriented BasePart.
+local function boxAABB(cf, size)
+	local sx, sy, sz = size.X * 0.5, size.Y * 0.5, size.Z * 0.5
+	local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+	local ex = math.abs(r.X) * sx + math.abs(u.X) * sy + math.abs(l.X) * sz
+	local ey = math.abs(r.Y) * sx + math.abs(u.Y) * sy + math.abs(l.Y) * sz
+	local ez = math.abs(r.Z) * sx + math.abs(u.Z) * sy + math.abs(l.Z) * sz
+	local p = cf.Position
+	return p.X - ex, p.X + ex, p.Y - ey, p.Y + ey, p.Z - ez, p.Z + ez
+end
+
+local function worldAABB(part)
+	return boxAABB(part.CFrame, part.Size)
+end
+
+local function localAABB(frame, part)
+	return boxAABB(frame:ToObjectSpace(part.CFrame), part.Size)
+end
+
+local function fmtBounds(e)
+	return string.format("[(%.2f,%.2f,%.2f)..(%.2f,%.2f,%.2f)]", e.minX, e.minY, e.minZ, e.maxX, e.maxY, e.maxZ)
+end
+
+local function isSkipped(model, part)
+	if not part:IsA("BasePart") then return true end
+	if part.Transparency >= 0.99 then return true end
+	if SKIP_NAMES[part.Name] then return true end
+	local sz = part.Size
+	if sz.Y <= EPS or math.min(sz.X, sz.Z) <= EPS then return true end
+	local cur = part.Parent
+	while cur and cur ~= model do
+		if SKIP_CONTAINERS[cur.Name] then return true end
+		cur = cur.Parent
+	end
+	return false
+end
+
+local function getSegmentTag(model, part)
+	local tag = part:GetAttribute("SegmentTag")
+	if typeof(tag) == "string" and tag ~= "" then return tag, true end
+	local cur = part.Parent
+	while cur and cur ~= model do
+		if cur:IsA("Model") then
+			return "Wing:" .. cur.Name, false
+		elseif cur:IsA("Folder") and cur.Name == "Stairs" then
+			return "Stair:untagged", false
+		end
+		cur = cur.Parent
+	end
+	return "Untagged", false
+end
+
+local function roomTag(roomSpec)
+	if roomSpec.Kind == "Bedroom" or roomSpec.Kind == "Bathroom" then
+		return "Room:" .. tostring(roomSpec.Id)
+	end
+	return "Wing:" .. tostring(roomSpec.Kind)
+end
+
+local function tagKind(tag)
+	if string.sub(tag, 1, 5) == "Room:" then return "Room"
+	elseif string.sub(tag, 1, 5) == "Wing:" then return "Wing"
+	elseif string.sub(tag, 1, 5) == "Cell:" then return "Cell"
+	elseif string.sub(tag, 1, 6) == "Stair:" then return "Stair"
+	end
+	return "Other"
+end
+
+local function coversInterval(intervals, targetMin, targetMax, tol)
+	if #intervals == 0 then return false end
+	table.sort(intervals, function(a, b) return a[1] < b[1] end)
+	local coveredTo
+	for _, iv in intervals do
+		if iv[2] < targetMin - tol then continue end
+		if coveredTo == nil then
+			if iv[1] > targetMin + tol then return false end
+			coveredTo = iv[2]
+		else
+			if iv[1] > coveredTo + tol then return false end
+			if iv[2] > coveredTo then coveredTo = iv[2] end
+		end
+		if coveredTo >= targetMax - tol then return true end
+	end
+	return false
+end
+
+local function auditModelGeometry(loc, seed)
+	local plan = builder.Plan(loc, seed)
+	local model = builder.Generate(loc, seed)
+	local origin = model.EntryPivot.CFrame * CFrame.new(0, -3.5, -4)
+
+	local tagLevel = {}
+	local roomParentCell = {}
+	for level = 1, 2 do
+		for _, cell in plan.Cells[level] do
+			tagLevel["Cell:" .. level .. ":" .. cell.Key] = level
+		end
+	end
+	for _, rm in plan.Rooms do
+		local tag = roomTag(rm)
+		tagLevel[tag] = rm.Level
+		roomParentCell[tag] = "Cell:" .. rm.Level .. ":" .. rm.GX .. "," .. rm.GZ
+	end
+
+	local entries = {}
+	local frontWallsByTag = {}
+	local stairParts = {}
+	local untaggedCount = 0
+
+	for _, desc in model:GetDescendants() do
+		if not desc:IsA("BasePart") then continue end
+		local tag, explicit = getSegmentTag(model, desc)
+
+		if desc.Name == "FrontWall" and desc.Transparency < 0.99 then
+			local list = frontWallsByTag[tag]
+			if not list then
+				list = {}
+				frontWallsByTag[tag] = list
+			end
+			table.insert(list, desc)
+		end
+
+		if not isSkipped(model, desc) then
+			if not explicit then untaggedCount += 1 end
+			local minX, maxX, minY, maxY, minZ, maxZ = worldAABB(desc)
+			table.insert(entries, {
+				name = desc.Name,
+				tag = tag,
+				kind = tagKind(tag),
+				minX = minX, maxX = maxX,
+				minY = minY, maxY = maxY,
+				minZ = minZ, maxZ = maxZ,
+			})
+		end
+	end
+
+	local stairsFolder = model:FindFirstChild("Stairs")
+	if stairsFolder then
+		for _, desc in stairsFolder:GetDescendants() do
+			if desc:IsA("BasePart") and (desc.Name == "StairCollision" or (desc.CanCollide and desc.Transparency < 0.99)) then
+				local tag = getSegmentTag(model, desc)
+				table.insert(stairParts, { part = desc, tag = tag })
+			end
+		end
+	end
+
+	-- 1. Real 3D AABB Overlap Check (sort-and-sweep on X axis, exact for all pairs)
+	table.sort(entries, function(a, b) return a.minX < b.minX end)
+	local overlapFails = 0
+	local printed = 0
+	local floor1Y = origin.Position.Y
+	local function isL2Pool(tag)
+		return tag == "Wing:Poolrooms" and tagLevel[tag] == 2
+	end
+	local function isL1(e)
+		if tagLevel[e.tag] == 1 then return true end
+		if e.kind == "Stair" and (e.minY - floor1Y) < plan.Pitch - EPS then return true end
+		return false
+	end
+
+	for i = 1, #entries do
+		local a = entries[i]
+		local aMaxX = a.maxX
+		for j = i + 1, #entries do
+			local b = entries[j]
+			if b.minX >= aMaxX - EPS then break end
+			local oy = math.min(a.maxY, b.maxY) - math.max(a.minY, b.minY)
+			if oy <= EPS then continue end
+			local oz = math.min(a.maxZ, b.maxZ) - math.max(a.minZ, b.minZ)
+			if oz <= EPS then continue end
+			local ox = math.min(a.maxX, b.maxX) - math.max(a.minX, b.minX)
+			if ox <= EPS then continue end
+			if a.tag == b.tag then continue end
+
+			local kA, kB = a.kind, b.kind
+			local reason
+			if (isL2Pool(a.tag) and isL1(b)) or (isL2Pool(b.tag) and isL1(a)) then
+				reason = "L2PoolroomsVsL1"
+			elseif (kA == "Room" or kA == "Wing") and (kB == "Room" or kB == "Wing") then
+				reason = "RoomVsRoom"
+			elseif (kA == "Room" or kA == "Wing") and (kB == "Cell" or kB == "Stair") then
+				reason = if roomParentCell[a.tag] == b.tag then "RoomVsParentCellJoint" else "RoomVsNonParentCell"
+			elseif (kB == "Room" or kB == "Wing") and (kA == "Cell" or kA == "Stair") then
+				reason = if roomParentCell[b.tag] == a.tag then "RoomVsParentCellJoint" else "RoomVsNonParentCell"
+			elseif (kA == "Stair" and kB == "Cell") or (kB == "Stair" and kA == "Cell") then
+				reason = "StairVsCellJoint"
+			end
+
+			if reason then
+				overlapFails += 1
+				if printed < 10 then
+					printed += 1
+					warn(string.format(
+						"[HP34.2] OVERLAP [%s] %s seed=%d | %s (%s) %s vs %s (%s) %s | overlap=(%.2f, %.2f, %.2f)",
+						reason, loc.Id, seed,
+						a.name, a.tag, fmtBounds(a),
+						b.name, b.tag, fmtBounds(b),
+						ox, oy, oz
+					))
+				end
+			end
+		end
+	end
+
+	-- 2. Front-Wall Sealing Check
+	local sealFails = 0
+	for _, rm in plan.Rooms do
+		local expectedTag = roomTag(rm)
+		local d = plan.Dirs[rm.Dir]
+		local dv = Vector3.new(d.DX, 0, -d.DZ)
+		local cellCenter = origin * CFrame.new(rm.GX * plan.CellSize, (rm.Level - 1) * plan.Pitch, -rm.GZ * plan.CellSize)
+		local fOut = cellCenter * CFrame.lookAt(dv * 12, dv * 11)
+		local halfW = rm.Width * 0.5
+		local intervals = {}
+		local fwParts = frontWallsByTag[expectedTag]
+		if fwParts then
+			for _, part in fwParts do
+				local minX, maxX, minY, maxY, minZ, maxZ = localAABB(fOut, part)
+				if minZ <= 1.5 and maxZ >= -1.5 and minY <= EPS and maxY >= 10 - EPS then
+					table.insert(intervals, { minX, maxX })
+				end
+			end
+		end
+		local leftOk = coversInterval(intervals, -halfW, -2.35, EPS)
+		local rightOk = coversInterval(intervals, 2.35, halfW, EPS)
+		if not leftOk or not rightOk then
+			sealFails += 1
+			local ivText = {}
+			for _, iv in intervals do
+				table.insert(ivText, string.format("[%.2f..%.2f]", iv[1], iv[2]))
+			end
+			warn(string.format(
+				"[HP34.2] FRONTWALL GAP %s seed=%d | %s (%s) halfW=%.2f left=%s right=%s found=%s",
+				loc.Id, seed, rm.Id, expectedTag, halfW, tostring(leftOk), tostring(rightOk), table.concat(ivText, ",")
+			))
+		end
+	end
+
+	-- 3. Stairwell Clearance Check
+	local stairFails = 0
+	for _, s in plan.Stairs do
+		local expectedTag = "Stair:" .. s.GX .. "," .. s.GZ
+		local d = plan.Dirs[s.FlightSide]
+		local dv = Vector3.new(d.DX, 0, -d.DZ)
+		local cellCenter = origin * CFrame.new(s.GX * plan.CellSize, 0, -s.GZ * plan.CellSize)
+		-- Local -X faces FlightSide; local +X opens into the corridor; corridor sits in [-5.5, +5.5].
+		local stairFrame = cellCenter * CFrame.lookAt(Vector3.zero, -dv) * CFrame.Angles(0, math.pi / 2, 0)
+		local foundCollision = false
+		for _, entry in stairParts do
+			local matches = (entry.tag == expectedTag)
+			if not matches and entry.tag == "Stair:untagged" then
+				local relPos = cellCenter:PointToObjectSpace(entry.part.Position)
+				matches = math.abs(relPos.X) <= 13 and math.abs(relPos.Z) <= 13
+			end
+			if not matches then continue end
+			if entry.part.Name == "StairCollision" then foundCollision = true end
+			local minX, maxX, minY, maxY, minZ, maxZ = localAABB(stairFrame, entry.part)
+			if maxX > -5.4 and minX < 5.4 and maxZ > -11.5 and minZ < 11.5 and maxY > EPS then
+				stairFails += 1
+				warn(string.format(
+					"[HP34.2] STAIR CLEARANCE %s seed=%d | %s (%s) localX=[%.2f..%.2f] localY=[%.2f..%.2f] localZ=[%.2f..%.2f] penetrates [-5.4, +5.4]",
+					loc.Id, seed, entry.part.Name, entry.tag, minX, maxX, minY, maxY, minZ, maxZ
+				))
+			end
+		end
+		if not foundCollision then
+			stairFails += 1
+			warn(string.format("[HP34.2] STAIR MISSING COLLISION %s seed=%d | %s", loc.Id, seed, expectedTag))
+		end
+	end
+
+	model:Destroy()
+	return overlapFails, sealFails, stairFails, untaggedCount
+end
+
+local function runGeometryAudit()
+	local totalModels = 0
+	local totalOverlaps, totalSeal, totalStairs, totalUntagged = 0, 0, 0, 0
+	for _, locId in AUDIT_LOCATION_IDS do
+		local loc = assert(locationsById[locId], "Missing location " .. locId)
+		for _, seed in AUDIT_SEEDS do
+			local ov, sl, st, ut = auditModelGeometry(loc, seed)
+			totalModels += 1
+			totalOverlaps += ov
+			totalSeal += sl
+			totalStairs += st
+			totalUntagged += ut
+			if totalModels % 4 == 0 then task.wait() end
+		end
+	end
+	print(string.format(
+		"[HP34.2] Geometry Audit: %d models | overlaps=%d frontWallGaps=%d stairClearance=%d untaggedParts=%d",
+		totalModels, totalOverlaps, totalSeal, totalStairs, totalUntagged
+	))
+	assert(totalOverlaps == 0, "[HP34.2] AABB overlap violations detected: " .. totalOverlaps)
+	assert(totalSeal == 0, "[HP34.2] FrontWall sealing gaps detected: " .. totalSeal)
+	assert(totalStairs == 0, "[HP34.2] Stairwell clearance violations detected: " .. totalStairs)
+	print("[HP34.2] 3D Geometry Audit PASS (" .. totalModels .. " models)")
+end
+
+local function findPath(from, goal)
+	local lastStatus = "Error"
+	for attempt = 1, 4 do
+		local path = pathfinding:CreatePath({
+			AgentRadius = 1.5,
+			AgentHeight = 6,
+			AgentCanJump = false,
+			WaypointSpacing = 4,
+		})
+		local ok, err = pcall(function()
+			path:ComputeAsync(from, goal)
+		end)
+		if ok and path.Status == Enum.PathStatus.Success then
+			path:Destroy()
+			return true, "Success"
+		end
+		lastStatus = if ok then tostring(path.Status) else tostring(err)
+		path:Destroy()
+		if attempt < 4 then task.wait(0.5) end
+	end
+	return false, lastStatus
+end
+
+local function runConnectivityChecks()
+	for idx, seed in { 1, 17, 41 } do
+		local plan = builder.Plan(location, seed)
+		local model = builder.Generate(location, seed)
+		builder.Place(model, 19 + idx, false)
+		model.Parent = workspace
+		task.wait(0.25)
+
+		local start = model.EntryPivot.Position - Vector3.new(0, 2.0, 0)
+		local floor1Y = model.EntryPivot.Position.Y - 3.5
+		local targets = {
+			{ name = "ExitPivot", pos = model.ExitPivot.Position - Vector3.new(0, 1.5, 0) },
+			{ name = "UpperLevel", pos = model.AnomalyAnchor.UpperLevel.Position + Vector3.new(0, 1.5, 0) },
+		}
+
+		local gotDoor = { [1] = false, [2] = false }
+		for _, door in model.Doors:GetChildren() do
+			local threshold = door:FindFirstChild("Threshold")
+			if not threshold then continue end
+			local lvl = if threshold.Position.Y - floor1Y >= plan.Pitch * 0.5 then 2 else 1
+			if not gotDoor[lvl] then
+				gotDoor[lvl] = true
+				table.insert(targets, {
+					name = "DoorL" .. lvl .. ":" .. door.Name,
+					pos = (threshold.CFrame * CFrame.new(0, -2.0, -3.5)).Position,
+				})
+			end
+		end
+
+		local failures = {}
+		for _, tgt in targets do
+			local ok, status = findPath(start, tgt.pos)
+			if not ok then
+				table.insert(failures, tgt.name .. " (" .. status .. ")")
+			end
+		end
+		model:Destroy()
+		assert(gotDoor[1] and gotDoor[2], "[HP34.2] Missing door on L1 or L2 for seed " .. seed)
+		assert(#failures == 0, "[HP34.2] Pathfinding failed on seed " .. seed .. ": " .. table.concat(failures, ", "))
+		print("[HP34.2] Pathfinding Connectivity seed=" .. seed .. " PASS (" .. #targets .. " targets)")
+	end
 end
 
 local function checkRoute(slot, name, stairs)
-	local model = builder.Generate(location,41)
-	builder.Place(model,slot,true)
+	local model = builder.Generate(location, 41)
+	builder.Place(model, slot, true)
 	model.Parent = workspace
-	local item = {Anomaly=pursuer, Modifier=normal, AnchorName=name}
-	local room = {Model=model, Encounters={item}, Triggered=os.clock()}
-	spawnAnomaly.Spawn(room,nil,Random.new(10))
+	local item = { Anomaly = pursuer, Modifier = normal, AnchorName = name }
+	local room = { Model = model, Encounters = { item }, Triggered = os.clock() }
+	spawnAnomaly.Spawn(room, nil, Random.new(10))
 	local mock = Instance.new("Model")
 	local goal = Instance.new("Part")
 	goal.Name = "HumanoidRootPart"
-	goal.Anchored, goal.CanCollide = true,false
+	goal.Anchored, goal.CanCollide = true, false
 	goal.Parent = mock
 	mock.Parent = workspace
 	local start = item.Anchor
 	local last = if stairs then model.AnomalyAnchor.UpperLevel else nil
 	local destination = last or model.Doors[item.Anchor:GetAttribute("Kind")].Threshold
-	local inside = destination.CFrame*CFrame.new(0,0,-5.5)
-	local finish = if last then last.Position else inside.Position-Vector3.new(0,3.8,0)
-	goal.Position = finish + Vector3.new(0,3,0)
+	local inside = destination.CFrame * CFrame.new(0, 0, -5.5)
+	local finish = if last then last.Position else inside.Position - Vector3.new(0, 3.8, 0)
+	goal.Position = finish + Vector3.new(0, 3, 0)
 	item.Target:PivotTo(start.CFrame)
 	task.wait(1)
-	local stop = chase.Start({Character=mock},room,function() end)
-	local deadline = os.clock()+35
-	repeat task.wait(0.25) until (item.Target:GetPivot().Position-finish).Magnitude < 4 or os.clock() > deadline
+	local stop = chase.Start({ Character = mock }, room, function() end)
+	local deadline = os.clock() + 35
+	repeat task.wait(0.25) until (item.Target:GetPivot().Position - finish).Magnitude < 4 or os.clock() > deadline
 	stop()
-	local distance = (item.Target:GetPivot().Position-finish).Magnitude
-	print("[HP36]",name,"distance",distance,"at",model.EntryPivot.CFrame:PointToObjectSpace(item.Target:GetPivot().Position))
+	local distance = (item.Target:GetPivot().Position - finish).Magnitude
+	print("[HP34.2]", name, "distance", distance, "at", model.EntryPivot.CFrame:PointToObjectSpace(item.Target:GetPivot().Position))
 	item.Cleanup()
 	mock:Destroy()
 	model:Destroy()
-	assert(distance < 4,"Pursuer stuck: "..name)
-	print("[HP36]",name,"PASS")
+	assert(distance < 4, "[HP34.2] Pursuer stuck: " .. name)
+	print("[HP34.2]", name, "PASS")
 end
 
-for index, name in {"Dining_Screen","Dining_Bar","Backrooms","Poolrooms_Deep"} do
-	task.spawn(checkRoute,index+5,name)
+task.spawn(runGeometryAudit)
+task.spawn(runConnectivityChecks)
+for index, name in { "Dining_Screen", "Dining_Bar", "Backrooms", "Poolrooms_Deep" } do
+	task.spawn(checkRoute, index + 5, name)
 end
-task.spawn(checkRoute,10,"Near",true)
+task.spawn(checkRoute, 10, "Near", true)

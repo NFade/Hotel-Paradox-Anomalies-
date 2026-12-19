@@ -39,7 +39,8 @@ local function footprintCells(gx, gz, dirName, width, depth)
 	local d = DIRS[dirName]
 	local px, pz = -d.DZ, d.DX
 	local sideRadius = math.max(0, math.ceil((width / 2 + 0.5 - Generator.CELL / 2) / Generator.CELL))
-	local depthCells = math.ceil((depth + 0.5) / Generator.CELL)
+	-- FrontWall sits at d = 12.5 and EndWall outer face sits at d = 12.5 + depth + 0.5.
+	local depthCells = math.ceil((depth + 1.0) / Generator.CELL)
 	local list = {}
 	for k = 1, depthCells do
 		for s = -sideRadius, sideRadius do
@@ -339,8 +340,8 @@ local function buildRandomGraph(location, rng, cellsByLevel, lists, occupied)
 		end
 	end
 	if #stairs == 0 then
-		-- Fallback: spur a stair cell off start or neighbor.
-		for _, dirName in { "E", "W", "N" } do
+		-- Fallback: spur a stair cell off start keeping Atrium E and S closed.
+		for _, dirName in { "W", "N" } do
 			local d = DIRS[dirName]
 			if not start.Edges[dirName] and not o1[key(start.GX + d.DX, start.GZ + d.DZ)] then
 				local sc = walkLine(c1, l1, o1, 1, start, dirName, 1)
@@ -428,21 +429,30 @@ local function buildRandomGraph(location, rng, cellsByLevel, lists, occupied)
 		end
 	end
 
-	-- Pick a non-stair Level 2 cell as the Lounge/Atrium hub.
+	-- Pick a non-stair Level 2 cell with E closed as the Lounge/Atrium hub.
 	local hub2
 	for _, cell in l2 do
-		if not cell.IsStair then
+		if not cell.IsStair and not cell.Edges.E then
 			hub2 = cell
 			break
 		end
 	end
 	if not hub2 then
-		local base = l2[1]
-		for _, dirName in DIR_ORDER do
-			if dirName ~= base.FlightSide then
-				hub2 = walkLine(c2, l2, o2, 2, base, dirName, 1)
-				break
+		for _, base in l2 do
+			for _, dirName in { "N", "S", "E" } do
+				if base.IsStair and dirName == base.FlightSide then continue end
+				local d = DIRS[dirName]
+				if not base.Edges[dirName] and not o2[key(base.GX + d.DX, base.GZ + d.DZ)] then
+					hub2 = walkLine(c2, l2, o2, 2, base, dirName, 1)
+					break
+				end
 			end
+			if hub2 then break end
+		end
+	end
+	if not hub2 then
+		for _, cell in l2 do
+			if not cell.IsStair then hub2 = cell; break end
 		end
 	end
 	hub2.IsAtrium = true
@@ -489,24 +499,17 @@ local function tryAttach(lists, occupied, level, spec, rng)
 	local isUpperPool = (level == 2 and spec.Kind == "Poolrooms")
 	local candidates = {}
 	for _, cell in lists[level] do
-		-- Keep spawn Atrium & ExitHall uncluttered when other cells are available.
-		if cell.IsExit or cell.IsStair then continue end
+		-- Never attach any room to Atrium, StairSegment, or ExitHall.
+		if cell.IsAtrium or cell.IsExit or cell.IsStair then continue end
 		for _, dirName in freeFaces(cell) do
-			if cell.IsAtrium and level == 1 and dirName == "S" then continue end
 			local fp = footprintCells(cell.GX, cell.GZ, dirName, w, d)
 			if canPlaceFootprint(occupied, level, fp, isUpperPool) then
-				table.insert(candidates, { Cell = cell, Dir = dirName, Footprint = fp, Atrium = cell.IsAtrium })
+				table.insert(candidates, { Cell = cell, Dir = dirName, Footprint = fp })
 			end
 		end
 	end
 	if #candidates == 0 then return false end
-	-- Prefer non-atrium corridor faces so Reception & Lounge stay open.
-	local preferred = {}
-	for _, cand in candidates do
-		if not cand.Atrium then table.insert(preferred, cand) end
-	end
-	local pool = if #preferred > 0 then preferred else candidates
-	local chosen = pool[rng:NextInteger(1, #pool)]
+	local chosen = candidates[rng:NextInteger(1, #candidates)]
 	reserveFootprint(occupied, level, chosen.Footprint, spec.Id or spec.Kind, isUpperPool)
 	local room = {
 		Id = spec.Id,
@@ -528,7 +531,7 @@ end
 local function growSpur(cellsByLevel, lists, occupied, level, rng)
 	local candidates = {}
 	for _, cell in lists[level] do
-		if cell.IsExit then continue end
+		if cell.IsExit or cell.IsStair then continue end
 		for _, dirName in freeFaces(cell) do
 			local d = DIRS[dirName]
 			local k = key(cell.GX + d.DX, cell.GZ + d.DZ)

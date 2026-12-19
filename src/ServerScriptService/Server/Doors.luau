@@ -33,9 +33,11 @@ local function leaf(entry, name, frame, size, hingeSide, openAngle, color)
 end
 
 function Doors.Build(parent, frame, id, label)
+	-- fOut has local +Z pointing into the room and local -Z pointing into the corridor.
+	-- HingeSide = -1 with OpenAngle = -95 swings the panel inward (+Z_local).
 	local closed = frame*CF(0,3.9,0)
 	local entry, pivot = entryWithPrompt(parent,closed,id,label,8,false)
-	local panel = leaf(entry,"Leaf",closed,V(4.4,7.8,0.28),-1,-95,"754D46")
+	local panel = leaf(entry,"Leaf",closed*CF(0,0.01,0),V(4.4,7.78,0.28),-1,-95,"754D46")
 	local nav = Instance.new("PathfindingModifier")
 	nav.PassThrough = true
 	nav.Parent = panel
