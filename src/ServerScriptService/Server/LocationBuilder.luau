@@ -3,7 +3,7 @@ local wings = require(script.Parent.WingBuilder)
 local doors = require(script.Parent.Doors)
 local parts = require(script.Parent.Parts)
 local V, CF, angle = Vector3.new, CFrame.new, CFrame.Angles
-local neon, brass = Enum.Material.Neon, "E4AF60"
+local brass = "BD9765"
 local facing = angle(0, math.pi, 0)
 local pitch, hallLength, hallWidth = 11, 28, 30
 local Builder = {}
@@ -22,6 +22,22 @@ local function shuffle(items, rng)
 		local j = rng:NextInteger(1,i)
 		items[i], items[j] = items[j], items[i]
 	end
+end
+
+-- Pack from the lobby outward. The upper pool needs an empty bay below its basin.
+local function pack(branch, reserved)
+	local cursor = hallLength + 1
+	local pool
+	for _, spec in branch do
+		local span = spec.Width + 2 -- two half-walls and a stud between rooms
+		if reserved and cursor < reserved.Last and cursor + span > reserved.First then
+			cursor = reserved.Last
+		end
+		spec.Center = cursor + span/2
+		if spec.Kind == "Poolrooms" then pool = {First = cursor, Last = cursor + span} end
+		cursor += span
+	end
+	return cursor + 2, pool
 end
 
 function Builder.Plan(location, seed)
@@ -52,12 +68,19 @@ function Builder.Plan(location, seed)
 				spec.Label = tostring(number)
 				spec.Id = spec.Id or spec.Label
 			end
+			spec.Width = interior.Width[spec.Kind] or wings.Width(spec.Kind)
 			local side = if index%2 == 1 then firstSide else -firstSide
 			table.insert(sides[side],spec)
 		end
 		branches[level] = sides
 	end
-	return branches
+	local length = location.Length
+	for _, side in {-1,1} do
+		local upperLength, pool = pack(branches[2][side])
+		local lowerLength = pack(branches[1][side],pool)
+		length = math.max(length,lowerLength,upperLength)
+	end
+	return branches, length
 end
 
 local function stairs(model)
@@ -135,8 +158,6 @@ local function buildLevel(model, location, level, branches)
 	local plaque = block("FloorPlaque", V(12,1.45,0.4), CF(0,8.9,-27.3)*facing, "242135")
 	parts.Label(plaque, level.."  /  "..location.Name, "FFE5B5")
 
-	local span = run/math.max(#branches[-1],#branches[1])
-	assert(span >= 23, "Overlapping branches in "..location.Id)
 	for side, branch in branches do
 		wall(side*hallWidth/2, 0, -hallLength)
 		if level == 1 then
@@ -145,8 +166,8 @@ local function buildLevel(model, location, level, branches)
 		local shoulder = (hallWidth-width)/2
 		block("HallReturn", V(shoulder,10,1), CF(side*(half+shoulder/2),5,-hallLength), location.Wall)
 		local from = -hallLength
-		for index, spec in branch do
-			local center = -hallLength - span*(index-0.5)
+		for _, spec in branch do
+			local center = -spec.Center
 			local frame = CF(half*side,0,center)*angle(0,side*math.pi/2,0)
 			wall(side*half, from, center+2.35)
 			from = center-2.35
@@ -163,7 +184,7 @@ local function buildLevel(model, location, level, branches)
 			elseif spec.Kind == "Bathroom" then
 				interior.Bathroom(model, base*frame, anchors, spec.Id)
 			else
-				wings.Build(model, base*frame, spec.Kind, anchors, door)
+				wings.Build(model, base*frame, spec.Kind, anchors, door, level)
 			end
 		end
 		wall(side*half, from, -length)
@@ -171,19 +192,22 @@ local function buildLevel(model, location, level, branches)
 end
 
 function Builder.Generate(location, seed)
-	local plan = Builder.Plan(location,seed)
+	local plan, length = Builder.Plan(location,seed)
+	location = table.clone(location)
+	location.Length = length
 	local model = Instance.new("Model")
 	model.Name = location.Id
 	model:SetAttribute("Biome", "Hotel")
 	model:SetAttribute("Tier", location.Tier)
 	model:SetAttribute("LayoutSeed",seed)
+	model:SetAttribute("Length",length)
 	folder(model,"Doors")
 	folder(model,"Wardrobes")
 	local anchors = folder(model,"AnomalyAnchor")
 	stairs(model)
 	for level, branches in plan do buildLevel(model,location,level,branches) end
 	for _, anchor in anchors:GetChildren() do
-		local level = if anchor.Position.Y >= pitch then 2 else 1
+		local level = anchor:GetAttribute("Level") or (if anchor.Position.Y >= pitch then 2 else 1)
 		anchor:SetAttribute("Level",level)
 		local prefix = level.."-й этаж, "
 		anchor:SetAttribute("Zone",prefix..anchor:GetAttribute("Zone"))
@@ -197,9 +221,9 @@ function Builder.Generate(location, seed)
 		local door = parts.Block(model, if safe then "SafeExit" else "QuarantineExit", V(4.3,7.8,1), CF(x,3.9,z)*facing, "132236")
 		parts.Label(door, if safe then "SAFE\nEXIT" else "QUARANTINE\n🔒 SCAN", color)
 		for _, dx in {-2.15,2.15} do
-			parts.Block(model,"ExitFrame", V(0.16,7.8,1.1), CF(x+dx,3.9,z), color, neon)
+			parts.Block(model,"ExitFrame", V(0.16,7.8,1.1), CF(x+dx,3.9,z), color, Enum.Material.Metal)
 		end
-		parts.Light(parts.Block(model,"ExitLintel", V(4.46,0.25,1.1), CF(x,7.9,z), color, neon), 10, 0.8)
+		parts.Light(parts.Block(model,"ExitLintel", V(4.46,0.25,1.1), CF(x,7.9,z), color, Enum.Material.Metal), 9, 0.42)
 	end
 	model.PrimaryPart = parts.Marker(model, "EntryPivot", CF(0,3.5,-13))
 	parts.Marker(model, "ExitPivot", CF(0,3,-location.Length+3))
@@ -207,7 +231,7 @@ function Builder.Generate(location, seed)
 end
 
 function Builder.Place(model, slot, alternate, owner)
-	model:PivotTo(CF(slot*500,35.5,if alternate then -500 else -760))
+	model:PivotTo(CF(slot*500,35.5,if alternate then -500 else -900))
 	doors.Bind(model,owner)
 end
 

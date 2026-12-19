@@ -1,6 +1,6 @@
 local parts = require(script.Parent.Parts)
 local config = require(game:GetService("ReplicatedStorage").Shared.Configs.UpgradesConfig)
-local V, CF, neon = Vector3.new, CFrame.new, Enum.Material.Neon
+local V, CF, metal = Vector3.new, CFrame.new, Enum.Material.Metal
 local facing = CFrame.Angles(0, math.pi, 0)
 local inward = CFrame.Angles(0, math.pi/2, 0)
 local gold, mint, navy = "F6C77C", "54FFE0", "121C30"
@@ -38,29 +38,29 @@ return function(world, interact)
 	end
 	for _, x in {-25,0,25} do
 		for _, z in {-20,0,20} do
-			local lamp = block("Pendant", V(8,0.3,1), CF(x,9.5,z), "FFDCAA", neon)
-			parts.Light(lamp, 32, 1.7)
+			local lamp = block("Pendant", V(8,0.3,1), CF(x,9.5,z), "D2B994", Enum.Material.Neon)
+			parts.Light(lamp, 28, 1.05)
 		end
 	end
 	block("Runner", V(13,0.08,54), CF(0,0, -4), "812741", Enum.Material.Fabric)
 	for _, x in {-6,6} do
-		block("Guide", V(0.13,0.12,53), CF(x,0,-4), mint, neon)
+		block("Guide", V(0.13,0.12,53), CF(x,0,-4), "79928B", metal)
 	end
 	for z = -23, 16, 6 do
 		for _, sign in {-1,1} do
-			block("Chevron", V(2.4,0.12,0.3), CF(sign,0,z)*CFrame.Angles(0,-sign*0.52,0), mint, neon)
+			block("Chevron", V(2.4,0.12,0.3), CF(sign,0,z)*CFrame.Angles(0,-sign*0.52,0), "79928B", metal)
 		end
 	end
 	parts.Label(block("Marquee", V(22,1.4,0.5), CF(0,8.8,-19)*facing, navy), "H O T E L    /    1 3", gold)
 	local function arch(x, name, subtitle, color, id)
 		for _, dx in {-2.45,2.45} do
 			block("Frame", V(0.5,8,2), CF(x+dx,4,-30), gold, Enum.Material.Metal)
-			block("Edge", V(0.24,8,0.2), CF(x+dx,4,-28.9), color, neon)
+			block("Edge", V(0.24,8,0.2), CF(x+dx,4,-28.9), color, metal)
 		end
 		parts.Label(block("Header", V(8,1.5,2), CF(x,8.7,-30)*facing, navy), name, color)
 		local door = block(id, V(4.4,7.8,0.6), CF(x,3.9,-30)*facing, "182638")
 		parts.Label(door, subtitle, color)
-		parts.Light(door, 14, 0.8).Color = Color3.fromHex(color)
+		parts.Light(door, 12, 0.45).Color = Color3.fromHex(color)
 		prompt(door, "Enter", id)
 		enter(door, id)
 	end
@@ -80,15 +80,15 @@ return function(world, interact)
 	parts.Label(block("FloorGuide", V(16,1.5,0.5), CF(-23,8.5,-32)*facing, navy), "NIGHT   /   DESK", gold)
 	local terminal = block("Luck", V(8,6,3), CF(-14,3,-12)*facing, "173449")
 	parts.Label(terminal, "LUCK  ↑\nUPGRADE", mint)
-	block("Trim", V(8,0.3,3), CF(-14,6,-12), mint, neon)
+	block("Trim", V(8,0.3,3), CF(-14,6,-12), "79928B", metal)
 	prompt(terminal, "Upgrade Luck", "Luck")
 	local drone = block("Drone", V(9,5,3), CF(15,2.5,4)*facing, "152337")
 	parts.Label(drone, "DRONE\n🔒 $"..config.DronePrice, gold)
 	prompt(drone,"Купить дрон за $"..config.DronePrice,"Drone")
 	block("Chassis",V(3,1.3,2),CF(15,8,4),"667392",Enum.Material.Metal)
-	block("Optic",V(1,0.5,0.3),CF(15,8,5),mint,neon)
+	block("Optic",V(1,0.5,0.3),CF(15,8,5),"66757A",metal)
 	for _, side in {-1,1} do
-		block("Rotor",V(3,0.2,3),CF(15+side*2.7,8.5,4),mint,neon)
+		block("Rotor",V(3,0.2,3),CF(15+side*2.7,8.5,4),"66757A",metal)
 		local speed = side == -1
 		local name = if speed then "Speed" else "DroneLuck"
 		local pad = block(name,V(6,4,3),CF(15+side*8,2,4)*facing,navy)
@@ -101,8 +101,8 @@ return function(world, interact)
 		local p = block("Vault"..slot, V(4.4,7.8,1), CF(36,3.9,z)*inward, navy)
 		local locked = requirement > 0
 		parts.Label(p, if locked then "🔒 Prestige "..requirement else "0"..slot.."\nКупите дрон", gold)
-		local strip = block("Lock"..slot, V(4.4,0.25,1), CF(36,7.8,z)*inward, if locked then "D694FF" else mint, neon)
-		parts.Light(strip, 10, 0.7)
+		local strip = block("Lock"..slot, V(4.4,0.25,1), CF(36,7.8,z)*inward, if locked then "D694FF" else "79928B", metal)
+		parts.Light(strip, 9, 0.35)
 		prompt(p, "Проверить", slot)
 	end
 	local spawn = Instance.new("SpawnLocation")

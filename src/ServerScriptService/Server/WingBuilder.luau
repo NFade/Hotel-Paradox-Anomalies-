@@ -12,15 +12,19 @@ local serviceLabels = {
 }
 
 local styles = {
-	Laundry = { "A8C3C0", "57716F", "E2FAEE", 29, "прачечная" },
-	Dining = { "694737", "6E3946", "FFDAA6", 35, "буфет" },
-	Storage = { "666266", "494957", "F1DBA4", 28, "подсобка" },
-	Backrooms = { "A19568", "A19740", "FFF177", 49, "Backrooms, офисы" },
-	Poolrooms = { "61AFCC", "337EAC", "9FFCFF", 42, "Poolrooms, водный зал" },
-	Radiation = { "444E47", "3B5042", "A4FF51", 42, "радиационный отсек" },
-	Rift = { "322640", "4F315A", "F87AFF", 46, "Разлом" },
-	Void = { "09090F", "06060C", "8274C4", 90, "Void, Бездна" },
+	Laundry = {Width=22, Depth=29, Floor="94AAA7", Wall="526967", Lamp="B9CEC7", Zone="прачечная"},
+	Dining = {Width=30, Depth=44, Floor="674737", Wall="5A3540", Lamp="D3B187", Zone="буфет"},
+	Storage = {Width=22, Depth=28, Floor="666266", Wall="494957", Lamp="C6BA9B", Zone="подсобка"},
+	Backrooms = {Width=50, Depth=62, Floor="948761", Wall="837847", Lamp="D0C88D", Zone="Backrooms, офисы"},
+	Poolrooms = {Width=46, Depth=60, Floor="679DA9", Wall="537F91", Lamp="AACDD1", Zone="Poolrooms, водный зал"},
+	Radiation = {Width=22, Depth=42, Floor="444E47", Wall="3B5042", Lamp="BBC99B", Zone="радиационный отсек"},
+	Rift = {Width=22, Depth=46, Floor="322640", Wall="4F315A", Lamp="B193C0", Zone="Разлом"},
+	Void = {Width=22, Depth=102, Floor="09090F", Wall="06060C", Zone="Void, Бездна"},
 }
+
+function Wing.Width(kind)
+	return styles[kind].Width
+end
 
 function Wing.ServiceLabel(kind)
 	return serviceLabels[kind]
@@ -31,24 +35,55 @@ local function laundry(make)
 		make("Washer", V(4,3.8,4), CF(-8.1,1.9,z), "E2ECE8", metal)
 		local port = make("Drum", V(0.35,2.7,2.7), CF(-5.95,1.8,z), "344853", metal)
 		port.Shape = Enum.PartType.Cylinder
-		make("Status", V(0.18,0.2,0.9), CF(-5.95,3.5,z-0.8), "80FFD6", neon)
+		make("Status", V(0.18,0.2,0.9), CF(-5.95,3.5,z-0.8), "79A99A", metal)
 		make("Linen", V(3.2,0.68,3.8), CF(8,3.3,z), "EEE9C9", Enum.Material.Fabric)
 	end
 	make("FoldingTable", V(4.5,3,17), CF(8,1.5,17), "788E85", metal)
 end
 
-local function dining(make)
-	for _, z in {10,20,30} do
-		make("BistroTable", V(5,0.35,4), CF(-6.8,2.7,z), "DEAA75", Enum.Material.Wood)
-		make("Base", V(0.7,2.55,0.7), CF(-6.8,1.275,z), "422C39", metal)
-		for _, offset in {-3.4,3.4} do
-			make("Banquette", V(4.5,1.6,2), CF(-7.1,0.8,z+offset), "9D4A55", Enum.Material.Fabric)
+local function dining(make, anchor)
+	local function tableSet(x,z)
+		make("BistroTable", V(4.6,0.3,3.8), CF(x,2.7,z), "AC7951", Enum.Material.Wood)
+		make("Base", V(0.7,2.55,0.7), CF(x,1.275,z), "422C39", metal)
+		for _, offset in {-3,3} do
+			make("Banquette", V(4.5,1.6,1.7), CF(x,0.8,z+offset), "78414D", Enum.Material.Fabric)
 		end
 	end
-	make("Buffet", V(4,3.3,18), CF(8,1.65,14), "C18568", Enum.Material.Marble)
-	for _, z in {8,14,20} do
-		make("ServingTray", V(2.5,0.18,2.2), CF(7.5,3.4,z), "E9D4A4", metal)
+	local function column(x,z)
+		make("DiningColumn", V(2.6,10,2.6), CF(x,5,z), "795840", Enum.Material.Marble)
+		make("ColumnPlinth", V(3,0.65,3), CF(x,0.325,z), "5D4231", Enum.Material.Marble)
+		make("ColumnCapital", V(3,0.5,3), CF(x,9.75,z), "5D4231", Enum.Material.Marble)
 	end
+	make("DiningRunner", V(4.6,0.06,39), CF(0,0.03,22), "6B2A38", Enum.Material.Fabric)
+	for _, z in {7,17,27,37} do tableSet(-10.8,z) end
+	for _, z in {29,39} do tableSet(10.8,z) end
+	for _, z in {12,32} do column(-4.3,z) end
+	for _, z in {20,32} do column(4.3,z) end
+	-- Front-right buffet serving line with a clean 3.7-stud staff aisle behind it.
+	make("Buffet", V(2.8,3.15,11.3), CF(9.4,1.575,10.15), "B98969", Enum.Material.Marble)
+	make("BuffetBase", V(2.9,0.45,11.4), CF(9.4,0.225,10.15), "573A30", Enum.Material.Wood)
+	for _, z in {6.5,10.15,13.8} do
+		make("ServingTray", V(2,0.22,2.2), CF(9.4,3.26,z), "C0AE8A", metal)
+	end
+	for _, z in {5.2,15.1} do
+		make("BuffetPost", V(0.18,1.5,0.18), CF(9.4,3.9,z), "BD9765", metal)
+	end
+	local canopy = make("BuffetCanopy", V(2.2,0.12,10.4), CF(9.4,4.65,10.15), "D9E3E6", Enum.Material.Glass)
+	canopy.Transparency, canopy.CanCollide = 0.55, false
+	-- Half-height wood and glazed partition connecting the right column cleanly to the wall.
+	make("DiningDivider", V(8.9,3.4,1), CF(10.05,1.7,20), "573A30", Enum.Material.Wood)
+	make("DividerCap", V(9,0.25,1.2), CF(10.05,3.525,20), "B98969", Enum.Material.Marble)
+	local glass = make("DividerGlass", V(8.7,3.55,0.16), CF(10.05,5.425,20), "D8C8B4", Enum.Material.Glass)
+	glass.Transparency = 0.52
+	make("DividerHeader", V(8.9,0.45,0.6), CF(10.05,7.425,20), "573A30", Enum.Material.Wood)
+	for _, x in {7.8,10.05,12.3} do
+		make("DividerMullion", V(0.28,3.6,0.36), CF(x,5.425,20), "573A30", Enum.Material.Wood)
+	end
+	make("Sideboard", V(8,3,2), CF(0,1.5,42.3), "573A30", Enum.Material.Wood)
+	make("SideboardTop", V(8.3,0.25,2.2), CF(0,3.125,42.3), "B98969", Enum.Material.Marble)
+	anchor("Dining",0,0,38.5,"буфет, у дальней стены")
+	anchor("Dining_Screen",8.5,0,22.9,"буфет, за перегородкой")
+	anchor("Dining_Bar",12.6,0,10.2,"буфет, за раздаточной стойкой")
 end
 
 local function storage(make)
@@ -63,34 +98,72 @@ local function storage(make)
 	end
 end
 
-local function backrooms(make)
-	for _, z in {14,26,38} do
-		local side = if z == 26 then 1 else -1
-		make("Partition", V(13,10,0.75), CF(4*side,5,z), "C9B862", Enum.Material.Fabric)
-		make("CubicleDesk", V(6,2.6,3), CF(6.7*side,1.3,z+3.4), "B9A26C", Enum.Material.Wood)
-		make("Monitor", V(2.6,2.1,0.65), CF(6.7*side,3.68,z+3.9), "73775C")
-		make("OfficeChair", V(2.2,2.2,2.2), CF(6.7*side,1.1,z+6.6), "77654F", Enum.Material.Fabric)
+local function backrooms(make, anchor)
+	local function partition(x,z,w,d)
+		make("Partition",V(w,10,d),CF(x,5,z),"AC9C60",Enum.Material.Fabric)
+		make("Skirting",V(w+0.06,0.45,d+0.06),CF(x,0.225,z),"635939",Enum.Material.Wood)
 	end
+	-- Offset L, T and L walls leave two approaches to the middle junction.
+	partition(-4.5,12,23,0.8)
+	partition(7,16.5,0.8,9)
+	partition(9,31,31,0.8)
+	partition(-6.5,31,0.8,18)
+	partition(-9,49,31,0.8)
+	partition(6.5,45.5,0.8,7)
+	for _, desk in {{-21,19},{-21,29},{20,38},{20,48},{-19,58},{-9,58}} do
+		local x,z = desk[1],desk[2]
+		make("CubicleDesk",V(5.5,2.6,2.6),CF(x,1.3,z),"93815A",Enum.Material.Wood)
+		make("Monitor",V(2.4,1.8,0.55),CF(x,3.5,z+0.45),"47483F")
+		make("OfficeChair",V(2,1.75,2),CF(x,0.875,z-2.6),"675E4B",Enum.Material.Fabric)
+		make("CubicleScreen",V(6,5.6,0.4),CF(x,2.8,z+1.6),"948B65",Enum.Material.Fabric)
+	end
+	anchor("Backrooms",-1,0,55,"Backrooms, дальний офис")
+	anchor("Backrooms_Elbow",1,0,18,"Backrooms, за первым поворотом")
+	anchor("Backrooms_Junction",-13,0,34,"Backrooms, за Т-образной стеной")
+	anchor("Backrooms_Cubicles",14,0,39,"Backrooms, у офисных столов")
 end
 
-local function poolrooms(make)
-	local water = make("Water", V(21,0.26,32), CF(0,0.1,24), "48BDD2", Enum.Material.Glass)
-	water.Transparency = 0.53
-	water.CanCollide, water.CanTouch, water.CanQuery = false, false, false
-	for _, z in {11,23,35} do
-		for _, x in {-7.8,7.8} do
-			make("PoolColumn", V(2,10,2), CF(x,5,z), "AFE3ED", tile)
+local basinDrop = 2.7
+local function poolrooms(make, anchor, style)
+	local width, depth = style.Width, style.Depth
+	local deck, run = 10, 8
+	local bottom = -basinDrop
+	-- A single solid slab extends under the deck and every stair.
+	make("BasinFloor",V(width,0.7,depth),CF(0,bottom-0.35,depth/2),style.Floor,tile)
+	make("Deck",V(width,basinDrop,deck),CF(0,bottom/2,deck/2), "A2BFC2",tile)
+	for i = 1,6 do
+		local h = basinDrop*(1-(i-0.5)/6)
+		local step = make("PoolStep",V(width-1,h,run/6),CF(0,bottom+h/2,deck+(i-0.5)*run/6),"91B7B9",tile)
+		step.CanCollide, step.CanTouch, step.CanQuery = false,false,false
+	end
+	local slope = math.atan2(basinDrop,run)
+	local ramp = make("PoolRamp",V(width-1,0.4,math.sqrt(run^2+basinDrop^2)),
+		CF(0,bottom/2-0.2/math.cos(slope),deck+run/2)*angle(slope,0,0),style.Floor)
+	ramp.Transparency = 1
+	local surface = make("Water",V(width-1,0.12,depth-deck-0.5),
+		CF(0,-0.16,(depth+deck-0.5)/2),"429AA7",Enum.Material.SmoothPlastic)
+	surface.Transparency, surface.Reflectance = 0.46, 0.09
+	surface.CanCollide, surface.CanTouch, surface.CanQuery = false,false,false
+	for _, z in {21,37,53} do
+		for _, x in {-16,16} do
+			make("PoolColumn",V(3,10+basinDrop,3),CF(x,(10+bottom)/2,z),"A4BFC0",tile)
+			local lamp = make("PoolLight",V(0.15,0.38,1.5),CF(x*0.9,-1.45,z),"72B6BE",Enum.Material.Glass)
+			parts.Light(lamp,15,0.75)
 		end
 	end
-	for _, x in {-9.6,9.6} do
-		make("PoolCoping", V(0.7,0.2,34), CF(x,0.17,24), "C2F6FB", tile)
-	end
+	make("PoolScreen",V(25,10+basinDrop,1),CF(-10,(10+bottom)/2,27),"709BA4",tile)
+	make("PoolReturn",V(1,10+basinDrop,6),CF(2,(10+bottom)/2,30.5),"709BA4",tile)
+	make("PoolScreen",V(25,10+basinDrop,1),CF(10,(10+bottom)/2,44),"709BA4",tile)
+	anchor("Poolrooms",0,bottom,53,"Poolrooms, дальний край бассейна")
+	anchor("Poolrooms_Turn",-6,bottom,34,"Poolrooms, за углом в воде")
+	anchor("Poolrooms_Column",16,bottom,32,"Poolrooms, за колонной")
+	anchor("Poolrooms_Deep",9,bottom,50,"Poolrooms, в глубине за стеной")
 end
 
 local function radiation(make)
 	for _, side in {-1,1} do
 		make("Bulkhead", V(4,10,2), CF(side*7.9,5,6), "738177", metal)
-		make("BulkheadTrack", V(0.4,10,2.2), CF(side*5.8,5,6), "B6F45A", neon)
+		make("BulkheadTrack", V(0.4,10,2.2), CF(side*5.8,5,6), "9AAC77", metal)
 		for _, z in {14,24,34} do
 			local drum = make("Barrel", V(4.3,3.1,3.1), CF(side*8.2,2.15,z)*angle(0,0,math.pi/2), "9BA92B", metal)
 			drum.Shape = Enum.PartType.Cylinder
@@ -99,8 +172,8 @@ local function radiation(make)
 	local sign = make("HazardPlaque", V(10,2,0.6), CF(0,8.8,6), "273824", metal)
 	parts.Label(sign, "☢  ЗОНА КОНТРОЛЯ", "D6FE71")
 	for _, z in {14,33} do
-		local pipe = make("ReactorVent", V(1,0.35,7), CF(9,1.6,z), "67FF62", neon)
-		parts.Light(pipe, 17, 2.2)
+		local pipe = make("ReactorVent", V(1,0.35,7), CF(9,1.6,z), "8EB087", Enum.Material.Glass)
+		parts.Light(pipe, 14, 0.6)
 	end
 end
 
@@ -116,12 +189,12 @@ local function rift(make)
 	end
 	local aperture = make("RiftAperture", V(8,9,0.3), CF(0,5,44), "D548C7", neon)
 	aperture.Transparency = 0.31
-	parts.Light(aperture, 21, 2.5)
+	parts.Light(aperture, 18, 1.15)
 end
 
 local function void(make)
 	-- The shaft begins past the longest standard wing on either floor.
-	local start, finish, bottom = 54, 90, -32
+	local start, finish, bottom = 66, 102, -32
 	local center, span = (start+finish)/2, finish-start
 	make("Vestibule",V(22,0.5,start),CF(0,-0.25,start/2),"111017")
 	make("Baffle",V(13,10,0.8),CF(-4.5,5,12),"08080E")
@@ -159,40 +232,49 @@ local decorate = {
 	Poolrooms = poolrooms, Radiation = radiation, Rift = rift, Void = void,
 }
 
-function Wing.Build(model, frame, kind, anchors, door)
+function Wing.Build(model, frame, kind, anchors, door, level)
 	local style = styles[kind]
-	local depth, height = style[4], 10
+	local width, depth = style.Width, style.Depth
 	local section = Instance.new("Model")
 	section.Name = kind
 	section.Parent = model
 	local function make(name, size, offset, color, material)
 		return parts.Block(section, name, size, frame*offset, color, material)
 	end
+	local disguised = not Wing.ServiceLabel(kind)
+	local function anchor(name,x,y,z,zone)
+		local marker = interior.Anchor(anchors,name,frame*CF(x,y+0.1,z)*angle(0,math.pi,0),zone,kind,kind)
+		marker:SetAttribute("Level",level)
+		if disguised then
+			marker:SetAttribute("PublicZone","номер "..door.Threshold.ProximityPrompt.ObjectText)
+			marker:SetAttribute("RevealDoor",door.Name)
+		end
+	end
+
 	local material = if kind == "Poolrooms" or kind == "Laundry" then tile else Enum.Material.Concrete
-	if kind ~= "Void" then
-		make("Floor", V(22,0.5,depth), CF(0,-0.25,depth/2), style[1], material)
+	local bottom = if kind == "Poolrooms" then -basinDrop else 0
+	if kind ~= "Void" and kind ~= "Poolrooms" then
+		make("Floor",V(width,0.5,depth),CF(0,-0.25,depth/2),style.Floor,material)
 	end
-	make("Ceiling", V(22,0.5,depth), CF(0,height+0.25,depth/2), style[2])
-	make("EndWall", V(22,height,1), CF(0,height/2,depth), style[2], material)
+	make("Ceiling",V(width,0.5,depth),CF(0,10.25,depth/2),style.Wall)
+	make("EndWall",V(width,10-bottom,1),CF(0,5+bottom/2,depth),style.Wall,material)
 	for _, side in {-1,1} do
-		make("SideWall", V(1,height,depth), CF(side*11,height/2,depth/2), style[2], material)
+		make("SideWall",V(1,10-bottom,depth-0.5),CF(side*width/2,5+bottom/2,depth/2+0.25),style.Wall,material)
 	end
-	for z = 8, (if kind == "Void" then 0 else depth-5), 11 do
-		local y = height-0.45
-		local lamp = make("Fixture", V(6,0.3,2), CF(0,y,z), style[3], neon)
-		parts.Light(lamp, 23, 1.65)
+	if style.Lamp then
+		local rows = if width >= 40 then {-12,12} elseif width >= 30 then {-7,7} else {0}
+		for _, x in rows do
+			for z = 7, depth-3, 15 do
+				local lamp = make("Fixture",V(3.6,0.2,1.2),CF(x,9.75,z),style.Lamp,neon)
+				parts.Light(lamp,22,0.95)
+			end
+		end
 	end
-	decorate[kind](make)
-	local x = if kind == "Backrooms" then 3 else 0
-	local y = 0.1
-	local z = if kind == "Backrooms" then depth-5 else depth-8
-	local anchor = interior.Anchor(anchors,kind,frame*CF(x,y,z)*angle(0,math.pi,0),style[5],kind)
-	if not Wing.ServiceLabel(kind) then
-		local number = door.Threshold.ProximityPrompt.ObjectText
-		anchor:SetAttribute("PublicZone","номер "..number)
-		anchor:SetAttribute("RevealDoor",door.Name)
-		doors.RevealLights(door,section)
+	decorate[kind](make,anchor,style)
+	if kind ~= "Backrooms" and kind ~= "Poolrooms" and kind ~= "Dining" then
+		anchor(kind,0,0,depth-8,style.Zone)
 	end
+	if disguised then doors.RevealLights(door,section) end
 end
 
 return Wing

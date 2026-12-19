@@ -148,7 +148,7 @@ function Scanner.Start(hud)
 		if processed then return end
 		if event.UserInputType == Enum.UserInputType.MouseButton1 then
 			shoot(input:GetMouseLocation())
-		elseif event.KeyCode == Enum.KeyCode.F then
+		elseif event.KeyCode == Enum.KeyCode.Q then
 			shoot(nil)
 		end
 	end)

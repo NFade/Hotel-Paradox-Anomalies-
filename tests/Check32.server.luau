@@ -91,7 +91,7 @@ for _, location in require(shared.Configs.LocationsConfig) do
 	local signatures = {}
 	for seed = 1,64 do
 		local layoutSeed = seed*48271
-		local plan = builder.Plan(location,layoutSeed)
+		local plan, length = builder.Plan(location,layoutSeed)
 		local expected = location.Bedrooms+location.UpperBedrooms+2+#location.Wings
 		local ids = {}
 		local count = 0
@@ -99,10 +99,18 @@ for _, location in require(shared.Configs.LocationsConfig) do
 		assert(key == signature(builder.Plan(location,layoutSeed)))
 		signatures[key] = true
 		for level, branches in plan do
-			local width = math.max(#branches[-1],#branches[1])
-			assert((location.Length-28)/width >= 23)
-			for _, branch in branches do
+			for side, branch in branches do
+				local edge = 28.5
 				for _, spec in branch do
+					local first = spec.Center - spec.Width/2 - 0.5
+					local last = spec.Center + spec.Width/2 + 0.5
+					assert(first > edge and last < length, location.Id.." "..spec.Id)
+					edge = last
+					if level == 2 and spec.Kind == "Poolrooms" then
+						for _, below in plan[1][side] do
+							assert(math.abs(spec.Center-below.Center) > (spec.Width+below.Width)/2+1)
+						end
+					end
 					count += 1
 					assert(not ids[spec.Id])
 					ids[spec.Id] = true
@@ -118,7 +126,7 @@ for _, location in require(shared.Configs.LocationsConfig) do
 	assert(next(signatures,firstSignature), location.Id)
 	local model = builder.Generate(location,1)
 	assert(model:GetAttribute("Tier") == location.Tier)
-	assert(math.abs(model.SafeExit.Position.Z - model.BackWall.Position.Z) == location.Length - 1.25)
+	assert(math.abs(model.SafeExit.Position.Z - model.BackWall.Position.Z) == model:GetAttribute("Length") - 1.25)
 	assert(model.Stairs.StairCollision and location.Width-1 == 10)
 	assert(model.AnomalyAnchor.Bathroom:GetAttribute("Level") == 1)
 	assert(model.AnomalyAnchor.UpperBathroom:GetAttribute("Level") == 2)
@@ -155,6 +163,19 @@ for _, location in require(shared.Configs.LocationsConfig) do
 	assert(bedroomCounts[1] == location.Bedrooms and bedroomCounts[2] == location.UpperBedrooms)
 	for _, kind in location.Wings do
 		assert(model[kind]:IsA("Model") and model.AnomalyAnchor[kind]:GetAttribute("Kind") == kind)
+	end
+	for _, marker in model.AnomalyAnchor:GetChildren() do
+		local kind = marker:GetAttribute("Kind")
+		if kind == "Poolrooms" or kind == "Dining" or kind == "Backrooms" then
+			assert(marker:GetAttribute("RoomKey") == kind)
+			assert(marker:GetAttribute("Level") == model.AnomalyAnchor[kind]:GetAttribute("Level"))
+		end
+	end
+	local pool = model:FindFirstChild("Poolrooms")
+	if pool then
+		local slab, water = pool.BasinFloor, pool.Water
+		assert(slab.CanCollide ~= false and not water.CanCollide and not water.CanQuery)
+		assert(math.abs(water.Position.Y+water.Size.Y/2-slab.Position.Y-slab.Size.Y/2-2.6)<0.01)
 	end
 	if model:FindFirstChild("Void") then assert(#model.Void:GetChildren() > 15 and model.Void.Abyss) end
 	model:Destroy()

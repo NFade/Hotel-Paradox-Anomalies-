@@ -319,7 +319,7 @@ local function scan(player, session, serial, hit, origin, direction)
 	if room.HintTarget == item then room.Hint, room.HintTarget = nil, nil end
 	if item.Anomaly.Hazard then chase.Stun(room) end
 	local door = room.Model.QuarantineExit
-	door.Material = Enum.Material.Neon
+	door.Material = Enum.Material.Metal
 	door.Color = Color3.fromHex("F12243")
 	door.Sign.Title.Text = "QUARANTINE\nOPEN"
 	door.Sign.Title.TextColor3 = Color3.new(1,1,1)

@@ -148,7 +148,7 @@ function HUD.Start()
 		elseif state.Onboarding == 1 then
 			hint.Text = "01  •  Запомни оба этажа. Чисто → SAFE EXIT"
 		elseif state.Onboarding == 2 then
-			hint.Text = "02  •  Снимок — F или тап  /  Сканов "..state.Shots
+			hint.Text = "02  •  Снимок — Q или тап  /  Сканов "..state.Shots
 		else
 			hint.Text = (state.Number or state.Mode).."  •  "..state.Location.."  /  Сканов "..state.Shots
 		end

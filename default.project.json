@@ -2,6 +2,10 @@
   "name": "Hotel Paradox",
   "tree": {
     "$className": "DataModel",
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": { "Technology": "Future", "LightingStyle": "Realistic" }
+    },
     "ReplicatedStorage": { "$className": "ReplicatedStorage", "$path": "src/ReplicatedStorage" },
     "ServerScriptService": {
       "$className": "ServerScriptService",

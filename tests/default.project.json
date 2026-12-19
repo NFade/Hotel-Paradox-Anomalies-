@@ -2,12 +2,17 @@
   "name": "Hotel Paradox Tests",
   "tree": {
     "$className": "DataModel",
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": { "Technology": "Future", "LightingStyle": "Realistic" }
+    },
     "ReplicatedStorage": { "$className": "ReplicatedStorage", "$path": "../src/ReplicatedStorage" },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$path": "../src/ServerScriptService",
       "ServerPackages": { "$path": "../ServerPackages" },
-      "Check32": { "$path": "Check32.server.luau" }
+      "Check32": { "$path": "Check32.server.luau" },
+      "CheckRoutes": { "$path": "CheckRoutes.server.luau" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {

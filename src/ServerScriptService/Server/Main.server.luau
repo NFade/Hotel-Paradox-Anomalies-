@@ -2,6 +2,7 @@ local players = game:GetService("Players")
 local config = require(game:GetService("ReplicatedStorage").Shared.Configs.UpgradesConfig)
 local dataManager = require(script.Parent.DataManager)
 local shift = require(script.Parent.ShiftManager)
+require(script.Parent.LightingSetup)()
 local arrival = shift.Start()
 local joined = {}
 
@@ -21,7 +22,7 @@ local function scanner()
 	lens.Size = Vector3.new(0.7,0.7,0.28)
 	lens.CFrame = handle.CFrame * CFrame.new(0,0,-0.43)
 	lens.Color = Color3.fromHex("6CFFE4")
-	lens.Material = Enum.Material.Neon
+	lens.Material = Enum.Material.Glass
 	lens.Parent = tool
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1 = handle, lens
