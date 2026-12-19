@@ -1,4 +1,5 @@
 local parts = require(script.Parent.Parts)
+local doors = require(script.Parent.Doors)
 local V, CF, angle = Vector3.new, CFrame.new, CFrame.Angles
 local wood, metal, neon = Enum.Material.Wood, Enum.Material.Metal, Enum.Material.Neon
 local walnut, brass, cream = "492830", "DEAD64", "FFE7BA"
@@ -50,11 +51,14 @@ function Interior.Bedroom(model, frame, id, location, anchors)
 	make("Nightstand",V(2.6,2.5,3),CF(-2,1.25,18.7),walnut,wood)
 	make("Drawer",V(1,0.2,0.2),CF(-2,1.8,17.1),brass,metal)
 	tableLamp(make,-2,2.5,18.7)
-	make("Wardrobe",V(5.5,7.6,3.5),CF(7.4,3.8,18.7),walnut,wood)
-	for _, x in {6.1,8.7} do
-		make("Panel",V(2.4,7,0.15),CF(x,3.8,16.9),"794735",wood)
-		make("Handle",V(0.18,1.2,0.3),CF(x,3.8,16.7),brass,metal)
+	for _, x in {4.75,10.05} do
+		make("WardrobeSide",V(0.22,7.6,3.5),CF(x,3.8,18.7),walnut,wood)
 	end
+	for _, y in {0.12,7.48} do
+		make("WardrobeShelf",V(5.5,0.24,3.5),CF(7.4,y,18.7),walnut,wood)
+	end
+	make("WardrobeBack",V(5.5,7.6,0.22),CF(7.4,3.8,20.35),walnut,wood)
+	doors.BuildWardrobe(model.Wardrobes,frame*CF(7.4,3.805,17),id)
 	make("Desk",V(4,0.35,7),CF(8.4,2.65,8),walnut,wood)
 	for _, z in {5,11} do make("Leg",V(3.6,2.5,0.32),CF(8.4,1.25,z),walnut,wood) end
 	if tonumber(id) % 2 == 0 then
@@ -67,14 +71,32 @@ function Interior.Bedroom(model, frame, id, location, anchors)
 	tableLamp(make,7.4,2.85,5.6)
 	painting(model,frame*CF(-6.6,7.3,20.33),location.Carpet)
 	parts.Light(make("Pendant",V(3,0.45,3),CF(0,9.55,6),cream,neon),21,1.4)
-	Interior.Anchor(anchors, id, frame*CF(0,0.1,11)*angle(0,math.pi,0), "номер "..id, "Bedroom")
+	local zone = "номер "..id
+	Interior.Anchor(anchors,id,frame*CF(0,0.1,11)*angle(0,math.pi,0),zone,"Bedroom",id)
+	local hidingPlaces = {
+		{ "Wardrobe", CF(7.4,0.25,18.65), "в шкафу" },
+		{ "UnderDesk", CF(7.85,0.08,8)*angle(0,math.pi/2,0), "под столом" },
+		{ "BehindDoor", CF(-3.35,0.08,2.1)*angle(0,math.pi,0), "за входной дверью" },
+		{ "FloorCorner", CF(-8.8,0.08,1.3), "в углу у пола" },
+		{ "CeilingCorner", CF(-8.8,9.92,18.4)*angle(0,0,math.pi), "в углу у потолка" },
+	}
+	for _, spot in hidingPlaces do
+		local kind, offset, description = table.unpack(spot)
+		Interior.HiddenAnchor(anchors,id.."_"..kind,frame*offset,zone..", "..description,kind,id)
+	end
 end
 
-function Interior.Anchor(anchors, name, frame, zone, kind)
+function Interior.Anchor(anchors, name, frame, zone, kind, roomKey)
 	local anchor = parts.Marker(anchors, name, frame)
 	anchor:SetAttribute("Zone", zone)
 	anchor:SetAttribute("Kind", kind)
+	anchor:SetAttribute("RoomKey", roomKey or name)
 	return anchor
+end
+
+function Interior.HiddenAnchor(anchors, name, frame, zone, kind, roomKey)
+	local marker = Interior.Anchor(anchors,name,frame,zone,kind,roomKey)
+	marker:SetAttribute("Hidden",true)
 end
 
 function Interior.Reception(model, location, anchors)
@@ -138,8 +160,14 @@ function Interior.Bathroom(model, frame, anchors, id)
 	Interior.Anchor(anchors, id, frame*CF(0,0.1,14)*angle(0,math.pi,0), "санузел", "Bathroom")
 end
 
-function Interior.Corridor(model, location, frame)
+function Interior.Corridor(model, location, frame, anchors, level)
 	local halfWidth = location.Width/2
+	local prefix = "Corridor"..level
+	local distance = -location.Length+5
+	Interior.HiddenAnchor(anchors,prefix.."_FloorCorner",frame*CF(-3.95,0.08,distance),
+		"дальний коридор, левый угол у пола","FloorCorner",if level == 1 then "Far" else "UpperFar")
+	Interior.HiddenAnchor(anchors,prefix.."_CeilingCorner",frame*CF(3.95,9.92,distance)*angle(0,0,math.pi),
+		"дальний коридор, правый угол у потолка","CeilingCorner",if level == 1 then "Far" else "UpperFar")
 	for z = -31, -location.Length+5, -12 do
 		local lamp = parts.Block(model, "Pendant", V(4.8,0.35,2.5), frame*CF(0,9.55,z), cream, neon)
 		parts.Light(lamp, 23, 1.65)

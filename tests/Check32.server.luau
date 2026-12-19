@@ -66,41 +66,106 @@ assert(prog.Prestige(d) and d.Upgrades.DroneUnlocked and d.Upgrades.DroneSpeedLe
 print("[HP32] Economy and Vault PASS")
 local spawner = require(server.AnomalySpawner)
 local builder = require(server.LocationBuilder)
-local modules = builder.Prepare()
+local doors = require(server.Doors)
+local function signature(plan)
+	local names = {}
+	for _, branches in plan do
+		for _, side in {-1,1} do
+			for _, spec in branches[side] do table.insert(names,spec.Id.."="..spec.Label) end
+			table.insert(names,"|")
+		end
+	end
+	return table.concat(names,",")
+end
+
+local function create(location, alternate)
+	local model = builder.Generate(location,1)
+	builder.Place(model,5,alternate)
+	return model
+end
+
 local tierCounts = {}
 for _, location in require(shared.Configs.LocationsConfig) do
 	tierCounts[location.Tier] = (tierCounts[location.Tier] or 0) + 1
-	local model = modules[location.Id]
+	local placements = {}
+	local signatures = {}
+	for seed = 1,64 do
+		local layoutSeed = seed*48271
+		local plan = builder.Plan(location,layoutSeed)
+		local expected = location.Bedrooms+location.UpperBedrooms+2+#location.Wings
+		local ids = {}
+		local count = 0
+		local key = signature(plan)
+		assert(key == signature(builder.Plan(location,layoutSeed)))
+		signatures[key] = true
+		for level, branches in plan do
+			local width = math.max(#branches[-1],#branches[1])
+			assert((location.Length-28)/width >= 23)
+			for _, branch in branches do
+				for _, spec in branch do
+					count += 1
+					assert(not ids[spec.Id])
+					ids[spec.Id] = true
+					if tonumber(spec.Label) then assert(math.floor(tonumber(spec.Label)/100) == level) end
+					placements[spec.Kind] = placements[spec.Kind] or {}
+					placements[spec.Kind][level] = true
+				end
+			end
+		end
+		assert(count == expected)
+	end
+	local firstSignature = next(signatures)
+	assert(next(signatures,firstSignature), location.Id)
+	local model = builder.Generate(location,1)
 	assert(model:GetAttribute("Tier") == location.Tier)
 	assert(math.abs(model.SafeExit.Position.Z - model.BackWall.Position.Z) == location.Length - 1.25)
 	assert(model.Stairs.StairCollision and location.Width-1 == 10)
 	assert(model.AnomalyAnchor.Bathroom:GetAttribute("Level") == 1)
 	assert(model.AnomalyAnchor.UpperBathroom:GetAttribute("Level") == 2)
-	for level,count in {location.Bedrooms,location.UpperBedrooms} do
-		assert(count >= 2)
-		for index = 1, count do
-			local id = tostring(level*100+index)
-			assert(model.AnomalyAnchor[id]:GetAttribute("Level") == level)
-			assert(model.Doors[id])
-		end
-	end
-	for _,entry in model.Doors:GetChildren() do
+
+	local bedroomCounts = {0,0}
+	local serviceLabels = {Bathroom = "САНУЗЕЛ", UpperBathroom = "САНУЗЕЛ", Laundry = "ПРАЧЕЧНАЯ", Storage = "ПОДСОБКА", Dining = "БУФЕТ"}
+	for _, entry in model.Doors:GetChildren() do
 		local prompt = entry.Threshold.ProximityPrompt
 		assert(prompt.KeyboardKeyCode == Enum.KeyCode.E and prompt.MaxActivationDistance == 8 and not prompt.RequiresLineOfSight)
-		assert(math.abs(entry.Panel.Size.X-4.4)<0.01 and math.abs(entry.Panel.Size.Y-7.8)<0.01)
-		assert(entry.Panel.PathfindingModifier.PassThrough and entry.Threshold.PathfindingLink.IsBidirectional)
+		assert(entry.BranchPlaque.Sign.Title.Text == prompt.ObjectText)
+		local panel = entry.Leaf.Panel
+		assert(math.abs(panel.Size.X-4.4)<0.01 and math.abs(panel.Size.Y-7.8)<0.01)
+		assert(panel.PathfindingModifier.PassThrough and entry.Threshold.PathfindingLink.IsBidirectional)
+		local marker = model.AnomalyAnchor[entry.Name]
+		if serviceLabels[entry.Name] then
+			assert(prompt.ObjectText == serviceLabels[entry.Name])
+		elseif marker:GetAttribute("Kind") == "Bedroom" then
+			bedroomCounts[marker:GetAttribute("Level")] += 1
+			assert(model.Wardrobes[entry.Name].Threshold.ProximityPrompt.ObjectText == "Шкаф")
+			for _, kind in {"Wardrobe","UnderDesk","BehindDoor","FloorCorner","CeilingCorner"} do
+				local hidden = model.AnomalyAnchor[entry.Name.."_"..kind]
+				assert(hidden:GetAttribute("Hidden") and hidden:GetAttribute("Kind") == kind)
+				assert(hidden:GetAttribute("RoomKey") == entry.Name and hidden:GetAttribute("Level") == marker:GetAttribute("Level"))
+			end
+		else
+			assert(tonumber(prompt.ObjectText))
+			assert(marker:GetAttribute("RevealDoor") == entry.Name)
+			assert(placements[entry.Name][1] and placements[entry.Name][2], location.Id.." "..entry.Name)
+			assert(string.find(spawner.HintZone(model,marker),"номер "..prompt.ObjectText,1,true))
+			entry:SetAttribute("Revealed",true)
+			assert(spawner.HintZone(model,marker) == marker:GetAttribute("Zone"))
+		end
 	end
+	assert(bedroomCounts[1] == location.Bedrooms and bedroomCounts[2] == location.UpperBedrooms)
 	for _, kind in location.Wings do
 		assert(model[kind]:IsA("Model") and model.AnomalyAnchor[kind]:GetAttribute("Kind") == kind)
 	end
+	if model:FindFirstChild("Void") then assert(#model.Void:GetChildren() > 15 and model.Void.Abyss) end
+	model:Destroy()
 end
 for tier in rarity.Locations do assert(tierCounts[tier] >= 2, tier) end
-print("[HP33] 14 floors, anchors and rarity roll PASS")
+print("[HP34] seeded rooms, disguises and hidden anchors PASS")
 local catalog = require(shared.Configs.AnomaliesConfig)
 local hazard
 for _,an in catalog do
 	for _,m in rarity.Modifiers do
-		local model=builder.Create(modules,loc,5,false)
+		local model=create(loc,false)
 		local item={Anomaly=an,Modifier=m}
 		spawner.Spawn({Encounters={item},Model=model},nil,rng)
 		assert(#item.Target:GetChildren()>0 and item.Zone and item.Zone ~= "")
@@ -115,7 +180,32 @@ local bonus, xp = prog.Bonus(d,sample,0,{Anomaly=chair,Modifier=normal})
 assert(bonus==200 and xp==5)
 print("[HP33] 32 combinations and hazard pay PASS")
 
-local model=builder.Create(modules,loc,5,true)
+for _, name in {"101_Wardrobe","101_UnderDesk","101_BehindDoor","101_FloorCorner","101_CeilingCorner","Corridor2_CeilingCorner"} do
+	local model = create(loc,false)
+	local marker = model.AnomalyAnchor[name]
+	local tendrils = catalog[2]
+	assert(not spawner.SupportsAnchor(chair,marker) and spawner.SupportsAnchor(tendrils,marker))
+	local item = {Anomaly = tendrils, Modifier = normal, AnchorName = name}
+	spawner.Spawn({Encounters = {item}, Model = model},nil,rng)
+	assert(item.Anchor == marker and #item.Target:GetChildren() > 0)
+	if name == "101_Wardrobe" then
+		local wardrobe = model.Wardrobes["101"]
+		assert(not wardrobe:FindFirstChild("ForceOpen") and not wardrobe.Left.Panel:FindFirstChildOfClass("PathfindingModifier"))
+		model.Parent = workspace
+		local origin = (wardrobe.Threshold.CFrame*CFrame.new(0,-1.15,-3)).Position
+		local eye = item.Target.Eye
+		local hit = workspace:Raycast(origin,eye.Position-origin)
+		assert(hit and hit.Instance:IsDescendantOf(wardrobe), "Closed cabinet must occlude the eyes")
+		doors.OpenNearby(model,wardrobe.Threshold.Position)
+		task.wait(0.5)
+		assert(not wardrobe:GetAttribute("Open"))
+	end
+	item.Cleanup()
+	model:Destroy()
+end
+print("[HP34] compact Tendrils and cabinet isolation PASS")
+
+local model=create(loc,true)
 local items={{Anomaly=chair,Modifier=normal},{Anomaly=hazard,Modifier=normal},{Anomaly=catalog[2],Modifier=normal}}
 local room={Encounters=items,Model=model,Serial=77,Shots=1}
 spawner.Spawn(room,nil,rng)
@@ -123,7 +213,7 @@ assert(room.Hazard == items[2] and #model.Anomalies:GetChildren()==3)
 assert(items[1].Level ~= items[2].Level)
 assert(items[1].Zone ~= items[3].Zone and items[2].Zone ~= items[3].Zone)
 items[1].Found=true
-assert(string.find(market.Mock(d,room,"Hint",77,nil,0),items[2].Zone,1,true))
+assert(string.find(market.Mock(d,room,"Hint",77,nil,0),spawner.HintZone(model,items[2].Anchor),1,true))
 print("[HP33] three targets and hint PASS")
 model.Parent=workspace
 local player=game.Players:GetPlayers()[1] or game.Players.PlayerAdded:Wait()

@@ -2,7 +2,13 @@
 
 Для ручной проверки используйте обычную сборку из корневого `default.project.json`. Она не содержит автозапуска тестов. Подключение к Rojo нужно только для синхронизации редактируемого плейса.
 
-## Двухэтажный отель 3.3B
+## Особые номера и шкафы в 3.4
+
+1. В Paradox Hotel повторите запуск с одним и тем же сидом, затем поменяйте сид. При одинаковом сиде сверяйте номера дверей и расположение крыльев. При разных сидах проверьте оба этажа. У Backrooms, Poolrooms, Radiation, Rift и Void на двери и в промпте должны быть обычные номера. Санузлу, прачечной, буфету и подсобке оставлены их названия.
+2. Запросите TEST 💡 Подсказка перед открытием Void. Она должна указать этаж и обычный номер. Откройте дверь и проверьте тёмный проход, плитки, неоновые грани и аномалию над бездной. Идите по плиткам и проверьте возврат тем же путём.
+3. Откройте 101 и проверьте, что при закрытом шкафе глаз не видно и сканер не может взять их через створки. Нажмите E или тапните промпт «Шкаф». Обе створки должны повернуться наружу. Во втором сценарии отойдите на несколько шагов от стола и наведите камеру под столешницу. В третьем зайдите в номер и осмотрите участок между открытой входной дверью и стеной. Прогоните погоню рядом со шкафом и убедитесь, что Pursuer открывает вход в номер, а створки шкафа не двигаются.
+
+## Двухэтажный отель
 
 1. На новом профиле войдите в MAIN SHIFT. Пройдите коридор, откройте номера 101 и 102, оба санузла и номера 201 и 202. Лестница слева у ресепшна, заход со стороны стены за спиной. Проверьте камеру на повороте, проход без прыжка и высоту дверей. На ПК используйте E для двери, клик для точного снимка и F для автоприцеливания. На телефоне нажмите на подсказку двери, затем попробуйте тап по цели и SNAP.
 2. В первой учебной комнате включите «В лобби после комнаты», выйдите через SAFE и снова запустите смену. Проверьте, что обучение продолжается с перевёрнутого стула у ресепшна. После удачного снимка выход QUARANTINE подсвечен. Первое улучшение Luck стоит $75 и добавляет 0,20 к базовой удаче.
@@ -14,7 +20,7 @@
 
 ```luau
 local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Corridor_A", {"InvertedChair","Ghost","FaultyLight"}, {"Near","201","Bathroom"})
-local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Mythic_Paradox", {"ThirteenthHour","Ghost","Entity"}, {"202","Poolrooms","Rift"})
+local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Mythic_Paradox", {"ThirteenthHour","Ghost","Entity"}, {"UpperLevel","Poolrooms","Rift"})
 local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Rare_Aquatic", "Pursuer", "Poolrooms")
 local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Epic_Drowned", "Ghost", "UpperLevel")
 local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Epic_Threshold", "ExtraDoor", "Rift")
@@ -22,9 +28,21 @@ local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Previ
 ```
 
 - В Grand Hall сфотографируйте стул у стойки и нажмите TEST 💡 Подсказка. Должен быть назван номер 201. Снимите призрака там и запросите подсказку снова. Проверьте, что она ведёт в санузел на первом этаже. После третьего снимка подсказка и прицел исчезают.
-- В Paradox Hotel найдите часы с 13 делениями и осмотрите все четыре крыла.
-- В Blue Gallery начните погоню в Poolrooms, закройте дверь за собой и спуститесь по лестнице в номер 101. Проверьте, что Pursuer открывает двери и доходит до игрока. Сканирование преследователя оглушает его на 3,5 секунды.
+- В Paradox Hotel найдите часы с 13 делениями и осмотрите пять особых крыльев.
+- В Blue Gallery начните погоню в Poolrooms, закройте дверь за собой и уведите Pursuer на другой этаж в обычный номер. Проверьте, что Pursuer открывает двери и доходит до игрока. Сканирование преследователя оглушает его на 3,5 секунды.
 - В остальных примерах проверьте гостиную наверху, перевёрнутую мебель и радиационный отсек.
+
+### Точки для проверки 3.4
+
+Последний аргумент Preview задаёт сид планировки. ID биома в команде сохраняется при смене номера. Если нужен номер и этаж Void до входа, нажмите TEST 💡 Подсказка.
+
+```luau
+local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Mythic_Paradox", "Entity", "Void", 41)
+local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Corridor_A", "Tendrils", "101_Wardrobe", 41)
+local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Corridor_A", "Tendrils", "101_UnderDesk", 41)
+local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Corridor_A", "Tendrils", "101_BehindDoor", 41)
+local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Preview(game.Players:GetPlayers()[1], "Hotel_Corridor_A", "Tendrils", "Corridor2_CeilingCorner", 41)
+```
 
 ## Автоматические проверки
 
@@ -32,14 +50,15 @@ local shift = require(game.ServerScriptService.Server.ShiftManager); shift.Previ
 
 ```powershell
 wally install
-rojo build tests/default.project.json -o HotelParadox-Tests.rbxl
+rojo build tests/default.project.json -o HotelParadox-3.4-Tests.rbxl
 ```
 
-Откройте HotelParadox-Tests.rbxl без подключения Rojo. Нажмите F5 и оставьте управление персонажем тесту. Проверки рассчитаны на один локальный клиент и пустой профиль. В опубликованном плейсе они отключены.
+Откройте HotelParadox-3.4-Tests.rbxl без подключения Rojo. Нажмите F5 и оставьте управление персонажем тесту. Проверки рассчитаны на один локальный клиент и пустой профиль. В опубликованном плейсе они отключены.
 
 В Output ожидаются строки с пометкой `PASS`.
 
-- `14 floors, anchors and rarity roll` проверяет геометрию по каталогу, названия зон, доступность всех тиров и порог редкости аномалии.
+- `seeded rooms, disguises and hidden anchors` проверяет воспроизводимость 64 сидов для каждой локации, маскировку номеров и размещение скрытых точек.
+- `compact Tendrils and cabinet isolation` проверяет, что створки закрывают аномалию от луча сканера и Pursuer не управляет шкафом.
 - `Economy and Vault` проверяет покупку и улучшения дрона, расчёт времени, заполнение дверей, взлом, тестовые покупки и Prestige.
 - `32 combinations and hazard pay` проверяет восемь аномалий с четырьмя модификаторами и бонус за опасность.
 - `three targets and hint` проверяет разные зоны, оба этажа и выбор ненайденной цели.

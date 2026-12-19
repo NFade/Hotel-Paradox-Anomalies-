@@ -20,6 +20,6 @@ return {
 	hotel("Hotel_Epic_Threshold", "Broken Threshold", "Epic", 128, 3, 4, "703779", "4D2B49", {"Rift", "Radiation", "Dining", "Backrooms"}),
 	hotel("Hotel_Legendary_Tower", "Inverted Tower", "Legendary", 128, 4, 5, "8E6341", "503441", {"Rift", "Backrooms", "Storage", "Radiation"}),
 	hotel("Hotel_Legendary_Reactor", "Midnight Reactor", "Legendary", 128, 4, 5, "445748", "263848", {"Radiation", "Poolrooms", "Laundry", "Backrooms"}),
-	hotel("Hotel_Mythic_Paradox", "Paradox Hotel", "Mythic", 153, 5, 6, "863457", "40293F", {"Rift", "Radiation", "Poolrooms", "Backrooms"}),
-	hotel("Hotel_Mythic_Mirror", "Mirror District", "Mythic", 153, 5, 6, "49468B", "302B59", {"Backrooms", "Rift", "Poolrooms", "Radiation"}),
+	hotel("Hotel_Mythic_Paradox", "Paradox Hotel", "Mythic", 153, 5, 6, "863457", "40293F", {"Rift", "Radiation", "Poolrooms", "Backrooms", "Void"}),
+	hotel("Hotel_Mythic_Mirror", "Mirror District", "Mythic", 153, 5, 6, "49468B", "302B59", {"Backrooms", "Rift", "Poolrooms", "Radiation", "Void"}),
 }

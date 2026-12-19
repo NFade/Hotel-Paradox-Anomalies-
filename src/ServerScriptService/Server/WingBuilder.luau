@@ -1,21 +1,29 @@
 local parts = require(script.Parent.Parts)
+local doors = require(script.Parent.Doors)
 local interior = require(script.Parent.Interior)
 local V, CF, angle = Vector3.new, CFrame.new, CFrame.Angles
 local neon, metal, tile = Enum.Material.Neon, Enum.Material.Metal, Enum.Material.CeramicTiles
 local Wing = {}
 
-local styles = {
-	Laundry = { "ПРАЧЕЧНАЯ", "A8C3C0", "57716F", "E2FAEE", 29, "прачечная" },
-	Dining = { "БУФЕТ", "694737", "6E3946", "FFDAA6", 35, "буфет" },
-	Storage = { "ПОДСОБКА", "666266", "494957", "F1DBA4", 28, "подсобка" },
-	Backrooms = { "BACKROOMS", "A19568", "A19740", "FFF177", 49, "Backrooms, офисы" },
-	Poolrooms = { "POOLROOMS", "61AFCC", "337EAC", "9FFCFF", 42, "Poolrooms, водный зал" },
-	Radiation = { "RADIATION", "444E47", "3B5042", "A4FF51", 42, "радиационный отсек" },
-	Rift = { "RIFT", "322640", "4F315A", "F87AFF", 46, "Разлом" },
+local serviceLabels = {
+	Laundry = "ПРАЧЕЧНАЯ",
+	Dining = "БУФЕТ",
+	Storage = "ПОДСОБКА",
 }
 
-function Wing.Label(kind)
-	return styles[kind][1]
+local styles = {
+	Laundry = { "A8C3C0", "57716F", "E2FAEE", 29, "прачечная" },
+	Dining = { "694737", "6E3946", "FFDAA6", 35, "буфет" },
+	Storage = { "666266", "494957", "F1DBA4", 28, "подсобка" },
+	Backrooms = { "A19568", "A19740", "FFF177", 49, "Backrooms, офисы" },
+	Poolrooms = { "61AFCC", "337EAC", "9FFCFF", 42, "Poolrooms, водный зал" },
+	Radiation = { "444E47", "3B5042", "A4FF51", 42, "радиационный отсек" },
+	Rift = { "322640", "4F315A", "F87AFF", 46, "Разлом" },
+	Void = { "09090F", "06060C", "8274C4", 90, "Void, Бездна" },
+}
+
+function Wing.ServiceLabel(kind)
+	return serviceLabels[kind]
 end
 
 local function laundry(make)
@@ -111,14 +119,49 @@ local function rift(make)
 	parts.Light(aperture, 21, 2.5)
 end
 
+local function void(make)
+	-- The shaft begins past the longest standard wing on either floor.
+	local start, finish, bottom = 54, 90, -32
+	local center, span = (start+finish)/2, finish-start
+	make("Vestibule",V(22,0.5,start),CF(0,-0.25,start/2),"111017")
+	make("Baffle",V(13,10,0.8),CF(-4.5,5,12),"08080E")
+	make("Baffle",V(13,10,0.8),CF(4.5,5,24),"08080E")
+	make("Abyss",V(22,1,span),CF(0,bottom-0.5,center),"050508")
+	make("AbyssWall",V(22,-bottom,1),CF(0,bottom/2,start),"050508")
+	make("AbyssWall",V(22,-bottom,1),CF(0,bottom/2,finish),"050508")
+	for _, side in {-1,1} do
+		make("AbyssWall",V(1,-bottom,span),CF(side*11,bottom/2,center),"050508")
+		local rail = make("LedgeBarrier",V(0.16,10,span),CF(side*3.85,5,center),"09090F")
+		rail.Transparency, rail.CanQuery = 1, false
+		local edge = make("VestibuleBarrier",V(7,10,0.18),CF(side*7.5,5,start),"09090F")
+		edge.Transparency, edge.CanQuery = 1, false
+	end
+	for i = 1,6 do
+		local z = start+(i-0.5)*6
+		make("FloatingTile",V(7.7,0.55,5.9),CF(0,-0.275,z),"161521")
+		if i%2 == 1 then
+			local trim = make("TileEdge",V(0.085,0.1,3.8),CF(-3.8,-0.02,z),"8274C4",neon)
+			parts.Light(trim,10,0.75)
+		end
+		local shard = make("SuspendedShard",V(2.4,0.22,3),CF(7*(-1)^i,-2*i,z)*angle(0,0.35*i,0.25),"282436")
+		shard.CanCollide, shard.CanTouch = false, false
+	end
+	local light = make("LandingStrip",V(0.11,4.2,0.15),CF(0,3.2,finish-0.6),"A291ED",neon)
+	parts.Light(light,14,1.05)
+	for _, offset in { CF(2.5,5,11.4), CF(-2.5,5,23.4), CF(2.5,5,45) } do
+		local strip = make("VestibuleStrip",V(0.09,2.4,0.13),offset,"635486",neon)
+		parts.Light(strip,13,0.8)
+	end
+end
+
 local decorate = {
 	Laundry = laundry, Dining = dining, Storage = storage, Backrooms = backrooms,
-	Poolrooms = poolrooms, Radiation = radiation, Rift = rift,
+	Poolrooms = poolrooms, Radiation = radiation, Rift = rift, Void = void,
 }
 
-function Wing.Build(model, frame, kind, anchors)
+function Wing.Build(model, frame, kind, anchors, door)
 	local style = styles[kind]
-	local depth, height = style[5], 10
+	local depth, height = style[4], 10
 	local section = Instance.new("Model")
 	section.Name = kind
 	section.Parent = model
@@ -126,22 +169,30 @@ function Wing.Build(model, frame, kind, anchors)
 		return parts.Block(section, name, size, frame*offset, color, material)
 	end
 	local material = if kind == "Poolrooms" or kind == "Laundry" then tile else Enum.Material.Concrete
-	make("Floor", V(22,0.5,depth), CF(0,-0.25,depth/2), style[2], material)
-	make("Ceiling", V(22,0.5,depth), CF(0,height+0.25,depth/2), style[3])
-	make("EndWall", V(22,height,1), CF(0,height/2,depth), style[3], material)
-	for _, side in {-1,1} do
-		make("SideWall", V(1,height,depth), CF(side*11,height/2,depth/2), style[3], material)
+	if kind ~= "Void" then
+		make("Floor", V(22,0.5,depth), CF(0,-0.25,depth/2), style[1], material)
 	end
-	for z = 8, depth-5, 11 do
+	make("Ceiling", V(22,0.5,depth), CF(0,height+0.25,depth/2), style[2])
+	make("EndWall", V(22,height,1), CF(0,height/2,depth), style[2], material)
+	for _, side in {-1,1} do
+		make("SideWall", V(1,height,depth), CF(side*11,height/2,depth/2), style[2], material)
+	end
+	for z = 8, (if kind == "Void" then 0 else depth-5), 11 do
 		local y = height-0.45
-		local lamp = make("Fixture", V(6,0.3,2), CF(0,y,z), style[4], neon)
+		local lamp = make("Fixture", V(6,0.3,2), CF(0,y,z), style[3], neon)
 		parts.Light(lamp, 23, 1.65)
 	end
 	decorate[kind](make)
 	local x = if kind == "Backrooms" then 3 else 0
 	local y = 0.1
 	local z = if kind == "Backrooms" then depth-5 else depth-8
-	interior.Anchor(anchors, kind, frame*CF(x,y,z)*angle(0,math.pi,0), style[6], kind)
+	local anchor = interior.Anchor(anchors,kind,frame*CF(x,y,z)*angle(0,math.pi,0),style[5],kind)
+	if not Wing.ServiceLabel(kind) then
+		local number = door.Threshold.ProximityPrompt.ObjectText
+		anchor:SetAttribute("PublicZone","номер "..number)
+		anchor:SetAttribute("RevealDoor",door.Name)
+		doors.RevealLights(door,section)
+	end
 end
 
 return Wing

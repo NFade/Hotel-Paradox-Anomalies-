@@ -1,6 +1,7 @@
 -- No real receipts or prompts. Never allow a client to grant an entitlement in production.
 local studio = game:GetService("RunService"):IsStudio()
 local vault = require(script.Parent.OfflineVaultManager)
+local spawner = require(script.Parent.AnomalySpawner)
 local Marketplace = {}
 
 function Marketplace.HasPass(data)
@@ -21,18 +22,19 @@ function Marketplace.Mock(data, room, product, serial, slot, now)
 			for _, item in room.Encounters do
 				if item.Found then continue end
 				room.HintTarget = item
-				local zone = item.Zone
+				local anchor = item.Anchor
 				if item.Anomaly.Hazard and room.Triggered then
 					local pos = item.Target:GetPivot().Position
 					local closest = math.huge
-					for _, anchor in room.Model.AnomalyAnchor:GetChildren() do
-						local distance = (pos-anchor.Position).Magnitude
+					for _, candidate in room.Model.AnomalyAnchor:GetChildren() do
+						if candidate:GetAttribute("Hidden") then continue end
+						local distance = (pos-candidate.Position).Magnitude
 						if distance < closest then
-							closest, zone = distance, anchor:GetAttribute("Zone")
+							closest, anchor = distance, candidate
 						end
 					end
 				end
-				room.Hint = "Ищите здесь  •  "..zone
+				room.Hint = "Ищите здесь  •  "..spawner.HintZone(room.Model,anchor)
 				break
 			end
 		end

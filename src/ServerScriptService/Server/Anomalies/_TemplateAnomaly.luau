@@ -13,7 +13,7 @@ return function(id, build)
 			p:SetAttribute("TargetAnomalyPart", true)
 			return p
 		end
-		local stop = build(add, parts)
+		local stop = build(add, parts, ctx.Anchor)
 		model.Parent = ctx.RoomModel
 		return model, function()
 			if stop then stop() end

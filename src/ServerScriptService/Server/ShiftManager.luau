@@ -16,7 +16,8 @@ local chase = require(script.Parent.Chase)
 local studio = game:GetService("RunService"):IsStudio()
 local Shift = {}
 local rng = Random.new()
-local world, modules, arrival
+local layoutRng = Random.new()
+local world, arrival
 local slots, runs = {}, {}
 
 local function toast(player, message, color)
@@ -106,7 +107,7 @@ function Shift.Reset(player, teleport, keepStreak)
 	Shift.Update(player)
 end
 
-local function nextRoom(player, session, mode, vaultSlot, location, encounters, number, onboarding)
+local function nextRoom(player, session, mode, vaultSlot, location, encounters, number, onboarding, previewModel)
 	local data = session.Data
 	if not location then
 		if not number then
@@ -126,7 +127,8 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 	local slot = 1
 	while slots[slot] do slot += 1 end
 	session.Serial = (session.Serial or 0) + 1
-	local model = builder.Create(modules, location, slot, session.Serial%2 == 1, player)
+	local model = previewModel or builder.Generate(location,layoutRng:NextInteger(1,2^31-1))
+	builder.Place(model,slot,session.Serial%2 == 1,player)
 	model.Name = "Run_" .. player.UserId
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	local room = {
@@ -338,47 +340,64 @@ local function scan(player, session, serial, hit, origin, direction)
 		rarity.Anomalies[anomaly.Tier].Color)
 end
 
-local function previewFloor(player, locationId, anomalyId, anchorName)
+local function previewEncounters(model, location, ids, names)
+	local encounters, used, occupied = {}, {}, {}
+	local minimum = rarity.Anomalies[rarity.Locations[location.Tier].Min].Rank
+	for i, id in ids do
+		local name = names[i]
+		assert(#ids == 1 or name, "Pin every preview target")
+		local anchor = name and model.AnomalyAnchor:FindFirstChild(name)
+		if name then
+			assert(anchor, "Unknown anchor for this layout: "..name)
+			local key = anchor:GetAttribute("RoomKey")
+			assert(not occupied[key], "Use separate rooms for preview targets")
+			occupied[key] = true
+		end
+		for _, anomaly in anomalies do
+			local eligible = rarity.Anomalies[anomaly.Tier].Rank >= minimum
+			if eligible and not used[anomaly.Id] and (not id or anomaly.Id == id)
+				and (not anchor or spawner.SupportsAnchor(anomaly,anchor)) then
+				used[anomaly.Id] = true
+				table.insert(encounters,{Anomaly = anomaly, Modifier = rarity.Modifiers[1], AnchorName = name})
+				break
+			end
+		end
+		assert(#encounters == i, "Anomaly unavailable, duplicated or incompatible with anchor")
+	end
+	return encounters
+end
+
+local function previewFloor(player, locationId, anomalyId, anchorName, seed)
 	local session = dataManager.Get(player)
 	assert(session and living(player) and not runs[player], "Start a Play test and wait in the lobby")
+	seed = seed or 1
+	assert(type(seed) == "number" and seed%1 == 0 and seed >= 1 and seed < 2^31, "Use an integer layout seed from 1 to 2147483647")
+	local ids = if type(anomalyId) == "table" then anomalyId else {anomalyId or false}
+	local names = if type(anchorName) == "table" then anchorName else {anchorName}
+	assert(#ids >= 1 and #ids <= 3, "Select one to three anomalies")
 	for _, location in locations do
 		if location.Id ~= locationId then continue end
-		local anchors = modules[locationId].AnomalyAnchor
-		local ids = if type(anomalyId) == "table" then anomalyId else {anomalyId or false}
-		local names = if type(anchorName) == "table" then anchorName else {anchorName}
-		assert(#ids >= 1 and #ids <= 3, "Select one to three anomalies")
-		local encounters, used, occupied = {}, {}, {}
-		for i, id in ids do
-			local name = names[i]
-			assert(not name or (anchors:FindFirstChild(name) and not occupied[name]), "Unknown or duplicate anchor")
-			assert(#ids == 1 or name, "Pin every preview target")
-			if name then occupied[name] = true end
-			for _, anomaly in anomalies do
-				local eligible = rarity.Anomalies[anomaly.Tier].Rank >= rarity.Anomalies[rarity.Locations[location.Tier].Min].Rank
-				if eligible and not used[anomaly.Id] and (not id or anomaly.Id == id) then
-					used[anomaly.Id] = true
-					table.insert(encounters,{Anomaly = anomaly, Modifier = rarity.Modifiers[1], AnchorName = name})
-					break
-				end
-			end
-			assert(#encounters == i, "Anomaly unavailable or duplicated")
+		local model = builder.Generate(location,seed)
+		local ok, encounters = pcall(previewEncounters,model,location,ids,names)
+		if not ok then
+			model:Destroy()
+			error(encounters)
 		end
-		nextRoom(player, session, "Preview", nil, location, encounters)
+		nextRoom(player,session,"Preview",nil,location,encounters,nil,nil,model)
 		return
 	end
 	error("Unknown floor ID: "..tostring(locationId))
 end
 
 -- Command Bar uses a separate require cache from the running game scripts.
-function Shift.Preview(player, locationId, anomalyId, anchorName)
+function Shift.Preview(player, locationId, anomalyId, anchorName, seed)
 	assert(studio, "Floor preview is Studio-only")
 	local preview = game:GetService("ServerStorage"):FindFirstChild("HotelFloorPreview")
 	assert(preview, "Start a Play test and switch to the server")
-	return preview:Invoke(player, locationId, anomalyId, anchorName)
+	return preview:Invoke(player, locationId, anomalyId, anchorName, seed)
 end
 
 function Shift.Start()
-	modules = builder.Prepare()
 	world = Instance.new("Folder")
 	world.Name = "HotelParadox"
 	arrival = require(script.Parent.LobbyBuilder)(world, interact)
