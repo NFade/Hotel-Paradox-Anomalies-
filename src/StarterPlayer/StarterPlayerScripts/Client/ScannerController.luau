@@ -119,7 +119,7 @@ function Scanner.Start(hud)
 	round.CornerRadius = UDim.new(0,24)
 	round.Parent = snap
 
-	local nextShot, refresh = 0, 0
+	local nextShot, refresh, nextLook = 0, 0, 0
 	local shotRoom
 	require(script.Parent.ScareEffect)(gui,remote,hud)
 	local function room()
@@ -182,6 +182,10 @@ function Scanner.Start(hud)
 		if os.clock() < refresh then return end
 		refresh = os.clock()+0.09
 		local camera, model = workspace.CurrentCamera, room()
+		if hud.State.Location and camera and os.clock() >= nextLook then
+			nextLook = os.clock() + 0.15
+			remote.Action:FireServer("Look", camera.CFrame.Position, camera.CFrame.LookVector)
+		end
 		local door = model and model:FindFirstChild("ExitElevator", true)
 		if hud.State.Scanned and door and not door:FindFirstChild("ExitBeacon") then beacon(door) end
 		local show = active() and model ~= nil and camera ~= nil

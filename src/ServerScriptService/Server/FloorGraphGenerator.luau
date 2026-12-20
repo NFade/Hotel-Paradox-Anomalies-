@@ -551,9 +551,8 @@ local function growSpur(cellsByLevel, lists, occupied, level, rng)
 	return true
 end
 
-function Generator.Plan(location, seed, options)
-	local rng = Random.new(seed)
-	local straight = options and options.Straight == true
+local function tryPlan(location, attemptSeed, straight)
+	local rng = Random.new(attemptSeed)
 	local cellsByLevel = { [1] = {}, [2] = {} }
 	local lists = { [1] = {}, [2] = {} }
 	local occupied = { [1] = {}, [2] = {} }
@@ -612,7 +611,20 @@ function Generator.Plan(location, seed, options)
 			end
 			placed = tryAttach(lists, occupied, level, spec, rng)
 		end
-		assert(placed, "Could not place room " .. tostring(spec.Kind) .. " in " .. location.Id .. " seed=" .. tostring(seed))
+		-- Graceful last resort: if a FixedLevel room ran out of space on its preferred floor, try the opposite floor.
+		if not placed and spec.FixedLevel then
+			local other = 3 - level
+			placed = tryAttach(lists, occupied, other, spec, rng)
+			local otherTries = 0
+			while not placed and otherTries < 16 do
+				otherTries += 1
+				if not growSpur(cellsByLevel, lists, occupied, other, rng) then break end
+				placed = tryAttach(lists, occupied, other, spec, rng)
+			end
+		end
+		if not placed then
+			return false, "Could not place room " .. tostring(spec.Kind) .. " in " .. location.Id .. " seed=" .. tostring(attemptSeed)
+		end
 		table.insert(placedRooms, placed)
 	end
 
@@ -637,13 +649,15 @@ function Generator.Plan(location, seed, options)
 	for level = 1, 2 do
 		for _, cell in lists[level] do
 			local nid = level .. ":" .. cell.Key
-			assert(dist[nid] ~= nil, "Unreachable cell " .. nid .. " in " .. location.Id)
+			if dist[nid] == nil then
+				return false, "Unreachable cell " .. nid .. " in " .. location.Id .. " seed=" .. tostring(attemptSeed)
+			end
 			cell.ParentDir = parentDir[nid]
 			cell.Type = classifyCell(cell, cell.ParentDir)
 		end
 	end
 
-	return {
+	return true, {
 		CellSize = Generator.CELL,
 		Pitch = Generator.PITCH,
 		RouteShape = shape,
@@ -655,6 +669,29 @@ function Generator.Plan(location, seed, options)
 		Occupied = occupied,
 		Dirs = DIRS,
 	}
+end
+
+function Generator.Plan(location, seed, options)
+	local straight = options and options.Straight == true
+	local ok, result = tryPlan(location, seed, straight)
+	if ok then
+		return result
+	end
+	if not straight then
+		for attempt = 1, 8 do
+			local retrySeed = ((seed + attempt * 7919) % 2147483646) + 1
+			local retryOk, retryResult = tryPlan(location, retrySeed, false)
+			if retryOk then
+				return retryResult
+			end
+		end
+		local fallbackOk, fallbackResult = tryPlan(location, seed, true)
+		if fallbackOk then
+			return fallbackResult
+		end
+		error(fallbackResult)
+	end
+	error(result)
 end
 
 return Generator

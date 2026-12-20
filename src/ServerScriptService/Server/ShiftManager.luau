@@ -193,6 +193,11 @@ local function openExitElevator(model, door)
 			sibling.Color = openColor
 		end
 	end
+	local prompt = exit:FindFirstChild("ExitPrompt")
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.ObjectText = "EXIT ELEVATOR"
+		prompt.ActionText = "Выйти в лифт"
+	end
 end
 
 local function nextRoom(player, session, mode, vaultSlot, location, encounters, number, onboarding, previewModel, theme, forceKey, oldRoom)
@@ -248,13 +253,15 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 
 	local exitDoor = model:FindFirstChild("ExitElevator", true)
 	if exitDoor and exitDoor:IsA("BasePart") then
-		exitDoor.Touched:Connect(function(hit)
-			if room.Exiting or runs[player] ~= room or not player.Character or not hit:IsDescendantOf(player.Character) then return end
+		local function tryExit(fromPrompt)
+			if room.Exiting or runs[player] ~= room or not player.Character then return end
 			local root = living(player)
-			if not root or (root.Position - exitDoor.Position).Magnitude > 9 or not dataManager.Get(player) then return end
-			if room.OfferUntil or math.abs(exitDoor.CFrame:PointToObjectSpace(root.Position).X) > 3.0 then return end
+			local maxDist = if fromPrompt then 12 else 10
+			if not root or (root.Position - exitDoor.Position).Magnitude > maxDist or not dataManager.Get(player) then return end
+			if not fromPrompt and math.abs(exitDoor.CFrame:PointToObjectSpace(root.Position).X) > 3.6 then return end
+			if room.OfferUntil and room.Found == 0 then return end
 			if room.Found == 0 then
-				if not room.Warned then
+				if fromPrompt or not room.Warned then
 					room.Warned = true
 					toast(player, "Locked  /  Scan an anomaly first")
 				end
@@ -265,7 +272,7 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 				Shift.Reset(player, true, true)
 				return
 			end
-			-- Lock the room immediately so queued touches cannot pay twice or trigger watchdog rescue.
+			-- Lock the room immediately so queued touches/prompts cannot pay twice or trigger watchdog rescue.
 			room.Exiting = true
 			if room.StopChase then
 				room.StopChase()
@@ -285,14 +292,38 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 				if room.Extract then
 					Shift.Reset(player, true, true)
 				else
-					nextRoom(player, session, mode, nil, nil, nil, number + 1, nil, nil, nil, nil, room)
+					local ok, err = pcall(nextRoom, player, session, mode, nil, nil, nil, number + 1, nil, nil, nil, nil, room)
+					if not ok then
+						warn("nextRoom failed on exit (retrying): " .. tostring(err))
+						local ok2, err2 = pcall(nextRoom, player, session, mode, nil, nil, nil, number + 1, nil, nil, nil, nil, room)
+						if not ok2 then
+							warn("nextRoom retry failed, returning safely to lobby: " .. tostring(err2))
+							Shift.Reset(player, true, true)
+							if player.Parent then
+								toast(player, "Ошибка генерации этажа — возврат в лобби", "FFD66E")
+							end
+						end
+					end
 				end
 			end
 			if player.Parent then
 				local bonus = if room.FirstFound and room.FirstFound.Anomaly.Hazard then "Hazard +50%   /   " else ""
 				toast(player, bonus .. "+ $" .. cash .. "   /   +" .. config.BaseXP .. " XP", "76FFD8")
 			end
+		end
+
+		exitDoor.Touched:Connect(function(hit)
+			if not player.Character or not hit:IsDescendantOf(player.Character) then return end
+			tryExit(false)
 		end)
+		local exitPrompt = exitDoor:FindFirstChild("ExitPrompt")
+		if exitPrompt and exitPrompt:IsA("ProximityPrompt") then
+			exitPrompt.Triggered:Connect(function(triggerPlayer)
+				if triggerPlayer == player then
+					tryExit(true)
+				end
+			end)
+		end
 	else
 		warn("ExitElevator not found in generated floor model: " .. tostring(location and location.Id))
 	end
@@ -457,6 +488,7 @@ local function scan(player, session, serial, hit, origin, direction)
 	item.Found = true
 	item.Target:SetAttribute("Found",true)
 	room.Found += 1
+	room.OfferUntil = nil
 	room.Shots = math.max(0, room.Shots - 1)
 	room.FirstFound = room.FirstFound or item
 	if room.HintTarget == item then room.Hint, room.HintTarget = nil, nil end
@@ -603,6 +635,16 @@ function Shift.Start()
 			return
 		end
 		local now = os.clock()
+		if action == "Look" then
+			if now < (session.LookAt or 0) then return end
+			local camPos, camLook = ...
+			if validVector(camPos) and validVector(camLook) and camLook.Magnitude > 0.001 then
+				session.LookAt = now + 0.09
+				player:SetAttribute("CameraPos", camPos)
+				player:SetAttribute("CameraLook", camLook.Unit)
+			end
+			return
+		end
 		if action == "Scan" then
 			scan(player, session, ...)
 			return

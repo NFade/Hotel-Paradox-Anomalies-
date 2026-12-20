@@ -582,3 +582,45 @@ for _, name in { "101_Wardrobe", "101_UnderDesk", "101_BehindDoor", "101_FloorCo
 	model:Destroy()
 end
 print("[HP36] 13x4 (52) combinations & compact Tendrils wardrobe PASS")
+
+-- Build 3.4.7 regressions: Studio crash seed (Hotel_Epic_Threshold 110159319), ExitPrompt, and SinkFlood blood spill.
+do
+	local thresh = locationsById["Hotel_Epic_Threshold"]
+	assert(thresh, "Missing Hotel_Epic_Threshold location")
+	local regSeeds = { 110159319, 1, 13, 42, 77, 108, 255, 1024, 9999, 54321, 77777 }
+	for _, s in regSeeds do
+		local m = builder.Generate(thresh, s, themesConfig.ById.Classic)
+		local exitDoor = m:FindFirstChild("ExitElevator", true)
+		assert(exitDoor, "Missing ExitElevator in Hotel_Epic_Threshold seed=" .. tostring(s))
+		local exitPrompt = exitDoor:FindFirstChild("ExitPrompt")
+		assert(exitPrompt and exitPrompt:IsA("ProximityPrompt") and exitPrompt.ClickablePrompt,
+			"Missing clickable ExitPrompt on ExitElevator seed=" .. tostring(s))
+		m:Destroy()
+	end
+	print("[HP34.7] Hotel_Epic_Threshold crash seed=110159319 + 10 seeds & ExitPrompt PASS")
+
+	-- SinkFlood crimson blood + corridor spill verification.
+	local sinkModel = create(loc, false, true)
+	local sinkAnchor = sinkModel.AnomalyAnchor:FindFirstChild("Bathroom_Sink")
+	local sinkFloodCfg
+	for _, an in catalog do
+		if an.Id == "SinkFlood" then sinkFloodCfg = an end
+	end
+	assert(sinkAnchor and sinkFloodCfg, "Missing Bathroom_Sink anchor or SinkFlood config")
+	local item = { Anomaly = sinkFloodCfg, Modifier = normal, AnchorName = "Bathroom_Sink" }
+	spawner.Spawn({ Encounters = { item }, Model = sinkModel }, nil, rng)
+	local pool = item.Target and item.Target:FindFirstChild("RoomBloodPool")
+	local spill = item.Target and item.Target:FindFirstChild("CorridorBloodSpill")
+	assert(pool and spill, "SinkFlood must create RoomBloodPool and CorridorBloodSpill")
+	assert(pool.Color.R > pool.Color.B * 2.5, "SinkFlood RoomBloodPool must be crimson blood, got " .. tostring(pool.Color))
+	assert(spill.Color.R > spill.Color.B * 2.5, "SinkFlood CorridorBloodSpill must be crimson blood, got " .. tostring(spill.Color))
+	-- Confirm CorridorBloodSpill lies past the bathroom doorway (z < 0 in RoomOrigin frame).
+	local faucet = sinkModel:FindFirstChild("SinkFaucet", true)
+	local roomOrigin = faucet and faucet:GetAttribute("RoomOrigin")
+	assert(typeof(roomOrigin) == "CFrame", "SinkFaucet must carry RoomOrigin attribute")
+	local relSpill = roomOrigin:PointToObjectSpace(spill.Position)
+	assert(relSpill.Z < 0, "CorridorBloodSpill must spill out into corridor (z < 0), got z=" .. tostring(relSpill.Z))
+	item.Cleanup()
+	sinkModel:Destroy()
+	print("[HP34.7] SinkFlood crimson blood & corridor spill PASS")
+end

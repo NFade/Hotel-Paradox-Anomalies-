@@ -15,12 +15,14 @@ local AUDIT_LOCATION_IDS = {
 	"Hotel_Expanded_Promenade",
 	"Hotel_Rare_Aquatic",
 	"Hotel_Epic_Drowned",
+	"Hotel_Epic_Threshold",
 	"Hotel_Mythic_Paradox",
 }
 local AUDIT_SEEDS = {
 	1, 7, 17, 41,
 	48271, 96542, 144813, 193084,
 	241355, 289626, 337897, 386168,
+	110159319,
 }
 local SKIP_CONTAINERS = {
 	ThemeDecor = true,

@@ -540,7 +540,7 @@ function Interior.Lounge(model, location, frame)
 	make("Pedestal", V(1, 1.6, 1), CF(9, 0.8, -14), brass, metal)
 end
 
-local function buildVanityWithSink(model, frame, vanityCF, roomKey, segmentTag)
+local function buildVanityWithSink(model, frame, vanityCF, roomKey, segmentTag, roomWidth, roomDepth)
 	local make = furniture(model, frame, segmentTag)
 	-- Cabinet body with front swinging doors (local -Z of vanityCF faces INTO the room).
 	make("VanitySideL", V(0.22, 2.4, 2.2), vanityCF * CF(-1.99, 1.2, 0), "474B46", wood)
@@ -570,6 +570,9 @@ local function buildVanityWithSink(model, frame, vanityCF, roomKey, segmentTag)
 	faucet:SetAttribute("FloodAnomaly", false)
 	faucet:SetAttribute("FloodTriggered", false)
 	faucet:SetAttribute("FloodActive", false)
+	faucet:SetAttribute("RoomOrigin", frame)
+	faucet:SetAttribute("RoomWidth", roomWidth or 12)
+	faucet:SetAttribute("RoomDepth", roomDepth or 13)
 	make("FaucetSpout", V(0.18, 0.14, 0.56), vanityCF * CF(0, 3.44, 0.42), "BDCBCC", metal)
 
 	local stream = make("WaterStream", V(0.16, 0.62, 0.16), vanityCF * CF(0, 3.12, 0.18), "7FC8DF", glass)
@@ -677,13 +680,13 @@ function Interior.Bathroom(model, frame, anchors, id, segmentTag, variant)
 		glassFront.Transparency = 0.55
 		make("ShowerHead", V(0.32, 0.32, 0.65), CF(-6.0, 7.2, 10.8), "BDCBCC", metal)
 		buildToilet(model, frame, CF(3.8, 0, 11.4), roomKey, segmentTag)
-		sinkOffset, underSinkOffset = buildVanityWithSink(model, frame, CF(5.4, 0, 6.0) * angle(0, math.pi / 2, 0), roomKey, segmentTag)
+		sinkOffset, underSinkOffset = buildVanityWithSink(model, frame, CF(5.4, 0, 6.0) * angle(0, math.pi / 2, 0), roomKey, segmentTag, width, depth)
 		-- Medicine cabinet trim hint on right wall.
 		make("MedCabinetTrim", V(0.18, 3.8, 4.0), CF(6.38, 5.7, 6.0), brass, metal)
 	else
 		curtainOffset = buildTubWithCurtain(model, frame, width, depth, roomKey, segmentTag)
 		local sideX = width * 0.5 - 1.6
-		sinkOffset, underSinkOffset = buildVanityWithSink(model, frame, CF(-sideX, 0, 5.4) * angle(0, -math.pi / 2, 0), roomKey, segmentTag)
+		sinkOffset, underSinkOffset = buildVanityWithSink(model, frame, CF(-sideX, 0, 5.4) * angle(0, -math.pi / 2, 0), roomKey, segmentTag, width, depth)
 		buildToilet(model, frame, CF(sideX - 0.15, 0, 5.6) * angle(0, math.pi / 2, 0), roomKey, segmentTag)
 	end
 

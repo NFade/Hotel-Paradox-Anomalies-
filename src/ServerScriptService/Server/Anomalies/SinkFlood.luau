@@ -3,7 +3,13 @@ local parts = require(script.Parent.Parent.Parts)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local SEARCH_RADIUS = 10
-local WATER_SOUND_ID = "rbxasset://sounds/action_swim.mp3"
+local FLOOD_SOUND_ID = "rbxasset://sounds/action_swim.mp3"
+
+-- Deep glossy crimson blood palette (NO harsh neon).
+local BLOOD_MAIN = "6E0B10"
+local BLOOD_DARK = "52070B"
+local BLOOD_BRIGHT = "8C1219"
+local BLOOD_LIGHT = "9B1820"
 
 local function resolveRoomRoot(ctx)
 	if ctx.RoomRoot then
@@ -60,20 +66,20 @@ local function addPart(model, name, size, cf, hex, material, transparency)
 	return p
 end
 
-local function makeWaterEmitter(parent, rate, speedMin, speedMax, sizeStart, sizeEnd)
+local function makeBloodEmitter(parent, rate, speedMin, speedMax, sizeStart, sizeEnd)
 	local emitter = Instance.new("ParticleEmitter")
-	emitter.Name = "WaterSpray"
-	emitter.Color = ColorSequence.new(Color3.fromHex("BBDCE8"), Color3.fromHex("6DA1B8"))
+	emitter.Name = "BloodSpray"
+	emitter.Color = ColorSequence.new(Color3.fromHex("8E141B"), Color3.fromHex("4B070B"))
 	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.25),
-		NumberSequenceKeypoint.new(0.7, 0.55),
+		NumberSequenceKeypoint.new(0, 0.16),
+		NumberSequenceKeypoint.new(0.7, 0.45),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	emitter.Rate = rate
 	emitter.Speed = NumberRange.new(speedMin, speedMax)
-	emitter.Lifetime = NumberRange.new(0.35, 0.75)
+	emitter.Lifetime = NumberRange.new(0.35, 0.72)
 	emitter.Size = NumberSequence.new(sizeStart, sizeEnd)
-	emitter.SpreadAngle = Vector2.new(28, 28)
+	emitter.SpreadAngle = Vector2.new(26, 26)
 	emitter.Acceleration = V(0, -18, 0)
 	emitter.EmissionDirection = Enum.NormalId.Bottom
 	emitter.Parent = parent
@@ -92,82 +98,110 @@ function anomaly.Spawn(ctx)
 	model.WorldPivot = anchorCF
 
 	local faucet = findNearestFaucet(roomRoot, anchorCF.Position)
-	local baseCF
+	local faucetCF
 	local spoutPos
+	local basinPos
+	local overflowEdgeCF
 	local floorY
 	local basinTopY
+	local roomOrigin
+	local roomW
+	local roomD
 
 	if faucet then
-		baseCF = CF(faucet.Position) * (faucet.CFrame - faucet.CFrame.Position)
-		spoutPos = faucet.Position + baseCF.LookVector * 0.25 - V(0, 0.15, 0)
+		-- Interior.luau builds vanity with local -Z facing INTO the bathroom.
+		faucetCF = faucet.CFrame
+		spoutPos = (faucetCF * CF(0, 0.2, -0.54)).Position
+		basinPos = (faucetCF * CF(0, -0.34, -0.87)).Position
+		overflowEdgeCF = faucetCF * CF(0, 0, -1.96)
 		floorY = findFloorY(roomRoot, model, faucet.Position, anchorCF.Position.Y)
-		basinTopY = math.max(floorY + 2.4, faucet.Position.Y - 0.55)
+		basinTopY = math.max(floorY + 2.45, faucet.Position.Y - 0.34)
 		faucet:SetAttribute("FloodAnomaly", true)
+
+		local attrOrigin = faucet:GetAttribute("RoomOrigin")
+		if typeof(attrOrigin) == "CFrame" then
+			roomOrigin = attrOrigin
+			floorY = attrOrigin.Position.Y
+		else
+			local look = faucetCF.LookVector * V(1, 0, 1)
+			local dir = if look.Magnitude > 0.01 then look.Unit else V(0, 0, 1)
+			roomOrigin = CFrame.lookAt(V(faucet.Position.X, floorY, faucet.Position.Z), V(faucet.Position.X, floorY, faucet.Position.Z) + dir)
+		end
+		roomW = tonumber(faucet:GetAttribute("RoomWidth")) or 12
+		roomD = tonumber(faucet:GetAttribute("RoomDepth")) or 13
 	else
 		-- Standalone overflowing basin fallback when no SinkFaucet prop is present.
-		baseCF = anchorCF
+		faucetCF = anchorCF
 		floorY = anchorCF.Position.Y
 		basinTopY = floorY + 2.65
-		addPart(model, "BasinPedestal", V(1.1, 2.0, 1.0), baseCF * CF(0, 1.0, -0.15), "C8C5BF", Enum.Material.Marble)
-		addPart(model, "BasinBowl", V(2.5, 0.75, 1.85), baseCF * CF(0, 2.25, 0), "D6D3CD", Enum.Material.SmoothPlastic)
-		addPart(model, "BasinBack", V(2.5, 0.85, 0.22), baseCF * CF(0, 2.75, -0.82), "CFCCC6", Enum.Material.SmoothPlastic)
-		local neck = addPart(model, "FaucetPipe", V(0.22, 0.65, 0.22), baseCF * CF(0, 2.95, -0.58), "8D9399", Enum.Material.Metal)
+		roomOrigin = anchorCF
+		roomW = 12
+		roomD = 13
+		addPart(model, "BasinPedestal", V(1.1, 2.0, 1.0), faucetCF * CF(0, 1.0, 0.15), "C8C5BF", Enum.Material.Marble)
+		addPart(model, "BasinBowl", V(2.5, 0.75, 1.85), faucetCF * CF(0, 2.25, 0), "D6D3CD", Enum.Material.SmoothPlastic)
+		addPart(model, "BasinBack", V(2.5, 0.85, 0.22), faucetCF * CF(0, 2.75, 0.82), "CFCCC6", Enum.Material.SmoothPlastic)
+		local neck = addPart(model, "FaucetPipe", V(0.22, 0.65, 0.22), faucetCF * CF(0, 2.95, 0.58), "8D9399", Enum.Material.Metal)
 		neck.Reflectance = 0.22
-		local spout = addPart(model, "FaucetSpout", V(0.22, 0.2, 0.7), baseCF * CF(0, 3.18, -0.28), "9AA1A8", Enum.Material.Metal)
+		local spout = addPart(model, "FaucetSpout", V(0.22, 0.2, 0.7), faucetCF * CF(0, 3.18, 0.28), "9AA1A8", Enum.Material.Metal)
 		spout.Reflectance = 0.22
-		spoutPos = (baseCF * CF(0, 3.08, 0.05)).Position
+		spoutPos = (faucetCF * CF(0, 3.08, -0.05)).Position
+		basinPos = (faucetCF * CF(0, 2.55, -0.05)).Position
+		overflowEdgeCF = faucetCF * CF(0, 0, -0.95)
 	end
 
-	local flatLook = baseCF.LookVector * V(1, 0, 1)
-	if flatLook.Magnitude < 0.01 then
-		flatLook = V(0, 0, 1)
-	else
-		flatLook = flatLook.Unit
-	end
-	local floorCF = CFrame.lookAt(V(spoutPos.X, floorY, spoutPos.Z), V(spoutPos.X, floorY, spoutPos.Z) + flatLook)
+	local faucetRot = faucetCF - faucetCF.Position
+	local streamHeight = math.max(0.4, spoutPos.Y - basinPos.Y)
+	local bloodStream = addPart(model, "BloodStream", V(0.14, streamHeight, 0.14), CF(spoutPos.X, basinPos.Y + streamHeight * 0.5, spoutPos.Z), BLOOD_BRIGHT, Enum.Material.Glass, 0.18)
+	bloodStream.Reflectance = 0.25
+	local dripEmitter = makeBloodEmitter(bloodStream, 9, 0.6, 1.7, 0.11, 0.04)
 
-	-- Water geometry: realistic translucent bluish glass/water, no harsh neon.
-	local basinWater = addPart(model, "BasinWater", V(2.1, 0.08, 1.35), CF(spoutPos.X, basinTopY - 0.12, spoutPos.Z) * (floorCF - floorCF.Position), "6FA6BE", Enum.Material.Glass, 0.42)
-	basinWater.Reflectance = 0.18
+	local basinBlood = addPart(model, "BasinBlood", V(2.4, 0.1, 1.45), CF(basinPos.X, basinTopY, basinPos.Z) * faucetRot, BLOOD_MAIN, Enum.Material.Glass, 0.22)
+	basinBlood.Reflectance = 0.26
 
-	local streamHeight = math.max(0.4, spoutPos.Y - floorY)
-	local trickle = addPart(model, "Trickle", V(0.11, streamHeight, 0.11), CF(spoutPos.X, floorY + streamHeight * 0.5, spoutPos.Z), "9CC8DA", Enum.Material.Glass, 0.34)
-	trickle.Reflectance = 0.2
-	local dripEmitter = makeWaterEmitter(trickle, 7, 0.5, 1.4, 0.09, 0.03)
+	local overflowSheet = addPart(model, "OverflowSheet", V(1.1, 0.1, 0.1), CF(overflowEdgeCF.Position.X, basinTopY, overflowEdgeCF.Position.Z) * faucetRot, BLOOD_BRIGHT, Enum.Material.Glass, 0.6)
+	overflowSheet.Reflectance = 0.24
 
-	local overflowSheet = addPart(model, "OverflowSheet", V(0.9, 0.1, 0.1), CF(spoutPos.X, basinTopY, spoutPos.Z) * (floorCF - floorCF.Position), "7BB3CB", Enum.Material.Glass, 0.62)
-	overflowSheet.Reflectance = 0.16
+	-- Stage 1: Full-bathroom blood pool (local roomOrigin: doorway at z = 0, interior z = 0..roomD).
+	local roomPool = addPart(model, "RoomBloodPool", V(2.6, 0.06, 2.4), roomOrigin * CF(0, 0.04, roomD * 0.42), BLOOD_MAIN, Enum.Material.Glass, 0.28)
+	roomPool.Reflectance = 0.26
 
-	local floodPlane = addPart(model, "FloodPlane", V(2.4, 0.06, 2.2), floorCF * CF(0, 0.03, 0.55), "5F9BB3", Enum.Material.Glass, 0.46)
-	floodPlane.Reflectance = 0.22
+	-- Stage 2: Blood rushing through the doorway threshold (z = -1.6..+0.8).
+	local doorwayStream = addPart(model, "DoorwayBloodStream", V(0.2, 0.06, 0.2), roomOrigin * CF(0, 0.042, 0), BLOOD_DARK, Enum.Material.Glass, 1)
+	doorwayStream.Reflectance = 0.24
+
+	-- Stage 3: Blood spilling several meters (-Z) out into the corridor!
+	local corridorSpill = addPart(model, "CorridorBloodSpill", V(0.2, 0.06, 0.2), roomOrigin * CF(0, 0.04, -1.6), BLOOD_MAIN, Enum.Material.Glass, 1)
+	corridorSpill.Reflectance = 0.26
+	local corridorLobe = addPart(model, "CorridorBloodLobe", V(0.2, 0.055, 0.2), roomOrigin * CF(0.6, 0.036, -6.5) * A(0, 0.18, 0), BLOOD_DARK, Enum.Material.Glass, 1)
+	corridorLobe.Reflectance = 0.24
 
 	local rippleEmitter = Instance.new("ParticleEmitter")
-	rippleEmitter.Name = "FloodMist"
-	rippleEmitter.Color = ColorSequence.new(Color3.fromHex("A8D0E0"))
+	rippleEmitter.Name = "BloodMist"
+	rippleEmitter.Color = ColorSequence.new(Color3.fromHex("8A141A"), Color3.fromHex("420609"))
 	rippleEmitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.68),
-		NumberSequenceKeypoint.new(0.5, 0.8),
+		NumberSequenceKeypoint.new(0, 0.6),
+		NumberSequenceKeypoint.new(0.5, 0.78),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	rippleEmitter.Rate = 3
-	rippleEmitter.Speed = NumberRange.new(0.25, 0.6)
-	rippleEmitter.Lifetime = NumberRange.new(0.7, 1.4)
-	rippleEmitter.Size = NumberSequence.new(0.25, 0.9)
+	rippleEmitter.Rate = 4
+	rippleEmitter.Speed = NumberRange.new(0.25, 0.65)
+	rippleEmitter.Lifetime = NumberRange.new(0.65, 1.35)
+	rippleEmitter.Size = NumberSequence.new(0.28, 1.05)
 	rippleEmitter.SpreadAngle = Vector2.new(85, 85)
-	rippleEmitter.Parent = floodPlane
+	rippleEmitter.Parent = roomPool
 
-	local glow = parts.Light(floodPlane, 9, 0.38)
-	glow.Color = Color3.fromHex("7FBAD4")
+	local glow = parts.Light(roomPool, 12, 0.28)
+	glow.Color = Color3.fromHex(BLOOD_LIGHT)
 
 	local sound = Instance.new("Sound")
-	sound.Name = "WaterFloodLoop"
+	sound.Name = "BloodFloodLoop"
 	sound.Looped = true
 	sound.Volume = 0
-	sound.PlaybackSpeed = 0.72
-	sound.RollOffMaxDistance = 32
-	sound.Parent = floodPlane
+	sound.PlaybackSpeed = 0.62
+	sound.RollOffMaxDistance = 38
+	sound.Parent = roomPool
 	local okSound = pcall(function()
-		sound.SoundId = WATER_SOUND_ID
+		sound.SoundId = FLOOD_SOUND_ID
 	end)
 	if okSound and sound.SoundId ~= "" then
 		pcall(function()
@@ -178,7 +212,7 @@ function anomaly.Spawn(ctx)
 	model.Parent = ctx.RoomModel
 
 	local triggered = faucet ~= nil and faucet:GetAttribute("FloodTriggered") == true
-	local progress = 0.0 -- 0 = subtle trickle/puddle, 1 = full floor flood past doorway
+	local progress = 0.0
 	local elapsed = 0
 	local cleaned = false
 	local conns = {}
@@ -215,46 +249,87 @@ function anomaly.Spawn(ctx)
 		end))
 	end
 
+	local fullW = math.max(8, roomW - 1.1)
+	local fullD = math.max(8, roomD - 0.9)
+
 	table.insert(conns, RunService.Heartbeat:Connect(function(dt)
 		if cleaned or not model.Parent then
 			cleanup()
 			return
 		end
 		elapsed += dt
-		-- Subtle eerie creep before interaction; dramatic rapid flood once triggered.
-		local target = if triggered then 1.0 else math.min(0.28, elapsed / 26 * 0.28)
-		local rate = if triggered then 0.34 else 0.08
+		-- Creeps dramatically across the entire bathroom & into the corridor even before E/tap; surges faster once triggered.
+		local target = if triggered then 1.0 else math.min(0.85, elapsed / 16 * 0.85)
+		local rate = if triggered then 0.36 else 0.14
 		if progress < target then
 			progress = math.min(target, progress + dt * rate)
 		end
 
-		local wobble = math.sin(elapsed * 2.8) * 0.015
-		local curStreamW = 0.11 + progress * 0.24
-		trickle.Size = V(curStreamW, streamHeight, curStreamW)
-		trickle.Transparency = 0.36 - progress * 0.14
-		dripEmitter.Rate = 6 + progress * 24
+		local wobble = math.sin(elapsed * 2.6) * 0.014
+		local curStreamW = 0.14 + progress * 0.24
+		bloodStream.Size = V(curStreamW, streamHeight, curStreamW)
+		bloodStream.Transparency = 0.22 - progress * 0.1
+		dripEmitter.Rate = 8 + progress * 28
 
-		local basinRise = progress * 0.26 + wobble
-		basinWater.Size = V(2.1 + progress * 0.25, 0.08 + progress * 0.22, 1.35 + progress * 0.22)
-		basinWater.CFrame = CF(spoutPos.X, basinTopY - 0.12 + basinRise, spoutPos.Z) * (floorCF - floorCF.Position)
-		basinWater.Transparency = 0.44 - progress * 0.12
+		local basinRise = progress * 0.24 + wobble
+		basinBlood.Size = V(2.4 + progress * 0.35, 0.1 + progress * 0.22, 1.45 + progress * 0.3)
+		basinBlood.CFrame = CF(basinPos.X, basinTopY + basinRise, basinPos.Z) * faucetRot
+		basinBlood.Transparency = 0.26 - progress * 0.1
 
-		local spillAlpha = math.clamp((progress - 0.18) / 0.82, 0, 1)
+		local spillAlpha = math.clamp((progress - 0.1) / 0.9, 0, 1)
 		local sheetH = math.max(0.1, (basinTopY - floorY) * spillAlpha)
-		overflowSheet.Size = V(0.85 + spillAlpha * 1.35, sheetH, 0.09 + spillAlpha * 0.08)
-		overflowSheet.CFrame = CF(spoutPos.X, basinTopY - sheetH * 0.5, spoutPos.Z) * (floorCF - floorCF.Position) * CF(0, 0, 0.68)
-		overflowSheet.Transparency = 1 - spillAlpha * 0.68
+		overflowSheet.Size = V(0.95 + spillAlpha * 1.45, sheetH, 0.1 + spillAlpha * 0.1)
+		overflowSheet.CFrame = CF(overflowEdgeCF.Position.X, basinTopY - sheetH * 0.5, overflowEdgeCF.Position.Z) * faucetRot
+		overflowSheet.Transparency = 1 - spillAlpha * 0.82
 
-		local puddleW = 2.4 + progress * 8.2
-		local puddleL = 2.2 + progress * 10.6
-		local puddleH = 0.05 + progress * 0.11
-		floodPlane.Size = V(puddleW, puddleH, puddleL)
-		-- Extend forward slightly past the bathroom doorway as flood grows.
-		floodPlane.CFrame = floorCF * CF(0, puddleH * 0.5 + 0.01 + wobble * 0.35, 0.5 + progress * 4.4)
-		floodPlane.Transparency = 0.5 - progress * 0.16
-		rippleEmitter.Rate = 3 + progress * 14
-		glow.Brightness = 0.32 + progress * 0.24
-		sound.Volume = 0.05 + progress * 0.38
+		-- Stage 1: Flood expands from faucet vanity across the ENTIRE bathroom floor.
+		local poolAlpha = math.clamp(progress / 0.55, 0, 1)
+		local poolW = 2.6 + (fullW - 2.6) * poolAlpha
+		local poolD = 2.4 + (fullD - 2.4) * poolAlpha
+		local poolH = 0.06 + progress * 0.08
+		roomPool.Size = V(poolW, poolH, poolD)
+		roomPool.CFrame = roomOrigin * CF(0, poolH * 0.5 + 0.02 + wobble * 0.3, roomD * 0.5)
+		roomPool.Transparency = 0.32 - progress * 0.12
+
+		-- Stage 2: Doorway blood stream pouring out to z = -1.6.
+		local doorAlpha = math.clamp((progress - 0.35) / 0.22, 0, 1)
+		if doorAlpha > 0 then
+			local dw = 1.6 + doorAlpha * 2.5
+			local dl = 0.6 + doorAlpha * 1.8
+			doorwayStream.Size = V(dw, poolH, dl)
+			doorwayStream.CFrame = roomOrigin * CF(0, poolH * 0.5 + 0.022 + wobble * 0.25, 0.8 - dl * 0.5)
+			doorwayStream.Transparency = 0.26 - doorAlpha * 0.08
+		else
+			doorwayStream.Transparency = 1
+		end
+
+		-- Stage 3: Corridor blood spill flowing ~13–15 studs (-Z) out into the hallway!
+		local corrAlpha = math.clamp((progress - 0.45) / 0.55, 0, 1)
+		if corrAlpha > 0 then
+			local cw = 3.2 + corrAlpha * 3.6
+			local cl = 0.8 + corrAlpha * 11.7 -- reaches z = -1.6 - 12.5 = -14.1
+			corridorSpill.Size = V(cw, poolH, cl)
+			corridorSpill.CFrame = roomOrigin * CF(0, poolH * 0.5 + 0.02 + wobble * 0.25, -1.6 - cl * 0.5)
+			corridorSpill.Transparency = 0.26 - corrAlpha * 0.08
+
+			local lobeAlpha = math.clamp((corrAlpha - 0.22) / 0.78, 0, 1)
+			if lobeAlpha > 0 then
+				local lw = 2.4 + lobeAlpha * 3.0
+				local ll = 1.4 + lobeAlpha * 6.1
+				corridorLobe.Size = V(lw, poolH * 0.92, ll)
+				corridorLobe.CFrame = roomOrigin * CF(0.65, poolH * 0.46 + 0.018, -4.8 - ll * 0.45) * A(0, 0.18, 0)
+				corridorLobe.Transparency = 0.3 - lobeAlpha * 0.08
+			else
+				corridorLobe.Transparency = 1
+			end
+		else
+			corridorSpill.Transparency = 1
+			corridorLobe.Transparency = 1
+		end
+
+		rippleEmitter.Rate = 4 + progress * 16
+		glow.Brightness = 0.24 + progress * 0.31
+		sound.Volume = 0.06 + progress * 0.38
 	end))
 
 	table.insert(conns, model.Destroying:Connect(cleanup))

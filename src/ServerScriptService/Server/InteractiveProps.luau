@@ -468,8 +468,9 @@ local function bindSinkFaucet(inst, ownerUserId)
 			faucet:SetAttribute("FloodActive", true)
 			running = true
 			prompt.ActionText = "Перекрыть"
+			-- Keep the blue normal water stream hidden so it doesn't overlay SinkFlood's crimson blood stream.
 			if stream and stream.Parent then
-				stream.Transparency = 0.2
+				stream.Transparency = 1
 			end
 			if not waterSound then
 				waterSound = playSound(faucet, "Water", 0.5, 0.85, true)

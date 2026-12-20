@@ -115,19 +115,20 @@ local function buildExitWall(model, center, exitDir, wallColor, segmentTag)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ExitPrompt"
 	prompt.ObjectText = "Лифт"
-	prompt.ActionText = "Выход"
+	prompt.ActionText = "Заперто (найдите аномалию)"
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.MaxActivationDistance = 7
+	prompt.MaxActivationDistance = 8.5
 	prompt.RequiresLineOfSight = false
 	prompt.ClickablePrompt = true
 	prompt.Parent = door
 
-	-- Ornate sliding-door center seam & brushed brass jambs.
+	-- Ornate sliding-door center seam & brushed brass jambs (non-colliding so hitbox touches ExitElevator cleanly).
 	local seam = parts.Block(model, "ElevatorSeam", V(0.1, 7.6, 0.06), ef * CF(0, 3.9, -0.03), "12141A", Enum.Material.Metal)
 	seam.CanCollide = false
 	seam:SetAttribute("SegmentTag", segmentTag)
 	for _, dx in { -2.69, 2.69 } do
 		local frame = parts.Block(model, "ExitFrame", V(0.18, 7.8, 1.1), ef * CF(dx, 3.9, doorCenterZ), brass, Enum.Material.Metal)
+		frame.CanCollide = false
 		frame:SetAttribute("SegmentTag", segmentTag)
 	end
 	local lintel = parts.Block(model, "ExitLintel", V(5.56, 0.28, 1.1), ef * CF(0, 7.94, doorCenterZ), brass, Enum.Material.Metal)
