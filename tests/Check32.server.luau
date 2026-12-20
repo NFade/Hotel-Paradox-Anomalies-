@@ -384,6 +384,60 @@ do
 	assert(suiteHasLargeGiant.KingSuite, "KingSuite must provide a Large + AllowGiant anchor")
 	assert(suiteHasLargeGiant.VIPLounge, "VIPLounge must provide a Large + AllowGiant anchor")
 	print("[HP36] Room variants (5 Bedroom, 3 Bathroom, Storage, Laundry) & Interior.Specs PASS")
+
+	-- Build 3.4.6: FloorLamp / TableLamp real light sources & CorridorProps inward wall check.
+	local checkedFloorLamp, checkedTableLamp, checkedCorridorProp = 0, 0, 0
+	for seed = 1, 20 do
+		local m = builder.Generate(locationsById["Hotel_Uncommon_Linen"] or loc, seed, themesConfig.ById.Classic)
+		for _, desc in m:GetDescendants() do
+			if desc:IsA("Model") and (desc.Name == "FloorLamp" or desc.Name == "TableLamp") then
+				local point = desc:FindFirstChildWhichIsA("PointLight", true)
+				local spot = desc:FindFirstChildWhichIsA("SpotLight", true)
+				assert(point and point.Enabled and point.Shadows and point.Brightness >= 1.4,
+					desc.Name .. " must have an enabled shadow-casting PointLight (Brightness >= 1.4)")
+				assert(spot and spot.Enabled and spot.Shadows and spot.Face == Enum.NormalId.Bottom,
+					desc.Name .. " must have an enabled downward shadow-casting SpotLight")
+				local shade = desc:FindFirstChild("Shade", true)
+				local bulb = desc:FindFirstChild("Bulb", true)
+				assert(shade and not shade.CastShadow, desc.Name .. " Shade must have CastShadow = false")
+				assert(bulb and not bulb.CastShadow, desc.Name .. " Bulb must have CastShadow = false")
+				if desc.Name == "FloorLamp" then
+					checkedFloorLamp += 1
+				else
+					checkedTableLamp += 1
+				end
+			end
+		end
+		local cpFolder = m:FindFirstChild("CorridorProps")
+		if cpFolder then
+			local plan = builder.Plan(locationsById["Hotel_Uncommon_Linen"] or loc, seed)
+			local origin = m.EntryPivot.CFrame * CFrame.new(0, -3.5, -4)
+			local cellsByTag = {}
+			for level = 1, 2 do
+				for _, cell in plan.Cells[level] do
+					cellsByTag["Cell:" .. level .. ":" .. cell.Key] = cell
+				end
+			end
+			for _, desc in cpFolder:GetDescendants() do
+				if not desc:IsA("BasePart") or desc.Transparency >= 0.99 then continue end
+				local cell = cellsByTag[desc:GetAttribute("SegmentTag")]
+				if cell and not (cell.IsAtrium or cell.IsStair) then
+					local rel = origin:PointToObjectSpace(desc.Position)
+					local dx = math.abs(rel.X - cell.GX * plan.CellSize)
+					local dz = math.abs(rel.Z + cell.GZ * plan.CellSize)
+					assert(dx <= 5.55 and dz <= 5.55,
+						string.format("CorridorProp part %s embedded/outside wall (dx=%.2f, dz=%.2f)", desc.Name, dx, dz))
+					checkedCorridorProp += 1
+				end
+			end
+		end
+		m:Destroy()
+	end
+	assert(checkedFloorLamp > 0, "Expected at least one FloorLamp across seeds")
+	assert(checkedTableLamp > 0, "Expected at least one TableLamp across seeds")
+	assert(checkedCorridorProp > 0, "Expected at least one CorridorProp part checked across seeds")
+	print(string.format("[HP34.6] Lamp real lights (Floor=%d, Table=%d) & CorridorProps inward check (%d parts) PASS",
+		checkedFloorLamp, checkedTableLamp, checkedCorridorProp))
 end
 
 -- Strict anchor classes & AllowGiant + 13 anomalies x 4 modifiers + compact Tendrils wardrobe test

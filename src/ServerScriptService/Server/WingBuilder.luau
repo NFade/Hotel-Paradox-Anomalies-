@@ -249,75 +249,92 @@ local BACKROOMS_VARIANTS = {
 	{
 		Name = "L_Maze",
 		Rects = {
-			{ -8, 14, 0.5, 24 },
-			{ 14, 24.5, 8, 20 },
+			{ -10, 14, 0.5, 24 },
+			{ 14, 24.5, 8, 22 },
 			{ -24.5, 24.5, 24, 42 },
-			{ -24.5, 4, 42, 61.5 },
-			{ 4, 14, 42, 52 },
+			{ -24.5, 6, 42, 61.5 },
+			{ 6, 18, 42, 54 },
 		},
 		Partitions = {
-			{ 5, 13, 0.8, 10 },
-			{ -12, 33, 0.8, 6 },
-			{ 10, 33, 10, 0.8 },
+			-- Entry S-bend breaking immediate sightlines (all passages >= 7.0 studs).
+			{ 2, 9.5, 10, 0.8 },
+			{ -3, 17.5, 14, 0.8 },
+			-- Mid labyrinth weaving corridors.
+			{ -14, 29.5, 0.8, 11 },
+			{ -6, 36.5, 0.8, 11 },
+			{ 4, 29.5, 0.8, 11 },
+			{ 12, 33, 8, 0.8 },
+			{ 16, 37.5, 0.8, 9 },
+			-- Far labyrinth split + north office nook.
+			{ -16.5, 48, 0.8, 12 },
+			{ -8.0, 55.5, 0.8, 12 },
 		},
-		Pillars = {
-			{ -1, 33, 2.4 },
-			{ -14, 47, 2.4 },
-		},
+		Pillars = {},
+		-- { x, z, rotY }: local +Z faces the wall/partition, local -Z faces open room (chair side).
 		Desks = {
-			{ 19.5, 16 },
-			{ -19, 57 },
-			{ -10, 58.5 },
-			{ 9, 48 },
+			{ 19.2, 20.7, 0 },
+			{ 23.2, 34.5, math.pi / 2 },
+			{ -23.2, 57.5, -math.pi / 2 },
+			{ 16.7, 48.0, math.pi / 2 },
+			{ -12.2, 60.2, 0 },
 		},
 		Fixtures = {
-			{ 0, 8 }, { 0, 19 }, { 19, 14 },
-			{ -16, 33 }, { 0, 29 }, { 15, 28 }, { 15, 38 },
-			{ -16, 48 }, { -2, 50 }, { -12, 57 }, { 9, 47 },
+			{ -6.5, 6 }, { 8, 6 }, { 8.5, 14 }, { 19, 14.5 }, { 8, 22 },
+			{ -19.5, 27 }, { -19.5, 37.5 }, { -10, 32 }, { -1, 31 }, { -1, 39 },
+			{ 11, 28.5 }, { 11, 38 }, { 20, 31 },
+			{ -20.5, 48 }, { -12.2, 48 }, { -12.2, 55 }, { 0, 48 }, { 0, 56 }, { 11.5, 48 },
 		},
 		Anchors = {
-			{ "Backrooms", 0, 0, 55, "Backrooms, дальний офис" },
-			{ "Backrooms_Elbow", -1, 0, 18, "Backrooms, за первым поворотом" },
-			{ "Backrooms_Junction", -17, 0, 33, "Backrooms, за Т-образной стеной" },
-			{ "Backrooms_Cubicles", 18, 0, 37, "Backrooms, у офисных столов" },
+			{ "Backrooms", 0, 0, 54.0, "Backrooms, дальний офис" },
+			{ "Backrooms_Elbow", -6.5, 0, 14.0, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Junction", -20.5, 0, 34.0, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", 10.0, 0, 28.0, "Backrooms, у офисных столов" },
 		},
 	},
 	{
 		Name = "T_Cross",
 		Rects = {
 			{ -9, 9, 0.5, 24 },
-			{ -18, -9, 10, 20 },
+			{ -20, -9, 10, 22 },
 			{ -24.5, 24.5, 24, 48 },
-			{ -12, 16, 48, 61.5 },
+			{ -16, 16, 48, 61.5 },
 		},
 		Partitions = {
-			{ 0, 14, 0.8, 9 },
-			{ -10, 34, 9, 0.8 },
-			{ 10, 34, 9, 0.8 },
-			{ 0, 48, 12, 0.8 },
+			-- Entry split + baffle directing into the cross-hall.
+			{ 0, 11.5, 0.8, 9 },
+			{ 3.5, 21, 11, 0.8 },
+			-- Cross-hall alternating labyrinth lanes (all passages >= 7.0 studs).
+			{ -16.5, 31.5, 0.8, 15 },
+			{ -8.5, 40.5, 0.8, 15 },
+			{ 0, 36, 0.8, 10 },
+			{ 8.5, 31.5, 0.8, 15 },
+			{ 16.5, 40.5, 0.8, 15 },
+			-- Far north twin office split.
+			{ 0, 56.5, 0.8, 10 },
 		},
 		Pillars = {
-			{ -14, 29, 2.4 },
-			{ 14, 29, 2.4 },
-			{ -6, 41, 2.4 },
+			{ -14.8, 49.2, 2.0 },
+			{ 14.8, 49.2, 2.0 },
 		},
 		Desks = {
-			{ -13.5, 16 },
-			{ -20, 44 },
-			{ 20, 44 },
-			{ 11, 57 },
+			{ -18.7, 16.0, -math.pi / 2 },
+			{ -23.2, 43.0, -math.pi / 2 },
+			{ 23.2, 29.0, math.pi / 2 },
+			{ -14.7, 56.5, -math.pi / 2 },
+			{ 14.7, 56.5, math.pi / 2 },
 		},
 		Fixtures = {
-			{ 0, 7 }, { -5, 18 }, { 5, 18 }, { -13.5, 15 },
-			{ -17, 30 }, { 0, 30 }, { 17, 30 },
-			{ -16, 41 }, { 0, 40 }, { 16, 41 },
-			{ -5, 55 }, { 8, 55 },
+			{ -4.5, 7 }, { 4.5, 7 }, { -4.5, 16 }, { 4.5, 16 }, { -14.5, 16 },
+			{ -20.5, 30 }, { -20.5, 42 }, { -12.5, 31 }, { -12.5, 42 },
+			{ -4.2, 28 }, { -4.2, 43 }, { 4.2, 28 }, { 4.2, 43 },
+			{ 12.5, 31 }, { 12.5, 42 }, { 20.5, 30 }, { 20.5, 42 },
+			{ -7.5, 55 }, { 7.5, 55 },
 		},
 		Anchors = {
-			{ "Backrooms", -4, 0, 56, "Backrooms, дальний офис" },
-			{ "Backrooms_Elbow", 5, 0, 18, "Backrooms, за первым поворотом" },
-			{ "Backrooms_Junction", -18, 0, 29, "Backrooms, за Т-образной стеной" },
-			{ "Backrooms_Cubicles", 18, 0, 34, "Backrooms, у офисных столов" },
+			{ "Backrooms", -5.5, 0, 56.0, "Backrooms, дальний офис" },
+			{ "Backrooms_Elbow", -4.8, 0, 14.0, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Junction", -12.5, 0, 32.0, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", 12.5, 0, 36.0, "Backrooms, у офисных столов" },
 		},
 	},
 	{
@@ -329,76 +346,115 @@ local BACKROOMS_VARIANTS = {
 			{ -24.5, 24.5, 42, 61.5 },
 		},
 		Partitions = {
-			{ -10.5, 26, 7, 0.8 },
-			{ 10.5, 32, 7, 0.8 },
-			{ 0, 49, 10, 0.8 },
+			-- Entry foyer triple baffle (all passages >= 6.6 studs).
+			{ 0, 8.5, 12, 0.8 },
+			{ -13, 4.5, 0.8, 8 },
+			{ 13, 4.5, 0.8, 8 },
+			-- West zigzag wing.
+			{ -19.5, 24.5, 10, 0.8 },
+			{ -12.0, 33.5, 10, 0.8 },
+			-- East zigzag wing (mirrored).
+			{ 19.5, 24.5, 10, 0.8 },
+			{ 12.0, 33.5, 10, 0.8 },
+			-- Far north bar with twin side cubicles and central baffle.
+			{ 0, 50.5, 16, 0.8 },
+			{ -14, 56.5, 0.8, 10 },
+			{ 14, 56.5, 0.8, 10 },
 		},
-		Pillars = {
-			{ -11, 9, 2.4 },
-			{ 11, 9, 2.4 },
-			{ -10, 51, 2.4 },
-			{ 10, 51, 2.4 },
-		},
+		Pillars = {},
 		Desks = {
-			{ -20, 35 },
-			{ 20, 23 },
-			{ -19, 57 },
-			{ 19, 57 },
-			{ 1, 58 },
+			{ -23.2, 20.0, -math.pi / 2 },
+			{ 23.2, 20.0, math.pi / 2 },
+			{ -23.2, 56.5, -math.pi / 2 },
+			{ 23.2, 56.5, math.pi / 2 },
+			{ 0, 60.2, 0 },
 		},
 		Fixtures = {
-			{ -10, 8 }, { 0, 8 }, { 10, 8 },
-			{ -16, 22 }, { -16, 35 },
-			{ 16, 22 }, { 16, 35 },
-			{ -16, 49 }, { 0, 45 }, { 16, 49 }, { 0, 56 },
+			{ -16.5, 12 }, { 0, 4.5 }, { 0, 12.5 }, { 16.5, 12 },
+			{ -11, 20.5 }, { -19.5, 29 }, { -11, 38 },
+			{ 11, 20.5 }, { 19.5, 29 }, { 11, 38 },
+			{ -18.5, 48 }, { 0, 46 }, { 18.5, 48 },
+			{ -18.5, 56.5 }, { 0, 55.5 }, { 18.5, 56.5 },
 		},
 		Anchors = {
-			{ "Backrooms", -6, 0, 55, "Backrooms, дальний офис" },
-			{ "Backrooms_Elbow", 14, 0, 11, "Backrooms, за первым поворотом" },
-			{ "Backrooms_Junction", -18, 0, 23, "Backrooms, за Т-образной стеной" },
-			{ "Backrooms_Cubicles", 16, 0, 36, "Backrooms, у офисных столов" },
+			{ "Backrooms", 0, 0, 54.5, "Backrooms, дальний офис" },
+			{ "Backrooms_Elbow", 9.5, 0, 12.0, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Junction", -15.5, 0, 29.0, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", 15.5, 0, 29.0, "Backrooms, у офисных столов" },
 		},
 	},
 	{
 		Name = "Alcove_Hall",
 		Rects = {
 			{ -10, 10, 0.5, 14 },
-			{ -24.5, 6, 14, 26 },
-			{ 6, 20, 18, 26 },
-			{ -6, 24.5, 26, 40 },
-			{ -24.5, -6, 32, 46 },
-			{ -6, 14, 40, 50 },
-			{ -18, 18, 50, 61.5 },
+			{ -24.5, 6, 14, 28 },
+			{ 6, 22, 14, 28 },
+			{ -6, 24.5, 28, 42 },
+			{ -24.5, -6, 30, 46 },
+			{ -6, 14, 42, 49 },
+			{ -18, 18, 49, 61.5 },
 		},
 		Partitions = {
-			{ -1, 33, 0.8, 7 },
-			{ 0, 58, 0.8, 6 },
+			-- Entry split.
+			{ 0, 7.5, 0.8, 7 },
+			-- First staggered hall (passages >= 7.0 studs).
+			{ -12, 17.5, 0.8, 7 },
+			{ 2, 17.5, 0.8, 7 },
+			{ 12, 24.5, 0.8, 7 },
+			-- Mid east weaving corridor.
+			{ 4, 31.5, 0.8, 7 },
+			{ 14, 38.5, 0.8, 7 },
+			-- Mid west office divider.
+			{ -15, 34, 0.8, 8 },
+			-- Far north recessed twin-office split.
+			{ 0, 59.0, 0.8, 5 },
 		},
-		Pillars = {
-			{ -5, 19, 2.6 },
-			{ 12, 33, 2.6 },
-			{ 6, 45, 2.6 },
-		},
+		Pillars = {},
 		Desks = {
-			{ 15, 23 },
-			{ -19.5, 41 },
-			{ 20, 34 },
-			{ -13, 57 },
-			{ 13, 57 },
+			{ -23.2, 21.0, -math.pi / 2 },
+			{ 20.7, 21.0, math.pi / 2 },
+			{ -23.2, 41.0, -math.pi / 2 },
+			{ 23.2, 34.0, math.pi / 2 },
+			{ -16.7, 56.5, -math.pi / 2 },
+			{ 16.7, 56.5, math.pi / 2 },
 		},
 		Fixtures = {
-			{ 0, 7 }, { -14, 20 }, { 0, 20 }, { 13, 22 },
-			{ -15, 38 }, { 4, 33 }, { 16, 33 },
-			{ 4, 45 }, { -10, 55 }, { 10, 55 },
+			{ -5, 7 }, { 5, 7 }, { -18, 21 }, { -5, 21 }, { 7, 21 }, { 16.5, 21 },
+			{ -19, 36 }, { -10.5, 40 }, { 0, 35 }, { 9, 35 }, { 19, 35 },
+			{ 4, 45.5 }, { -10, 54.5 }, { 10, 54.5 },
 		},
 		Anchors = {
-			{ "Backrooms", -4, 0, 56, "Backrooms, дальний офис" },
-			{ "Backrooms_Elbow", -12, 0, 20, "Backrooms, за первым поворотом" },
-			{ "Backrooms_Junction", 6, 0, 33, "Backrooms, за Т-образной стеной" },
-			{ "Backrooms_Cubicles", -13, 0, 37, "Backrooms, у офисных столов" },
+			{ "Backrooms", -8.0, 0, 55.0, "Backrooms, дальний офис" },
+			{ "Backrooms_Elbow", -6.0, 0, 21.0, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Junction", 9.0, 0, 35.0, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", -15.0, 0, 42.0, "Backrooms, у офисных столов" },
 		},
 	},
 }
+
+local function computerStation(make, x, z, rotY)
+	local sf = CF(x, 0, z) * angle(0, rotY or 0, 0)
+	-- Desktop, legs, modesty panel, and drawer pedestal tucked flush against wall (+Z).
+	make("CubicleDesk", V(5.2, 0.22, 2.4), sf * CF(0, 2.55, 0), "93815A", Enum.Material.Wood)
+	make("DeskSideL", V(0.22, 2.44, 2.3), sf * CF(-2.45, 1.22, 0), "7A6A4A", Enum.Material.Wood)
+	make("DeskSideR", V(0.22, 2.44, 2.3), sf * CF(2.45, 1.22, 0), "7A6A4A", Enum.Material.Wood)
+	make("DeskBack", V(4.9, 1.8, 0.16), sf * CF(0, 1.54, 1.1), "7A6A4A", Enum.Material.Wood)
+	make("DeskPedestal", V(1.2, 2.3, 2.1), sf * CF(1.82, 1.15, 0.05), "80714F", Enum.Material.Wood)
+	-- Retro CRT monitor with dim greenish terminal glass (no harsh neon).
+	make("MonitorStand", V(0.9, 0.14, 0.8), sf * CF(-0.35, 2.73, 0.45), "ABA187", Enum.Material.SmoothPlastic)
+	make("Monitor", V(1.85, 1.45, 1.15), sf * CF(-0.35, 3.52, 0.45), "B8AE94", Enum.Material.SmoothPlastic)
+	make("MonitorScreen", V(1.5, 1.1, 0.08), sf * CF(-0.35, 3.55, -0.14), "273D35", Enum.Material.Glass)
+	-- Keyboard, mouse pad, mouse, and beige PC tower.
+	make("Keyboard", V(1.65, 0.1, 0.56), sf * CF(-0.35, 2.71, -0.62), "9E947C", Enum.Material.SmoothPlastic)
+	make("MousePad", V(0.62, 0.04, 0.52), sf * CF(0.82, 2.68, -0.62), "3D4540", Enum.Material.Fabric)
+	make("Mouse", V(0.24, 0.09, 0.34), sf * CF(0.82, 2.74, -0.62), "ADA38A", Enum.Material.SmoothPlastic)
+	make("PCTower", V(0.85, 1.75, 1.6), sf * CF(1.82, 3.54, 0.28), "ABA187", Enum.Material.SmoothPlastic)
+	-- Office chair tucked neatly in front (-Z), facing the monitor (+Z).
+	make("ChairBase", V(1.6, 0.16, 1.6), sf * CF(-0.3, 0.08, -1.75), "3B3732", metal)
+	make("ChairStem", V(0.24, 0.88, 0.24), sf * CF(-0.3, 0.56, -1.75), "2F2C28", metal)
+	make("OfficeChair", V(1.9, 0.28, 1.85), sf * CF(-0.3, 1.1, -1.75), "675E4B", Enum.Material.Fabric)
+	make("ChairBack", V(1.85, 1.55, 0.26), sf * CF(-0.3, 1.98, -2.55), "5C5442", Enum.Material.Fabric)
+end
 
 local function backrooms(make, anchor, style, variant, section)
 	local spec = BACKROOMS_VARIANTS[variant] or BACKROOMS_VARIANTS[1]
@@ -419,11 +475,7 @@ local function backrooms(make, anchor, style, variant, section)
 		pillar(c[1], c[2], c[3])
 	end
 	for _, desk in spec.Desks do
-		local x, z = desk[1], desk[2]
-		make("CubicleDesk", V(5.5, 2.6, 2.6), CF(x, 1.3, z), "93815A", Enum.Material.Wood)
-		make("Monitor", V(2.4, 1.8, 0.55), CF(x, 3.5, z + 0.45), "47483F")
-		make("OfficeChair", V(2, 1.75, 2), CF(x, 0.875, z - 2.6), "675E4B", Enum.Material.Fabric)
-		make("CubicleScreen", V(6, 5.6, 0.4), CF(x, 2.8, z + 1.6), "948B65", Enum.Material.Fabric)
+		computerStation(make, desk[1], desk[2], desk[3])
 	end
 	for i, a in spec.Anchors do
 		local isMain = (i == 1 or a[1] == "Backrooms_Elbow")

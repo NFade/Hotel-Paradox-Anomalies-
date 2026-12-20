@@ -115,6 +115,17 @@ local function collectRoomLights(model, switchInst, switchPart)
 		local parent = desc.Parent
 		if not parent then continue end
 		if parent.Name == "ExitIndicator" or parent.Name == "ExitLintel" or parent.Name == "SinkFaucet" then continue end
+		-- Skip independent standing floor lamps / table lamps so wall switches only toggle room overhead/vanity lights.
+		local anc = parent
+		local insideLamp = false
+		while anc and anc ~= model do
+			if anc:GetAttribute("InteractiveKind") == "TableLamp" then
+				insideLamp = true
+				break
+			end
+			anc = anc.Parent
+		end
+		if insideLamp then continue end
 		local pKey = parent:GetAttribute("RoomKey")
 		local pTag = parent:GetAttribute("SegmentTag")
 		local match = false
@@ -167,11 +178,12 @@ local function bindTableLamp(inst, ownerUserId)
 	local searchRoot = if inst:IsA("Model") then inst else inst.Parent
 	if searchRoot then
 		for _, desc in searchRoot:GetDescendants() do
-			if desc:IsA("PointLight") then
+			if desc:IsA("Light") then
 				table.insert(lights, desc)
-			elseif desc:IsA("BasePart") and desc.Name == "Shade" then
+			elseif desc:IsA("BasePart") and (desc.Name == "Shade" or desc.Name == "Bulb") then
 				table.insert(shades, {
 					Part = desc,
+					IsBulb = (desc.Name == "Bulb"),
 					OnColor = desc.Color,
 					OnMaterial = desc.Material,
 				})
@@ -179,12 +191,16 @@ local function bindTableLamp(inst, ownerUserId)
 		end
 	end
 	if #lights == 0 and inst:IsA("BasePart") then
-		local l = inst:FindFirstChildOfClass("PointLight")
-		if l then table.insert(lights, l) end
+		for _, child in inst:GetChildren() do
+			if child:IsA("Light") then
+				table.insert(lights, child)
+			end
+		end
 	end
 	local on = true
 	inst:SetAttribute("LampOn", on)
-	local prompt = makePrompt(root, "Лампа", "Выключить", 6.5)
+	local label = inst:GetAttribute("LampLabel") or "Лампа"
+	local prompt = makePrompt(root, label, "Выключить", 7.0)
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, root, prompt.MaxActivationDistance) then return end
 		on = not on
@@ -199,9 +215,12 @@ local function bindTableLamp(inst, ownerUserId)
 				if on then
 					info.Part.Color = info.OnColor
 					info.Part.Material = info.OnMaterial
+				elseif info.IsBulb then
+					info.Part.Color = Color3.fromRGB(34, 30, 28)
+					info.Part.Material = Enum.Material.Glass
 				else
-					info.Part.Color = info.OnColor:Lerp(Color3.fromRGB(28, 24, 24), 0.7)
-					info.Part.Material = Enum.Material.SmoothPlastic
+					info.Part.Color = info.OnColor:Lerp(Color3.fromRGB(28, 24, 24), 0.72)
+					info.Part.Material = Enum.Material.Fabric
 				end
 			end
 		end

@@ -214,10 +214,17 @@ local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, see
 		))
 	end
 
-	-- 0b. CorridorProps containment & observation check.
+	-- 0b. CorridorProps strict inward containment & observation check.
+	-- Every prop part must sit INSIDE the corridor inner wall face (<= 5.55 from cell center), never buried behind wallpaper.
 	local corridorPropFails = 0
 	local cpFolder = model:FindFirstChild("CorridorProps")
 	if cpFolder then
+		local cellsByTag = {}
+		for level = 1, 2 do
+			for _, cell in plan.Cells[level] do
+				cellsByTag["Cell:" .. level .. ":" .. cell.Key] = cell
+			end
+		end
 		for _, prop in cpFolder:GetChildren() do
 			local propLabel = prop:GetAttribute("PropKind") or prop:GetAttribute("PropType") or prop.Name
 			seenCorridorProps[propLabel] = (seenCorridorProps[propLabel] or 0) + 1
@@ -225,11 +232,24 @@ local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, see
 		for _, desc in cpFolder:GetDescendants() do
 			if not desc:IsA("BasePart") or desc.Transparency >= 0.99 then continue end
 			local relPos = origin:PointToObjectSpace(desc.Position)
-			if not isInsideCorridor(plan, relPos) then
+			local segTag = desc:GetAttribute("SegmentTag")
+			local cell = segTag and cellsByTag[segTag]
+			local ok = false
+			if cell and not (cell.IsAtrium or cell.IsStair) then
+				local baseY = (cell.Level - 1) * plan.Pitch
+				local cx = cell.GX * plan.CellSize
+				local cz = -cell.GZ * plan.CellSize
+				local dx = math.abs(relPos.X - cx)
+				local dz = math.abs(relPos.Z - cz)
+				ok = (relPos.Y >= baseY - 0.1 and relPos.Y <= baseY + 10.2 and dx <= 5.55 and dz <= 5.55)
+			else
+				ok = isInsideCorridor(plan, relPos)
+			end
+			if not ok then
 				corridorPropFails += 1
 				warn(string.format(
-					"[HP34.5] CORRIDOR PROP OUT OF BOUNDS %s seed=%d | %s at rel=(%.2f,%.2f,%.2f)",
-					loc.Id, seed, desc:GetFullName(), relPos.X, relPos.Y, relPos.Z
+					"[HP34.6] CORRIDOR PROP OUT OF BOUNDS %s seed=%d | %s (%s) at rel=(%.2f,%.2f,%.2f)",
+					loc.Id, seed, desc:GetFullName(), tostring(segTag), relPos.X, relPos.Y, relPos.Z
 				))
 			end
 		end
@@ -458,6 +478,34 @@ local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, see
 					table.insert(basinTops, maxY)
 				elseif desc.Name == "Water" then
 					table.insert(waterTops, maxY)
+				end
+			end
+		end
+		if rm.Kind == "Backrooms" then
+			local radius = 1.6
+			local backroomsParts = {}
+			for _, desc in wingModel:GetDescendants() do
+				if desc:IsA("BasePart") and desc.CanCollide and desc.Name ~= "Floor" and desc.Name ~= "Ceiling" and desc.Name ~= "Fixture" then
+					table.insert(backroomsParts, desc)
+				end
+			end
+			for _, marker in model.AnomalyAnchor:GetChildren() do
+				if string.sub(marker.Name, 1, 9) == "Backrooms" then
+					local ap = marker.CFrame.Position
+					for _, part in backroomsParts do
+						local lp = part.CFrame:PointToObjectSpace(ap)
+						local hs = part.Size * 0.5
+						local py = part.Position.Y
+						if py + hs.Y >= 0.5 and py - hs.Y <= 6.0 then
+							if math.abs(lp.X) <= hs.X + radius and math.abs(lp.Z) <= hs.Z + radius then
+								variantFails += 1
+								warn(string.format(
+									"[HP34.6] BACKROOMS ANCHOR BLOCKED %s seed=%d | (%s) anchor=%s overlaps %s",
+									loc.Id, seed, tostring(vName), marker.Name, part.Name
+								))
+							end
+						end
+					end
 				end
 			end
 		end

@@ -8,7 +8,7 @@ local wood, metal, plastic, glass, fabric, concrete =
 	Enum.Material.Glass, Enum.Material.Fabric, Enum.Material.Concrete
 
 local walnut, brass, cream = "492830", "BD9765", "E8DBC2"
-local WALL_INNER_OFFSET = 5.44 -- Corridor inner wall is at d = 5.5, trim proud to 5.44.
+local WALL_INNER_OFFSET = 5.46 -- Corridor inner wall is at d = 5.5, clear of 0.04 baseboard trim.
 
 local CorridorProps = {}
 
@@ -35,10 +35,12 @@ local function dirVec(dirName)
 	return V(d.DX, 0, -d.DZ)
 end
 
--- Local +Z points into the corridor from the closed wall face at d = 5.44.
+-- Local +Z points INTO the corridor from the closed inner wall face at d = 5.46.
+-- Note: CFrame.lookAt(at, target) points -Z toward target, so targeting (WALL_INNER_OFFSET + 1)
+-- points -Z into the wall and +Z inward into the corridor.
 local function wallInnerFrame(baseCF, dirName)
 	local dv = dirVec(dirName)
-	return baseCF * CFrame.lookAt(dv * WALL_INNER_OFFSET, dv * (WALL_INNER_OFFSET - 1))
+	return baseCF * CFrame.lookAt(dv * WALL_INNER_OFFSET, dv * (WALL_INNER_OFFSET + 1))
 end
 
 local function mk(parent, segmentTag)

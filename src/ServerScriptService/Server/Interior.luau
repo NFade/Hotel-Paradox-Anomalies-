@@ -50,6 +50,25 @@ local function tagInteractive(inst, kind, roomKey, segmentTag)
 	return inst
 end
 
+local function addLampLights(bulb, lightColor, pointRange, pointBrightness, spotRange, spotBrightness, spotAngle)
+	local point = Instance.new("PointLight")
+	point.Color = lightColor
+	point.Range = pointRange
+	point.Brightness = pointBrightness
+	point.Shadows = true
+	point.Parent = bulb
+
+	local spot = Instance.new("SpotLight")
+	spot.Color = lightColor
+	spot.Face = Enum.NormalId.Bottom
+	spot.Angle = spotAngle
+	spot.Range = spotRange
+	spot.Brightness = spotBrightness
+	spot.Shadows = true
+	spot.Parent = bulb
+	return point, spot
+end
+
 local function tableLamp(model, frame, x, y, z, roomKey, segmentTag, shadeHex, interactive)
 	local container = model
 	if interactive then
@@ -57,17 +76,67 @@ local function tableLamp(model, frame, x, y, z, roomKey, segmentTag, shadeHex, i
 		container.Name = "TableLamp"
 		container.Parent = model
 		tagInteractive(container, "TableLamp", roomKey, segmentTag)
+		container:SetAttribute("LampLabel", "Лампа")
 	end
+	local hex = shadeHex or "D3B68E"
+	local shadeColor = Color3.fromHex(hex)
+	local lightColor = shadeColor:Lerp(Color3.fromHex("FFD79A"), 0.55)
 	local make = furniture(container, frame, segmentTag)
 	local base = make("LampBase", V(0.75, 0.14, 0.75), CF(x, y + 0.07, z), brass, metal)
-	make("Stem", V(0.16, 1.35, 0.16), CF(x, y + 0.75, z), brass, metal)
-	local shade = make("Shade", V(1.25, 1.65, 1.65), CF(x, y + 1.58, z) * angle(0, 0, math.pi / 2), shadeHex or "D3B68E", neon)
+	local stem = make("Stem", V(0.16, 1.35, 0.16), CF(x, y + 0.75, z), brass, metal)
+	stem.CastShadow = false
+	local shade = make("Shade", V(1.25, 1.65, 1.65), CF(x, y + 1.58, z) * angle(0, 0, math.pi / 2), hex, fabric)
 	shade.Shape = Enum.PartType.Cylinder
+	shade.CastShadow = false
+	shade.Transparency = 0.18
 	if roomKey then shade:SetAttribute("RoomKey", roomKey) end
-	parts.Light(shade, 10, 0.48)
+	local bulb = make("Bulb", V(0.48, 0.48, 0.48), CF(x, y + 1.38, z), "FFE6B8", neon)
+	bulb.Shape = Enum.PartType.Ball
+	bulb.CastShadow = false
+	bulb.CanCollide = false
+	if roomKey then bulb:SetAttribute("RoomKey", roomKey) end
+	addLampLights(bulb, lightColor, 18, 1.55, 12, 1.15, 120)
 	if interactive then
 		container.PrimaryPart = base
 	end
+	return shade
+end
+
+local function floorLamp(model, frame, x, z, roomKey, segmentTag, shadeHex)
+	local container = Instance.new("Model")
+	container.Name = "FloorLamp"
+	container.Parent = model
+	tagInteractive(container, "TableLamp", roomKey, segmentTag)
+	container:SetAttribute("LampLabel", "Торшер")
+
+	local hex = shadeHex or "E2C493"
+	local shadeColor = Color3.fromHex(hex)
+	local lightColor = shadeColor:Lerp(Color3.fromHex("FFD79A"), 0.6)
+	local make = furniture(container, frame, segmentTag)
+
+	local base = make("LampBase", V(1.45, 0.2, 1.45), CF(x, 0.1, z), brass, metal)
+	local baseCap = make("LampCollar", V(0.24, 0.7, 0.7), CF(x, 0.22, z) * angle(0, 0, math.pi / 2), brass, metal)
+	baseCap.Shape = Enum.PartType.Cylinder
+	local pole = make("FloorLampPole", V(0.2, 5.6, 0.2), CF(x, 3.0, z), brass, metal)
+	pole.CastShadow = false
+	local neck = make("LampFinial", V(0.32, 0.32, 0.32), CF(x, 5.82, z), brass, metal)
+	neck.Shape = Enum.PartType.Ball
+	neck.CastShadow = false
+
+	local shade = make("Shade", V(1.65, 2.25, 2.25), CF(x, 6.35, z) * angle(0, 0, math.pi / 2), hex, fabric)
+	shade.Shape = Enum.PartType.Cylinder
+	shade.CastShadow = false
+	shade.Transparency = 0.22
+	if roomKey then shade:SetAttribute("RoomKey", roomKey) end
+
+	local bulb = make("Bulb", V(0.65, 0.65, 0.65), CF(x, 6.08, z), "FFE6B8", neon)
+	bulb.Shape = Enum.PartType.Ball
+	bulb.CastShadow = false
+	bulb.CanCollide = false
+	if roomKey then bulb:SetAttribute("RoomKey", roomKey) end
+
+	addLampLights(bulb, lightColor, 24, 2.1, 18, 1.6, 115)
+	container.PrimaryPart = base
 	return shade
 end
 
@@ -275,7 +344,7 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag, varia
 		end
 		tvOffset = wallTV(make, 7.22, 6.1, 8.0, 0)
 		Interior.Painting(model, frame * CF(-4.6, 7.1, d - 0.67), location.Carpet, segmentTag)
-		ceilingPendant(make, 0, 8.2, roomKey, 2.6, 16, 0.7)
+		ceilingPendant(make, 0, 8.2, roomKey, 2.6, 15, 0.44)
 		centerAnchorOffset = CF(0, 0.1, 9.2) * angle(0, math.pi, 0)
 
 	elseif chosen == "CheckOutRoom" then
@@ -293,8 +362,9 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag, varia
 		chairUnit(make, CF(-6.5, 0, 6.2) * angle(0, 0.48, 0), "6D3B46")
 		deskAnchorOffset = CF(6.9, 0.08, 9.4) * angle(0, math.pi / 2, 0)
 		tvOffset = wallTV(make, 9.22, 6.1, 9.4, 0)
+		floorLamp(model, frame, -7.8, 9.4, roomKey, segmentTag, "E2C493")
 		Interior.Painting(model, frame * CF(-5.6, 7.2, d - 0.67), location.Carpet, segmentTag)
-		ceilingPendant(make, 0, 9.5, roomKey, 3.0, 18, 0.75)
+		ceilingPendant(make, 0, 9.5, roomKey, 3.0, 17, 0.46)
 		centerAnchorOffset = CF(0, 0.1, 9.5) * angle(0, math.pi, 0)
 
 	elseif chosen == "KingSuite" then
@@ -319,9 +389,10 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag, varia
 		chairUnit(make, CF(8.6, 0, 12.6) * angle(0, -math.pi / 2, 0), "6E3A44")
 		deskAnchorOffset = CF(10.6, 0.08, 12.6) * angle(0, math.pi / 2, 0)
 		tvOffset = wallTV(make, 13.22, 6.1, 12.6, 0)
+		floorLamp(model, frame, -11.8, 5.2, roomKey, segmentTag, "E2C493")
 		Interior.Painting(model, frame * CF(-6.4, 7.5, d - 0.67), location.Carpet, segmentTag)
-		ceilingPendant(make, 0, 11.0, roomKey, 3.6, 24, 0.85)
-		ceilingPendant(make, 0, 21.0, roomKey, 3.0, 20, 0.72)
+		ceilingPendant(make, 0, 11.0, roomKey, 3.6, 22, 0.52)
+		ceilingPendant(make, 0, 21.0, roomKey, 3.0, 18, 0.46)
 		centerAnchorOffset = CF(0, 0.1, 14.0) * angle(0, math.pi, 0)
 
 	elseif chosen == "VIPLounge" then
@@ -338,9 +409,8 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag, varia
 		end
 		make("CoffeeTable", V(2.3, 0.26, 4.4), CF(-7.0, 1.48, 13.7), walnut, wood)
 		make("Pedestal", V(0.85, 1.35, 0.85), CF(-7.0, 0.675, 13.7), brass, metal)
-		-- Ornate floor lamp.
-		make("FloorLampPole", V(0.22, 5.4, 0.22), CF(-12.6, 2.7, 7.8), brass, metal)
-		tableLamp(model, frame, -12.6, 5.3, 7.8, roomKey, segmentTag, "E2C493", true)
+		-- Ornate standing floor lamp (real light source).
+		floorLamp(model, frame, -12.6, 7.8, roomKey, segmentTag, "E2C493")
 		-- Mini-bar counter right front.
 		make("MiniBar", V(2.8, 3.1, 6.2), CF(12.6, 1.55, 8.8), walnut, wood)
 		make("MiniBarTop", V(3.0, 0.28, 6.4), CF(12.6, 3.24, 8.8), cream, Enum.Material.Marble)
@@ -359,8 +429,8 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag, varia
 		deskAnchorOffset = CF(11.4, 0.08, 21.6) * angle(0, math.pi / 2, 0)
 		tvOffset = wallTV(make, 14.22, 6.1, 21.6, 0)
 		Interior.Painting(model, frame * CF(-9.0, 7.5, d - 0.67), location.Carpet, segmentTag)
-		ceilingPendant(make, 0, 12.0, roomKey, 3.8, 26, 0.88)
-		ceilingPendant(make, 0, 24.0, roomKey, 3.2, 22, 0.74)
+		ceilingPendant(make, 0, 12.0, roomKey, 3.8, 24, 0.52)
+		ceilingPendant(make, 0, 24.0, roomKey, 3.2, 20, 0.46)
 		centerAnchorOffset = CF(0, 0.1, 15.5) * angle(0, math.pi, 0)
 
 	else -- StandardTwin
@@ -375,8 +445,9 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag, varia
 		chairUnit(make, CF(4.9, 0, 9.2) * angle(0, -math.pi / 2, 0), "6B3D35")
 		deskAnchorOffset = CF(6.8, 0.08, 9.2) * angle(0, math.pi / 2, 0)
 		tvOffset = wallTV(make, 9.22, 6.1, 9.2, 0)
+		floorLamp(model, frame, -7.8, 6.0, roomKey, segmentTag, "E2C493")
 		Interior.Painting(model, frame * CF(-2.9, 7.2, d - 0.67), location.Carpet, segmentTag)
-		ceilingPendant(make, 0, 8.2, roomKey, 3.0, 18, 0.75)
+		ceilingPendant(make, 0, 8.2, roomKey, 3.0, 17, 0.46)
 		centerAnchorOffset = CF(0, 0.1, 8.2) * angle(0, math.pi, 0)
 	end
 
@@ -673,6 +744,7 @@ function Interior.AtriumReception(model, location, anchors, origin)
 	local plant = make("Planter", V(2, 1.6, 2), CF(8.2, 0.8, 7.8), "9C6745", tile)
 	plant:SetAttribute("ThemeRole", "Wood")
 	make("Leaves", V(2.4, 2.8, 2.4), CF(8.2, 3.0, 7.8), "3A7351", Enum.Material.Grass).Shape = Enum.PartType.Ball
+	floorLamp(model, origin, 8.8, -5.0, "Near", nil, "E2C493")
 	local anchor = Interior.Anchor(anchors, "Near", origin * CF(-2.5, 0.1, -4), "ресепшн", "Reception", "Near", "Large", true)
 	anchor:SetAttribute("Level", 1)
 end
@@ -689,6 +761,7 @@ function Interior.AtriumLounge(model, location, anchors, origin, segmentTag)
 	Interior.Painting(model, origin * CF(10.88, 6.1, 0) * angle(0, math.pi / 2, 0), location.Carpet, segmentTag)
 	make("CoffeeTable", V(1.4, 0.22, 3.6), CF(6.9, 1.55, 0), walnut, wood)
 	make("Pedestal", V(0.65, 1.44, 0.65), CF(6.9, 0.72, 0), brass, metal):SetAttribute("ThemeRole", "Trim")
+	floorLamp(model, origin, 9.1, -5.6, "UpperLevel", segmentTag, "E2C493")
 	local anchor = Interior.Anchor(anchors, "UpperLevel", origin * CF(-1.5, 0.1, 0) * angle(0, math.pi, 0), "гостиная", "UpperLevel", "UpperLevel", "Large", true)
 	anchor:SetAttribute("Level", 2)
 end
