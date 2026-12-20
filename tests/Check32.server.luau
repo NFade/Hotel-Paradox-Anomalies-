@@ -624,3 +624,31 @@ do
 	sinkModel:Destroy()
 	print("[HP34.7] SinkFlood crimson blood & corridor spill PASS")
 end
+
+-- Build 3.4.8: FirstPersonViewmodel module presence & PromptAnim attribute coverage across interactive prompts.
+do
+	local clientScripts = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts")
+	local clientFolder = clientScripts and clientScripts:FindFirstChild("Client")
+	assert(clientFolder and clientFolder:FindFirstChild("FirstPersonViewmodel"),
+		"Missing StarterPlayerScripts.Client.FirstPersonViewmodel module")
+
+	local seenAnims = {}
+	for seed = 1, 20 do
+		local m = builder.Generate(locationsById["Hotel_Uncommon_Linen"] or loc, seed, themesConfig.ById.Classic)
+		builder.Place(m, 5, false)
+		for _, desc in m:GetDescendants() do
+			if desc:IsA("ProximityPrompt") then
+				local anim = desc:GetAttribute("PromptAnim")
+				if typeof(anim) == "string" and anim ~= "" then
+					seenAnims[anim] = (seenAnims[anim] or 0) + 1
+				end
+			end
+		end
+		m:Destroy()
+	end
+	for _, requiredAnim in { "Quick", "Door", "Wardrobe", "Curtains", "ShowerCurtain" } do
+		assert((seenAnims[requiredAnim] or 0) > 0, "Missing PromptAnim '" .. requiredAnim .. "' across generated hotel prompts")
+	end
+	print(string.format("[HP34.8] FirstPersonViewmodel & PromptAnim PASS (Quick=%d Door=%d Wardrobe=%d Curtains=%d Shower=%d)",
+		seenAnims.Quick or 0, seenAnims.Door or 0, seenAnims.Wardrobe or 0, seenAnims.Curtains or 0, seenAnims.ShowerCurtain or 0))
+end

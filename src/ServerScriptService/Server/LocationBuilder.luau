@@ -120,6 +120,7 @@ local function buildExitWall(model, center, exitDir, wallColor, segmentTag)
 	prompt.MaxActivationDistance = 8.5
 	prompt.RequiresLineOfSight = false
 	prompt.ClickablePrompt = true
+	prompt:SetAttribute("PromptAnim", "Quick")
 	prompt.Parent = door
 
 	-- Ornate sliding-door center seam & brushed brass jambs (non-colliding so hitbox touches ExitElevator cleanly).

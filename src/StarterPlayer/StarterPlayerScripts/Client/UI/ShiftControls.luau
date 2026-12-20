@@ -33,11 +33,19 @@ return function(hud, box, bar)
 	offer.Size = UDim2.new(0.82,0,0,102)
 	offer.AnchorPoint,offer.Position = Vector2.new(0.5,0.5),UDim2.fromScale(0.5,0.53)
 	offer.Visible,offer.Active,offer.Parent = false,true,gui
+	hud.RetryOffer = offer
+	local offerModal = Instance.new("TextButton")
+	offerModal.Name = "ModalUnlock"
+	offerModal.Size, offerModal.BackgroundTransparency, offerModal.Text = UDim2.fromScale(1,1), 1, ""
+	offerModal.AutoButtonColor, offerModal.Modal, offerModal.ZIndex = false, true, 0
+	offerModal.Parent = offer
 	Instance.new("UICorner",offer)
 	Instance.new("UISizeConstraint",offer).MaxSize = Vector2.new(460,102)
 	local timer = box(offer,"Countdown",UDim2.new(1,-12,0,35),UDim2.fromOffset(6,5),ink,"FFFFFF",16)
 	local retry = product(offer,"Retry",UDim2.new(0.5,-9,0,48),UDim2.fromOffset(6,45),mint)
+	retry.Modal = true
 	local pass = product(offer,"Extra",UDim2.new(0.5,-9,0,48),UDim2.new(0.5,3,0,45),gold)
+	pass.Modal = true
 	local function refresh()
 		local s = hud.State
 		if not s.Index then return end
@@ -46,6 +54,7 @@ return function(hud, box, bar)
 		offer.Visible = not not pending
 		if pending then
 			hud.Panel.Visible = false
+			if hud.CursorUnlock then hud.CursorUnlock.Visible = false end
 			timer.Text = string.format("Промах  •  %.1f с  •  TEST без списания",s.Retry-now)
 			retry.Visible,pass.Visible = not s.UsedRetry,not s.Pass and s.Mode ~= "Preview"
 		end

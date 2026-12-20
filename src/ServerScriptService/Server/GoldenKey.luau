@@ -141,6 +141,7 @@ function GoldenKey.Spawn(room, player, rng, luck, forceSpawn, onCollected)
 	prompt.ClickablePrompt = true
 	prompt.MaxActivationDistance = 7
 	prompt.RequiresLineOfSight = not CLOSED_COMPARTMENTS[kind]
+	prompt:SetAttribute("PromptAnim", "Quick")
 	prompt.Parent = shaft
 
 	local closed = false

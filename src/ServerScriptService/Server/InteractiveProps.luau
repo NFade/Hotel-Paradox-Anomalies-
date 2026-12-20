@@ -35,11 +35,12 @@ local function playSound(parent, assetKey, volume, pitch, looped)
 	return created
 end
 
-local function makePrompt(parent, objectText, actionText, maxDist)
+local function makePrompt(parent, objectText, actionText, maxDist, promptAnim)
 	local existing = parent:FindFirstChildOfClass("ProximityPrompt")
 	if existing then
 		existing.ClickablePrompt = true
 		existing.RequiresLineOfSight = false
+		if promptAnim then existing:SetAttribute("PromptAnim", promptAnim) end
 		return existing
 	end
 	local prompt = Instance.new("ProximityPrompt")
@@ -51,6 +52,7 @@ local function makePrompt(parent, objectText, actionText, maxDist)
 	prompt.MaxActivationDistance = maxDist or 7
 	prompt.RequiresLineOfSight = false
 	prompt.ClickablePrompt = true
+	prompt:SetAttribute("PromptAnim", promptAnim or "Quick")
 	prompt.Parent = parent
 	return prompt
 end
@@ -227,7 +229,7 @@ local function bindTableLamp(inst, ownerUserId)
 	end)
 end
 
-local function bindSlideGroup(inst, ownerUserId, objectText, openText, closeText, defaultOffset, maxDist)
+local function bindSlideGroup(inst, ownerUserId, objectText, openText, closeText, defaultOffset, maxDist, duration, promptAnim)
 	local anchor = promptPart(inst)
 	if not anchor then return end
 	local offsetAttr = inst:GetAttribute("SlideOffset")
@@ -245,7 +247,8 @@ local function bindSlideGroup(inst, ownerUserId, objectText, openText, closeText
 	local baseCF = anchor.CFrame
 	local open = false
 	inst:SetAttribute("Open", false)
-	local prompt = makePrompt(anchor, objectText, openText, maxDist or 6.5)
+	local tweenDur = duration or 0.28
+	local prompt = makePrompt(anchor, objectText, openText, maxDist or 6.5, promptAnim or "Quick")
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, anchor, prompt.MaxActivationDistance) then return end
 		open = not open
@@ -256,7 +259,7 @@ local function bindSlideGroup(inst, ownerUserId, objectText, openText, closeText
 		for _, item in partsList do
 			if item.Part.Parent then
 				local targetCF = if open then item.ClosedCF + worldDelta else item.ClosedCF
-				tweenService:Create(item.Part, TweenInfo.new(0.28, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+				tweenService:Create(item.Part, TweenInfo.new(tweenDur, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
 					CFrame = targetCF,
 				}):Play()
 			end
@@ -284,7 +287,7 @@ local function bindCurtains(inst, ownerUserId)
 	inst:SetAttribute("Open", false)
 	local baseCF = anchor.CFrame
 	local spread = inst:GetAttribute("SlideDistance") or 1.6
-	local prompt = makePrompt(anchor, "Шторы", "Раздвинуть", 7.5)
+	local prompt = makePrompt(anchor, "Шторы", "Раздвинуть", 7.5, "Curtains")
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, anchor, prompt.MaxActivationDistance) then return end
 		open = not open
@@ -295,7 +298,7 @@ local function bindCurtains(inst, ownerUserId)
 			if item.Part.Parent then
 				local shift = baseCF:VectorToWorldSpace(Vector3.new(item.Dir * spread, 0, 0))
 				local targetCF = if open then item.ClosedCF + shift else item.ClosedCF
-				tweenService:Create(item.Part, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+				tweenService:Create(item.Part, TweenInfo.new(0.85, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
 					CFrame = targetCF,
 				}):Play()
 			end
@@ -492,6 +495,26 @@ local function bindSinkFaucet(inst, ownerUserId)
 	end)
 end
 
+local function bindVendingButton(inst, ownerUserId)
+	local panel = promptPart(inst)
+	if not panel then return end
+	local cooldown = false
+	local prompt = makePrompt(panel, "Автомат", "Нажать кнопку", 6.5, "Quick")
+	prompt.Triggered:Connect(function(player)
+		if cooldown or not allowed(player, ownerUserId, panel, prompt.MaxActivationDistance) then return end
+		cooldown = true
+		playSound(panel, "Switch", 0.32, 1.15, false)
+		task.delay(0.25, function()
+			if panel.Parent then
+				playSound(panel, "Slide", 0.28, 0.72, false)
+			end
+		end)
+		task.delay(0.9, function()
+			cooldown = false
+		end)
+	end)
+end
+
 function InteractiveProps.Bind(model: Model, ownerUserId: number?)
 	if not model or not model.Parent and not model:IsA("Model") then return end
 	local uid = resolveOwnerUserId(ownerUserId)
@@ -507,19 +530,21 @@ function InteractiveProps.Bind(model: Model, ownerUserId: number?)
 		elseif kind == "TableLamp" then
 			bindTableLamp(desc, uid)
 		elseif kind == "Drawer" then
-			bindSlideGroup(desc, uid, "Ящик", "Открыть", "Закрыть", Vector3.new(0, 0, -1.15), 6)
+			bindSlideGroup(desc, uid, "Ящик", "Открыть", "Закрыть", Vector3.new(0, 0, -1.15), 6, 0.28, "Quick")
 		elseif kind == "Curtains" then
 			bindCurtains(desc, uid)
 		elseif kind == "UnderSink" then
 			bindUnderSink(desc, uid)
 		elseif kind == "ShowerCurtain" then
-			bindSlideGroup(desc, uid, "Шторка", "Сдвинуть", "Закрыть", Vector3.new(2.2, 0, 0), 6.5)
+			bindSlideGroup(desc, uid, "Шторка", "Сдвинуть", "Закрыть", Vector3.new(2.2, 0, 0), 6.5, 0.90, "ShowerCurtain")
 		elseif kind == "ToiletFlush" then
 			bindToiletFlush(desc, uid)
 		elseif kind == "ExhaustVent" then
 			bindExhaustVent(desc, uid)
 		elseif kind == "SinkFaucet" then
 			bindSinkFaucet(desc, uid)
+		elseif kind == "VendingButton" then
+			bindVendingButton(desc, uid)
 		end
 	end
 end

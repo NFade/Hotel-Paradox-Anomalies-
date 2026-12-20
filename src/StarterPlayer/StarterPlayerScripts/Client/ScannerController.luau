@@ -145,7 +145,13 @@ function Scanner.Start(hud)
 		local center = root.Position+Vector3.new(0,1.5,0)
 		local look = marker.CFrame.LookVector
 		camera.Focus = CFrame.new(center)
-		camera.CFrame = CFrame.lookAt(center - look*11 + Vector3.new(0,2,0), center)
+		if current.Location then
+			-- First-person entry inside the hotel looks straight down the corridor.
+			camera.CFrame = CFrame.lookAt(center, center + look * 12)
+		else
+			-- Classic 3rd-person camera in the lobby.
+			camera.CFrame = CFrame.lookAt(center - look*11 + Vector3.new(0,2,0), center)
+		end
 	end)
 	local function shoot(point)
 		local camera, model = workspace.CurrentCamera, room()
@@ -161,6 +167,7 @@ function Scanner.Start(hud)
 		end
 		local result = cast(ray)
 		nextShot = os.clock()+0.45
+		if hud.OnSnap then hud.OnSnap() end
 		flash.BackgroundTransparency = 0.32
 		tween:Create(flash,TweenInfo.new(0.21),{BackgroundTransparency = 1}):Play()
 		remote.Action:FireServer("Scan", hud.State.Serial, result and result.Instance, ray.Origin, ray.Direction)
@@ -173,7 +180,9 @@ function Scanner.Start(hud)
 	input.InputBegan:Connect(function(event, processed)
 		if processed then return end
 		if event.UserInputType == Enum.UserInputType.MouseButton1 then
-			shoot(input:GetMouseLocation())
+			local lockedFP = (player.CameraMode == Enum.CameraMode.LockFirstPerson)
+				and not (hud.HasModalOpen and hud.HasModalOpen())
+			shoot(if lockedFP then nil else input:GetMouseLocation())
 		elseif event.KeyCode == Enum.KeyCode.Q then
 			shoot(nil)
 		end

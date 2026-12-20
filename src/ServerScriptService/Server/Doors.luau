@@ -37,6 +37,7 @@ function Doors.Build(parent, frame, id, label)
 	-- HingeSide = -1 with OpenAngle = -95 swings the panel inward (+Z_local).
 	local closed = frame*CF(0,3.9,0)
 	local entry, pivot = entryWithPrompt(parent,closed,id,label,8,false)
+	pivot.ProximityPrompt:SetAttribute("PromptAnim","Door")
 	local panel = leaf(entry,"Leaf",closed*CF(0,0.01,0),V(4.4,7.78,0.28),-1,-95,"754D46")
 	local nav = Instance.new("PathfindingModifier")
 	nav.PassThrough = true
@@ -55,6 +56,7 @@ end
 function Doors.BuildWardrobe(parent, frame, id)
 	-- The cabinet opens out towards the player. A single prompt swings both leaves.
 	local entry = entryWithPrompt(parent,frame*CF(0,0,-0.45),id,"Шкаф",5,true)
+	entry.Threshold.ProximityPrompt:SetAttribute("PromptAnim","Wardrobe")
 	for _, side in {-1,1} do
 		leaf(entry,if side == -1 then "Left" else "Right",frame*CF(side*1.275,0,0),
 			V(2.55,7.13,0.22),side,-side*95,"794735")
@@ -89,7 +91,8 @@ local function bindEntry(entry, owner, isPassage)
 		prompt.ActionText = if open then "Закрыть" else "Открыть"
 		prompt.Enabled = false
 		for _, leaf in leaves do leaf.Panel.CanCollide = false end
-		motion = tweenService:Create(progress,TweenInfo.new(0.4,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),
+		local duration = if isPassage then 0.45 else 0.55
+		motion = tweenService:Create(progress,TweenInfo.new(duration,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),
 			{Value = if open then 1 else 0})
 		motion.Completed:Once(function(state)
 			if state ~= Enum.PlaybackState.Completed or not entry.Parent then return end

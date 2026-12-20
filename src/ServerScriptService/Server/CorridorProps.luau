@@ -144,7 +144,9 @@ function builders.VendingMachine(parent, wf, segmentTag, anchors, cellName)
 			m("Snack", V(0.45, 0.55, 0.35), wf * CF(-1.12 + col * 0.55, 2.75 + row * 0.95, 1.42), c, plastic)
 		end
 	end
-	m("CoinPanel", V(0.68, 2.2, 0.14), wf * CF(1.18, 4.0, 1.68), "242129", metal)
+	local coinPanel = m("CoinPanel", V(0.68, 2.2, 0.14), wf * CF(1.18, 4.0, 1.68), "242129", metal)
+	coinPanel:SetAttribute("InteractiveKind", "VendingButton")
+	coinPanel:SetAttribute("RoomKey", cellName)
 	m("PickupBin", V(2.2, 0.85, 0.22), wf * CF(-0.42, 1.05, 1.66), "1B191F", metal)
 	if typeof(anchors) == "Instance" then
 		local vName = (cellName or "Cell") .. "_Vending"

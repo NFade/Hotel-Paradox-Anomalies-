@@ -35,6 +35,7 @@ return function(gui, remotes, hud)
 	sting.PlaybackSpeed, sting.Volume, sting.Parent = 0.75,0.65,gui
 	remotes.Scare.OnClientEvent:Connect(function(serial)
 		if hud.State.Serial ~= serial then return end
+		if hud.OnScare then hud.OnScare() end
 		hud.Panel.Visible = false
 		face.Size = UDim2.fromScale(0.2,0.2)
 		veil.Visible = true

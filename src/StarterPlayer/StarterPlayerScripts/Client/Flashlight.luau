@@ -31,6 +31,7 @@ return function(hud)
 	local enabled, inside = true, false
 	local function setEnabled(on)
 		enabled = on
+		hud.FlashlightOn = on
 		button.Text = if on then "Свет вкл." else "Свет выкл."
 		button.BackgroundColor3 = Color3.fromHex(if on then "E0C396" else "283040")
 		button.TextColor3 = Color3.fromHex(if on then "171B22" else "EEE7DF")
@@ -53,9 +54,11 @@ return function(hud)
 		local camera = workspace.CurrentCamera
 		beam.Enabled = enabled and inRoom and head ~= nil and camera ~= nil
 		if beam.Enabled then
-			local aim = camera.CFrame.Position + camera.CFrame.LookVector*24
-			if (aim - head.Position).Magnitude > 0.1 then
-				source.WorldCFrame = CFrame.lookAt(head.Position,aim)
+			local muzzle = hud.ViewmodelMuzzle
+			local origin = if typeof(muzzle) == "Vector3" then muzzle else head.Position
+			local aim = camera.CFrame.Position + camera.CFrame.LookVector*36
+			if (aim - origin).Magnitude > 0.1 then
+				source.WorldCFrame = CFrame.lookAt(origin, aim)
 			end
 		end
 	end)

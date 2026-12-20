@@ -1,3 +1,4 @@
+local input = game:GetService("UserInputService")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local remote = require(shared:WaitForChild("Remotes"))
 local config = require(shared.Configs.UpgradesConfig)
@@ -98,16 +99,35 @@ function HUD.Start()
 	panel.Size, panel.Position = UDim2.new(0.92,0,1,-62), UDim2.new(0.5,0,0.5,24)
 	panel.AnchorPoint, panel.Visible, panel.Active = Vector2.new(0.5,0.5), false, true
 	panel.Parent = gui
+	-- Transparent Modal button unlocks the mouse cursor automatically when LockFirstPerson is active.
+	local panelModal = Instance.new("TextButton")
+	panelModal.Name = "ModalUnlock"
+	panelModal.Size, panelModal.BackgroundTransparency, panelModal.Text = UDim2.fromScale(1,1), 1, ""
+	panelModal.AutoButtonColor, panelModal.Modal, panelModal.ZIndex = false, true, 0
+	panelModal.Parent = panel
+	-- Lightweight PC cursor-unlock button toggled with Tab inside a hotel shift so top-bar UI stays clickable.
+	local cursorUnlock = Instance.new("TextButton")
+	cursorUnlock.Name = "CursorUnlock"
+	cursorUnlock.Size, cursorUnlock.BackgroundTransparency, cursorUnlock.Text = UDim2.fromOffset(1,1), 1, ""
+	cursorUnlock.AutoButtonColor, cursorUnlock.Modal, cursorUnlock.Visible = false, true, false
+	cursorUnlock.Parent = gui
 	HUD.Panel = panel
+	HUD.CursorUnlock = cursorUnlock
+	HUD.FlashlightOn = true
+	HUD.HasModalOpen = function()
+		local retryOpen = HUD.RetryOffer ~= nil and HUD.RetryOffer.Visible
+		return panel.Visible or retryOpen or cursorUnlock.Visible
+	end
 	require(script.Parent.ShiftControls)(HUD,box,bar)
 	local max = Instance.new("UISizeConstraint")
 	max.MaxSize, max.Parent = Vector2.new(440,360), panel
 	Instance.new("UICorner",panel)
 	local title = box(panel,"Title",UDim2.new(1,-60,0,34),UDim2.fromOffset(8,3),ink,gold,18)
 	local close = box(panel,"Close",UDim2.fromOffset(40,34),UDim2.new(1,-44,0,4),"34446A",white,18,true)
-	close.Text = "×"
+	close.Text, close.Modal = "×", true
 	local body = box(panel,"Details",UDim2.new(1,-12,1,-94),UDim2.fromOffset(6,43),"1E2942",white,17)
 	local confirm = box(panel,"Confirm",UDim2.new(1,-12,0,38),UDim2.new(0,6,1,-44),mint,ink,16,true)
+	confirm.Modal = true
 	local mode
 	local function renderMenu()
 		local state = HUD.State
@@ -119,9 +139,18 @@ function HUD.Start()
 	local function toggle(which)
 		if not HUD.State.Index then return end
 		panel.Visible = not panel.Visible or mode ~= which
+		if panel.Visible then cursorUnlock.Visible = false end
 		mode = which
 		renderMenu()
 	end
+	input.InputBegan:Connect(function(event, processed)
+		if processed then return end
+		if event.KeyCode == Enum.KeyCode.I then
+			toggle("Index")
+		elseif event.KeyCode == Enum.KeyCode.Tab and HUD.State.Location ~= nil and not panel.Visible and not (HUD.RetryOffer and HUD.RetryOffer.Visible) then
+			cursorUnlock.Visible = not cursorUnlock.Visible
+		end
+	end)
 	index.Activated:Connect(function() toggle("Index") end)
 	prestige.Activated:Connect(function() toggle("Prestige") end)
 	close.Activated:Connect(function() panel.Visible = false end)
@@ -144,6 +173,7 @@ function HUD.Start()
 		HUD.State = state
 		if old.Location ~= state.Location or old.Serial ~= state.Serial then
 			panel.Visible = false
+			cursorUnlock.Visible = false
 		end
 		local streakPay = config.StreakPay or 0.03
 		local maxStreakPay = config.MaxStreakPay or 1.5

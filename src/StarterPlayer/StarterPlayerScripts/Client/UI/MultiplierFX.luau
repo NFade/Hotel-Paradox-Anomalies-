@@ -798,6 +798,7 @@ return function(_hud)
 		skipBtn.Text = ""
 		skipBtn.AutoButtonColor = false
 		skipBtn.Active = true
+		skipBtn.Modal = true
 		skipBtn.ZIndex = 20
 		skipBtn.Parent = card
 
