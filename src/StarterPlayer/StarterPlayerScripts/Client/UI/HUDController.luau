@@ -116,7 +116,7 @@ function HUD.Start()
 	HUD.FlashlightOn = true
 	HUD.HasModalOpen = function()
 		local retryOpen = HUD.RetryOffer ~= nil and HUD.RetryOffer.Visible
-		return panel.Visible or retryOpen or cursorUnlock.Visible
+		return panel.Visible or retryOpen or cursorUnlock.Visible or HUD.PayoutOpen == true or HUD.State.AwaitingChoice == true
 	end
 	require(script.Parent.ShiftControls)(HUD,box,bar)
 	local max = Instance.new("UISizeConstraint")

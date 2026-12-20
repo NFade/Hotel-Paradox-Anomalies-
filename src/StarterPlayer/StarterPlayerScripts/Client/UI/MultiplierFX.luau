@@ -4,6 +4,7 @@ local players = game:GetService("Players")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local soundService = game:GetService("SoundService")
 local tweenService = game:GetService("TweenService")
+local userInput = game:GetService("UserInputService")
 
 local PING_SOUND = "rbxasset://sounds/electronicpingshort.wav"
 local INK = Color3.fromHex("11192C")
@@ -646,6 +647,10 @@ return function(_hud)
 		clearNode(payoutRoot)
 
 		local exitType = data.ExitType
+		local awaitChoice = data.AwaitChoice == true
+		local choiceSerial = data.Serial
+		local actionRemote = require(shared:WaitForChild("Remotes")).Action
+		hud.PayoutOpen = true
 		local isElevator = exitType == "ELEVATOR"
 		local isSafe = exitType == "SAFE"
 		local accent = if isElevator or isSafe then MINT else GOLD
@@ -674,7 +679,7 @@ return function(_hud)
 		card.Name = "Card"
 		card.AnchorPoint = Vector2.new(0.5, 0.5)
 		card.Position = UDim2.fromScale(0.5, 0.5)
-		card.Size = UDim2.new(0.92, 0, 0, 264)
+		card.Size = UDim2.new(0.92, 0, 0, if awaitChoice then 318 else 264)
 		card.BackgroundColor3 = CARD_BG
 		card.BackgroundTransparency = 0.05
 		card.Active = false
@@ -683,8 +688,8 @@ return function(_hud)
 		stroke(card, accent, 2.5, 0.05)
 
 		local cap = Instance.new("UISizeConstraint")
-		cap.MinSize = Vector2.new(280, 236)
-		cap.MaxSize = Vector2.new(560, 280)
+		cap.MinSize = Vector2.new(280, if awaitChoice then 280 else 236)
+		cap.MaxSize = Vector2.new(560, if awaitChoice then 334 else 280)
 		cap.Parent = card
 
 		local grad = Instance.new("UIGradient")
@@ -740,7 +745,7 @@ return function(_hud)
 		local strip = Instance.new("Frame")
 		strip.Name = "ChipsStrip"
 		strip.Position = UDim2.fromOffset(0, 38)
-		strip.Size = UDim2.new(1, 0, 1, -124)
+		strip.Size = UDim2.new(1, 0, 1, if awaitChoice then -182 else -124)
 		strip.BackgroundTransparency = 1
 		strip.Active = false
 		strip.Parent = body
@@ -776,20 +781,76 @@ return function(_hud)
 			table.insert(chips, { Frame = c, Scale = sc, Mult = tonumber(step.Mult) or 1 })
 		end
 
+		local bottomOffset = if awaitChoice then -58 else 0
 		local caption = label(body, "Caption", "BASE " .. fmtCash(baseVal), Color3.fromHex("98A9CB"), Enum.Font.GothamBold, 13)
-		caption.Position = UDim2.new(0, 0, 1, -82)
+		caption.Position = UDim2.new(0, 0, 1, -82 + bottomOffset)
 		caption.Size = UDim2.new(1, 0, 0, 16)
 
 		local cash = label(body, "Cash", fmtCash(baseVal), WHITE, Enum.Font.GothamBlack, 48, Enum.TextXAlignment.Center)
-		cash.Position = UDim2.new(0, 0, 1, -66)
+		cash.Position = UDim2.new(0, 0, 1, -66 + bottomOffset)
 		cash.Size = UDim2.new(1, 0, 0, 48)
 		local cashScale = Instance.new("UIScale")
 		cashScale.Scale = 1
 		cashScale.Parent = cash
 
 		local footer = label(body, "Footer", "Tap card to skip", Color3.fromHex("6E80A4"), Enum.Font.GothamMedium, 12)
-		footer.Position = UDim2.new(0, 0, 1, -16)
+		footer.Position = UDim2.new(0, 0, 1, -16 + bottomOffset)
 		footer.Size = UDim2.new(1, 0, 0, 16)
+
+		-- Post-exit elevator choice buttons (Next Floor / To Lobby keeping Streak).
+		local choiceRow = Instance.new("Frame")
+		choiceRow.Name = "ChoiceRow"
+		choiceRow.Position = UDim2.new(0, 0, 1, -50)
+		choiceRow.Size = UDim2.new(1, 0, 0, 48)
+		choiceRow.BackgroundTransparency = 1
+		choiceRow.Visible = false
+		choiceRow.ZIndex = 25
+		choiceRow.Parent = body
+
+		local function makeChoiceBtn(name, pos, size, bg, fg, strokeCol, titleText, keyHint)
+			local btn = Instance.new("TextButton")
+			btn.Name = name
+			btn.Position = pos
+			btn.Size = size
+			btn.BackgroundColor3 = bg
+			btn.TextColor3 = fg
+			btn.Font = Enum.Font.GothamBold
+			btn.TextScaled = true
+			btn.TextWrapped = true
+			btn.AutoButtonColor = true
+			btn.Modal = true
+			btn.ZIndex = 26
+			btn.Text = if userInput.TouchEnabled or not keyHint then titleText else titleText .. "\n[" .. keyHint .. "]"
+			btn.Parent = choiceRow
+			corner(btn, 10)
+			if strokeCol then stroke(btn, strokeCol, 1.8, 0.15) end
+			pad(btn, 6, 6, 4, 4)
+			local limit = Instance.new("UITextSizeConstraint")
+			limit.MaxTextSize = 15
+			limit.Parent = btn
+			return btn
+		end
+
+		local nextBtn = makeChoiceBtn(
+			"NextFloorBtn",
+			UDim2.fromScale(0, 0),
+			UDim2.new(0.5, -5, 1, 0),
+			Color3.fromHex("5FF2C4"),
+			INK,
+			nil,
+			"СЛЕДУЮЩИЙ ЭТАЖ",
+			"Space / Enter / E"
+		)
+		local lobbyBtn = makeChoiceBtn(
+			"LobbyBtn",
+			UDim2.new(0.5, 5, 0, 0),
+			UDim2.new(0.5, -5, 1, 0),
+			Color3.fromHex("26314A"),
+			GOLD,
+			GOLD,
+			"В ЛОББИ (сохранить Streak)",
+			"Q / L"
+		)
 
 		local skipBtn = Instance.new("TextButton")
 		skipBtn.Name = "SkipButton"
@@ -805,6 +866,31 @@ return function(_hud)
 		local skipped = false
 		local finalized = false
 		local dismissStarted = false
+		local choiceSent = false
+		local inputConn = nil
+
+		local function disconnectInput()
+			if inputConn and inputConn.Connected then
+				inputConn:Disconnect()
+			end
+			inputConn = nil
+		end
+
+		local function choose(actionName)
+			if choiceSent or myToken ~= payoutToken then return end
+			choiceSent = true
+			disconnectInput()
+			hud.PayoutOpen = false
+			nextBtn.Active, lobbyBtn.Active = false, false
+			fadeAll(root, 0.2)
+			task.delay(0.22, function()
+				if myToken == payoutToken then clearNode(root) end
+			end)
+			actionRemote:FireServer(actionName, choiceSerial)
+		end
+
+		nextBtn.Activated:Connect(function() choose("NextFloor") end)
+		lobbyBtn.Activated:Connect(function() choose("ToLobby") end)
 
 		local function shakeCard(mult)
 			local amp = math.clamp(3 + (mult - 1) * 1.35, 4, 8)
@@ -834,13 +920,18 @@ return function(_hud)
 			tw(cashScale, 0.18, { Scale = 1 }, Enum.EasingStyle.Back)
 			footer.Text = ""
 			skipBtn.Active = false
+			skipBtn.Visible = false
 			if playChime then
 				playPing(math.min(2.0, 0.95 + #chips * 0.14), 0.38)
 			end
-			if not dismissStarted then
+			if awaitChoice then
+				choiceRow.Visible = true
+			elseif not dismissStarted then
 				dismissStarted = true
 				task.delay(1.8, function()
 					if myToken ~= payoutToken then return end
+					disconnectInput()
+					hud.PayoutOpen = false
 					fadeAll(root, 0.32)
 					task.wait(0.36)
 					if myToken == payoutToken then clearNode(root) end
@@ -852,6 +943,24 @@ return function(_hud)
 			if not finalized then
 				skipped = true
 				finalize(true)
+			end
+		end)
+
+		root.Destroying:Connect(disconnectInput)
+		inputConn = userInput.InputBegan:Connect(function(event, processed)
+			if processed or myToken ~= payoutToken or choiceSent then return end
+			local kc = event.KeyCode
+			if not finalized then
+				if kc == Enum.KeyCode.Space or kc == Enum.KeyCode.Return then
+					skipped = true
+					finalize(true)
+				end
+			elseif awaitChoice then
+				if kc == Enum.KeyCode.Space or kc == Enum.KeyCode.Return or kc == Enum.KeyCode.E then
+					choose("NextFloor")
+				elseif kc == Enum.KeyCode.Q or kc == Enum.KeyCode.L then
+					choose("ToLobby")
+				end
 			end
 		end)
 

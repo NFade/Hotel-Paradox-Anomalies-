@@ -128,6 +128,7 @@ function Scanner.Start(hud)
 	end
 	local function active()
 		return hud.State.Location and (hud.State.Shots or 0)>0 and not hud.State.Complete and not hud.Panel.Visible
+			and not hud.State.AwaitingChoice and not hud.PayoutOpen
 	end
 	-- The remote may arrive before the character teleport or the streamed room.
 	local lastEntry

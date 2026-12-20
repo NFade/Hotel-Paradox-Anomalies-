@@ -201,6 +201,9 @@ local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarg
 	local label = block(model, "BranchPlaque", V(5.2, 1.15, 0.22), fOut * CF(0, 8.85, -0.62), "231C31")
 	parts.Label(label, roomSpec.Label, "FFE8BB")
 	local door = doors.Build(model.Doors, fOut, roomSpec.Id, roomSpec.Label)
+	door:SetAttribute("RoomKind", roomSpec.Kind)
+	door:SetAttribute("RoomWidth", roomSpec.Width)
+	door:SetAttribute("RoomDepth", roomSpec.Depth)
 	if roomSpec.Variant then
 		door:SetAttribute("RoomVariant", roomSpec.Variant)
 	end

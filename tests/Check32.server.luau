@@ -680,3 +680,76 @@ do
 		seenAnims.LightSwitch or 0, seenAnims.ReceptionBell or 0, seenAnims.SinkFaucet or 0,
 		seenAnims.TableLamp or 0, seenAnims.Drawer or 0, seenAnims.VendingButton or 0))
 end
+
+-- Build 3.4.11: Multi-Scan Combo (1..6+) exact payout matching & mobile Pursuer/WanderingGhost actual-position RoomMult.
+do
+	local expectedCombo = { [1] = 1.0, [2] = 1.25, [3] = 1.5, [4] = 2.0, [5] = 2.5, [6] = 3.0, [7] = 3.0 }
+	for count, mult in expectedCombo do
+		assert(progression.ComboMult(count) == mult,
+			string.format("ComboMult(%d) expected %g, got %g", count, mult, progression.ComboMult(count)))
+		local testData = { Cash = 0, XP = 0, Prestige = 0, BestStreak = 0, Index = { Anomalies = {}, Locations = {}, Themes = {} }, Upgrades = { LuckLevel = 0 } }
+		local testRoom = { Location = loc, Theme = themesConfig.ById.Classic, Found = count, HasKey = false }
+		local testItem = { Anomaly = chair, Modifier = normal, CapturedRoomMult = 1.0, CapturedRoomName = nil }
+		local bd = progression.Breakdown(testData, testRoom, 0, testItem)
+		local foundComboChip = nil
+		local product = bd.Base
+		for _, step in bd.Steps do
+			product *= step.Mult
+			if step.Label == "MULTI-SCAN COMBO" then foundComboChip = step end
+		end
+		if count == 1 then
+			assert(not foundComboChip, "1 anomaly must NOT show MULTI-SCAN COMBO chip")
+		else
+			assert(foundComboChip and foundComboChip.Mult == mult,
+				string.format("Expected MULTI-SCAN COMBO ×%g for %d anomalies", mult, count))
+		end
+		assert(bd.Total == math.round(product),
+			string.format("Breakdown.Total (%d) must equal math.round(product=%g) for %d anomalies", bd.Total, product, count))
+	end
+
+	-- Verify mobile anomalies (Pursuer / WanderingGhost) use ACTUAL world position, NOT Backrooms spawn anchor!
+	local backroomsLoc = locationsById["Hotel_Expanded_Promenade"] or loc
+	local brModel = builder.Generate(backroomsLoc, 1, themesConfig.ById.Classic)
+	local brDoor = brModel.Doors:FindFirstChild("Backrooms")
+	assert(brDoor and brDoor:GetAttribute("RoomKind") == "Backrooms", "Missing Backrooms door metadata")
+	local brInsidePos = (brDoor.Threshold.CFrame * CFrame.new(0, 0, 12)).Position
+	local corrPos = brModel.EntryPivot.CFrame.Position
+
+	local specialKinds = { Backrooms = true, Poolrooms = true, Radiation = true, Rift = true, Void = true }
+	for _, marker in brModel.AnomalyAnchor:GetChildren() do
+		local k = marker:GetAttribute("Kind")
+		if specialKinds[k] then
+			local posMult = progression.RoomAtPosition(brModel, marker.Position)
+			assert(posMult >= 2.5, "Special-wing anchor " .. marker.Name .. " (Kind=" .. tostring(k) .. ") lies outside its wing bounds!")
+		end
+	end
+
+	local pursuerCfg, ghostCfg
+	for _, an in catalog do
+		if an.Id == "Pursuer" then pursuerCfg = an end
+		if an.Id == "WanderingGhost" then ghostCfg = an end
+	end
+	local brAnchor = brModel.AnomalyAnchor:FindFirstChild("Backrooms") or brModel.AnomalyAnchor:GetChildren()[1]
+	for _, mobileCfg in { pursuerCfg, ghostCfg } do
+		if mobileCfg and brAnchor then
+			local dummy = Instance.new("Model")
+			local p = Instance.new("Part")
+			p.Anchored = true
+			p.CFrame = CFrame.new(brInsidePos)
+			p.Parent = dummy
+			dummy.PrimaryPart = p
+			dummy.Parent = brModel
+			local mItem = { Anomaly = mobileCfg, Modifier = normal, Anchor = brAnchor, Target = p }
+			local inMult, inName = progression.RoomMult(mItem, brModel)
+			assert(inMult == 2.5 and inName == "BACKROOMS",
+				mobileCfg.Id .. " inside Backrooms must yield 2.5 BACKROOMS, got " .. tostring(inMult))
+			p.CFrame = CFrame.new(corrPos)
+			local outMult, outName = progression.RoomMult(mItem, brModel)
+			assert(outMult == 1.0 and outName == nil,
+				mobileCfg.Id .. " in ordinary corridor must yield 1.0 (no false Backrooms bonus), got " .. tostring(outMult))
+			dummy:Destroy()
+		end
+	end
+	brModel:Destroy()
+	print("[HP34.11] Multi-Scan Combo (1..6+) & mobile actual-position RoomMult PASS")
+end

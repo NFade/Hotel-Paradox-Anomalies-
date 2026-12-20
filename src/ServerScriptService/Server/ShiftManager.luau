@@ -46,7 +46,7 @@ function Shift.Update(player)
 		Number = room and room.Number, Onboarding = room and room.Onboarding,
 		Mode = room and room.Mode, Serial = session.Serial,
 		Shots = room and room.Shots, MaxShots = room and room.MaxShots, Retry = room and room.OfferUntil,
-		UsedRetry = room and room.UsedRetry, Extract = room and room.Extract,
+		UsedRetry = room and room.UsedRetry, AwaitingChoice = room and room.AwaitingChoice == true,
 		Theme = room and room.Theme and room.Theme.Name,
 		ThemeId = room and room.Theme and room.Theme.Id,
 		ThemePay = room and room.Theme and room.Theme.Pay,
@@ -278,33 +278,38 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 				room.StopChase()
 				room.StopChase = nil
 			end
+			-- Clean up active hazard monsters immediately so nothing can hit the player during the payout choice.
+			for _, enc in room.Encounters do
+				if enc.Anomaly and enc.Anomaly.Hazard and enc.Cleanup then
+					pcall(enc.Cleanup)
+				end
+			end
+			local awaitChoice = (not vaultSlot and mode ~= "Preview")
+			if awaitChoice then
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+				root.Anchored = true
+			end
 			local cash, breakdown = progression.Reward(data, room, session.Streak)
-			remotes.Payout:FireClient(player, breakdown)
 			if vaultSlot then
+				remotes.Payout:FireClient(player, breakdown)
 				data.Vault.Doors[tostring(vaultSlot)] = nil
 				Shift.Reset(player, true, true)
-			else
+			elseif awaitChoice then
 				session.Streak += 1
 				if onboarding == 1 or data.BestStreak >= 2 then
 					data.CompletedFirstOnboarding = true
 				end
 				vault.Advance(data, os.time())
-				if room.Extract then
-					Shift.Reset(player, true, true)
-				else
-					local ok, err = pcall(nextRoom, player, session, mode, nil, nil, nil, number + 1, nil, nil, nil, nil, room)
-					if not ok then
-						warn("nextRoom failed on exit (retrying): " .. tostring(err))
-						local ok2, err2 = pcall(nextRoom, player, session, mode, nil, nil, nil, number + 1, nil, nil, nil, nil, room)
-						if not ok2 then
-							warn("nextRoom retry failed, returning safely to lobby: " .. tostring(err2))
-							Shift.Reset(player, true, true)
-							if player.Parent then
-								toast(player, "Ошибка генерации этажа — возврат в лобби", "FFD66E")
-							end
-						end
-					end
-				end
+				room.AwaitingChoice = true
+				breakdown.AwaitChoice = true
+				breakdown.Serial = room.Serial
+				breakdown.NextStreak = session.Streak
+				remotes.Payout:FireClient(player, breakdown)
+				Shift.Update(player)
+			else
+				remotes.Payout:FireClient(player, breakdown)
+				Shift.Reset(player, true, true)
 			end
 			if player.Parent then
 				local bonus = if room.FirstFound and room.FirstFound.Anomaly.Hazard then "Hazard +50%   /   " else ""
@@ -491,6 +496,10 @@ local function scan(player, session, serial, hit, origin, direction)
 	room.OfferUntil = nil
 	room.Shots = math.max(0, room.Shots - 1)
 	room.FirstFound = room.FirstFound or item
+	-- Capture actual room/wing multiplier at scan time (so roaming Pursuer/WanderingGhost outside Backrooms = x1.0).
+	local actualPos = (item.Target and item.Target:IsA("PVInstance") and item.Target:GetPivot().Position) or (living(player) and living(player).Position)
+	local roomMult, roomName = progression.RoomMult(item, room.Model, actualPos)
+	item.CapturedRoomMult, item.CapturedRoomName = roomMult, roomName
 	if room.HintTarget == item then room.Hint, room.HintTarget = nil, nil end
 	if item.Anomaly.Hazard then chase.Stun(room) end
 	openExitElevator(room.Model, room.Model:FindFirstChild("ExitElevator", true))
@@ -506,7 +515,6 @@ local function scan(player, session, serial, hit, origin, direction)
 		end
 	end
 	local prefix = if modifier.Id == "Normal" then "" else modifier.Id.." "
-	local roomMult, roomName = progression.RoomMult(item)
 	local remaining = #room.Encounters - room.Found
 	local stayHint = if remaining > 0 and room.Shots > 0
 		then "  •  Осталось: "..remaining.."  •  Кадры: "..room.Shots.." (останьтесь или в лифт)"
@@ -652,9 +660,30 @@ function Shift.Start()
 		if now < (session.ActionAt or 0) then return end
 		session.ActionAt = now+0.12
 		local room = runs[player]
-		if action == "Extract" and room and not room.Exiting and not room.Vault and room.Serial == (...) then
-			room.Extract = not room.Extract
-			Shift.Update(player)
+		if action == "NextFloor" and room and room.AwaitingChoice and not room.ChoiceHandled and room.Serial == (...) then
+			room.ChoiceHandled = true
+			room.AwaitingChoice = false
+			local root = living(player)
+			if root then root.Anchored = false end
+			local nextNum = (room.Number or 1) + 1
+			local ok, err = pcall(nextRoom, player, session, room.Mode, nil, nil, nil, nextNum, nil, nil, nil, nil, room)
+			if not ok then
+				warn("nextRoom failed on NextFloor (retrying): " .. tostring(err))
+				local ok2, err2 = pcall(nextRoom, player, session, room.Mode, nil, nil, nil, nextNum, nil, nil, nil, nil, room)
+				if not ok2 then
+					warn("nextRoom retry failed, returning safely to lobby: " .. tostring(err2))
+					Shift.Reset(player, true, true)
+					if player.Parent then
+						toast(player, "Ошибка генерации этажа — возврат в лобби", "FFD66E")
+					end
+				end
+			end
+		elseif action == "ToLobby" and room and room.AwaitingChoice and not room.ChoiceHandled and room.Serial == (...) then
+			room.ChoiceHandled = true
+			room.AwaitingChoice = false
+			local root = living(player)
+			if root then root.Anchored = false end
+			Shift.Reset(player, true, true)
 		elseif action == "Mock" then
 			local product, serial, slot = ...
 			if room and room.Mode == "Preview" and product == "Extra" then return end

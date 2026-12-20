@@ -614,6 +614,10 @@ return function(hud)
 			return
 		end
 
+		if hud.State.AwaitingChoice and activeTask then
+			stopInteraction(true)
+		end
+
 		if not isFirstPerson then
 			isFirstPerson = true
 			player.CameraMode = Enum.CameraMode.LockFirstPerson

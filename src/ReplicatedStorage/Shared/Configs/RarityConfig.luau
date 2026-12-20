@@ -49,4 +49,12 @@ return {
 		Laundry = "LAUNDRY", Storage = "STORAGE", Dining = "DINING",
 		Backrooms = "BACKROOMS", Poolrooms = "POOLROOMS", Radiation = "RADIATION", Rift = "RIFT", Void = "VOID",
 	},
+	MultiScanCombo = {
+		[1] = 1.0,
+		[2] = 1.25,
+		[3] = 1.5,
+		[4] = 2.0,
+		[5] = 2.5,
+		[6] = 3.0,
+	},
 }

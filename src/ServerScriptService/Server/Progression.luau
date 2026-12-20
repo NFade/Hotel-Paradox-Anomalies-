@@ -57,20 +57,66 @@ function Progression.Log(data, anomaly, modifier)
 	return entry.Count == 1
 end
 
-function Progression.RoomMult(item)
-	local anchor = item and item.Anchor
+function Progression.ComboMult(count)
+	return config.MultiScanMult(count)
+end
+
+-- Resolve actual room/wing multiplier from a world position using exact door Threshold frames & room bounds.
+function Progression.RoomAtPosition(roomModel, worldPos)
+	local doorsFolder = roomModel and roomModel:FindFirstChild("Doors")
+	if not doorsFolder or typeof(worldPos) ~= "Vector3" then
+		return 1.0, nil
+	end
+	for _, door in doorsFolder:GetChildren() do
+		local threshold = door:FindFirstChild("Threshold")
+		local kind = door:GetAttribute("RoomKind")
+		local width = tonumber(door:GetAttribute("RoomWidth"))
+		local depth = tonumber(door:GetAttribute("RoomDepth"))
+		if threshold and threshold:IsA("BasePart") and kind and width and depth then
+			local lp = threshold.CFrame:PointToObjectSpace(worldPos)
+			-- Threshold sits at fOut * CF(0, 3.9, 0) with +Z pointing into the room.
+			if lp.Z >= 0.5 and lp.Z <= depth and math.abs(lp.X) <= width * 0.5 and lp.Y >= -7.2 and lp.Y <= 6.5 then
+				local variant = door:GetAttribute("RoomVariant")
+				local pay = rarity.RoomPay[kind] or (variant and rarity.RoomPay[variant]) or 1.0
+				local name = rarity.RoomNames[kind] or (variant and rarity.RoomNames[variant])
+				return pay, name
+			end
+		end
+	end
+	return 1.0, nil
+end
+
+function Progression.RoomMult(item, roomModel, worldPos)
+	if not item then return 1.0, nil end
+	if item.CapturedRoomMult ~= nil then
+		return item.CapturedRoomMult, item.CapturedRoomName
+	end
+	local isMobile = item.Anomaly and (item.Anomaly.Hazard == true or item.Anomaly.Patrol == true)
+	if isMobile then
+		local target = item.Target
+		local pos = worldPos or (target and target:IsA("PVInstance") and target:GetPivot().Position)
+		local model = roomModel or (target and target.Parent and target.Parent.Parent)
+		if model and pos then
+			return Progression.RoomAtPosition(model, pos)
+		end
+		return 1.0, nil
+	end
+	local anchor = item.Anchor
 	if not anchor then return 1.0, nil end
+	local variant = anchor:GetAttribute("RoomVariant")
 	local kind = anchor:GetAttribute("Kind")
+	if variant and rarity.RoomPay[variant] and rarity.RoomPay[variant] > 1 then
+		return rarity.RoomPay[variant], rarity.RoomNames[variant]
+	end
 	local pay = rarity.RoomPay[kind]
 	if pay then return pay, rarity.RoomNames[kind] end
-	local variant = anchor:GetAttribute("RoomVariant")
 	if variant and rarity.RoomPay[variant] then
 		return rarity.RoomPay[variant], rarity.RoomNames[variant]
 	end
 	return 1.0, rarity.RoomNames[kind]
 end
 
-local function computeBreakdown(data, room, streak, item)
+local function computeBreakdown(data, room, streak, item, skipCombo)
 	local pay = config.BaseCash
 	local steps = {}
 	local function push(mult, label, sub, color)
@@ -96,9 +142,15 @@ local function computeBreakdown(data, room, streak, item)
 		end
 	end
 
-	local roomMult, roomName = Progression.RoomMult(item)
+	local roomMult, roomName = Progression.RoomMult(item, room and room.Model)
 	if roomMult > 1 then
 		push(roomMult, roomName or "SPECIAL", "", "69CBFF")
+	end
+
+	local foundCount = (room and room.Found) or 1
+	local comboMult = if skipCombo then 1 else Progression.ComboMult(foundCount)
+	if comboMult > 1 then
+		push(comboMult, "MULTI-SCAN COMBO", tostring(foundCount) .. " ANOMALIES", "FF9F43")
 	end
 
 	if room.HasKey then
@@ -130,12 +182,12 @@ local function computeBreakdown(data, room, streak, item)
 end
 
 function Progression.Breakdown(data, room, streak, item)
-	local _, breakdown = computeBreakdown(data, room, streak, item)
+	local _, breakdown = computeBreakdown(data, room, streak, item, false)
 	return breakdown
 end
 
 local function payout(data, room, streak, item)
-	local pay = computeBreakdown(data, room, streak, item)
+	local pay = computeBreakdown(data, room, streak, item, true)
 	return pay
 end
 

@@ -461,7 +461,8 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag, varia
 	end
 
 	-- Register required bedroom anchors with exact AnchorClass / AllowGiant contract.
-	Interior.Anchor(anchors, id, frame * centerAnchorOffset, zone, "Bedroom", id, mainClass, mainAllowGiant)
+	local mainAnchor = Interior.Anchor(anchors, id, frame * centerAnchorOffset, zone, "Bedroom", id, mainClass, mainAllowGiant)
+	mainAnchor:SetAttribute("RoomVariant", chosen)
 	Interior.HiddenAnchor(anchors, id .. "_Wardrobe", frame * wardrobeAnchorOffset, zone .. ", Wardrobe", "Wardrobe", id)
 	Interior.HiddenAnchor(anchors, id .. "_UnderDesk", frame * deskAnchorOffset, zone .. ", UnderDesk", "UnderDesk", id)
 	Interior.HiddenAnchor(anchors, id .. "_BehindDoor", frame * behindDoorOffset, zone .. ", BehindDoor", "BehindDoor", id)
@@ -699,7 +700,8 @@ function Interior.Bathroom(model, frame, anchors, id, segmentTag, variant)
 		buildToilet(model, frame, CF(sideX - 0.15, 0, 5.6) * angle(0, math.pi / 2, 0), roomKey, segmentTag)
 	end
 
-	Interior.Anchor(anchors, id, frame * CF(0, 0.1, 5.5) * angle(0, math.pi, 0), zone, "Bathroom", id, "Medium", false)
+	local bathAnchor = Interior.Anchor(anchors, id, frame * CF(0, 0.1, 5.5) * angle(0, math.pi, 0), zone, "Bathroom", id, "Medium", false)
+	bathAnchor:SetAttribute("RoomVariant", chosen)
 	Interior.TinyAnchor(anchors, id .. "_Sink", frame * sinkOffset, zone .. ", BathroomSink", "BathroomSink", id)
 	Interior.TinyAnchor(anchors, id .. "_UnderSink", frame * underSinkOffset, zone .. ", UnderSink", "UnderSink", id)
 	if curtainOffset then

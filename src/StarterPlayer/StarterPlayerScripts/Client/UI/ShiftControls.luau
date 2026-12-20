@@ -18,15 +18,10 @@ return function(hud, box, bar)
 		end)
 		return b
 	end
-	local extract = button(bar,"Extract",UDim2.new(0.26,0,0,38),UDim2.fromOffset(0,44),gold)
-	extract.TextSize = 14
 	local hint = product(bar,"Hint",UDim2.new(0.24,0,0,38),UDim2.new(0.76,0,0,44),gold)
 	hint.Text = "TEST  "..hint.Text
 	local instant = product(bar,"Instant",UDim2.new(0.24,0,0,38),UDim2.new(0.76,0,0,44),gold)
 	instant.Text = "TEST  "..instant.Text
-	extract.Activated:Connect(function()
-		remote.Action:FireServer("Extract",hud.State.Serial)
-	end)
 	local offer = Instance.new("Frame")
 	offer.Name = "RetryOffer"
 	offer.BackgroundColor3 = Color3.fromHex(ink)
@@ -58,10 +53,7 @@ return function(hud, box, bar)
 			timer.Text = string.format("Промах  •  %.1f с  •  TEST без списания",s.Retry-now)
 			retry.Visible,pass.Visible = not s.UsedRetry,not s.Pass and s.Mode ~= "Preview"
 		end
-		local inRoom = s.Location ~= nil and not pending and not hud.Panel.Visible
-		extract.Visible = inRoom and s.Number ~= nil and s.Mode ~= "Preview"
-		extract.Text = (if s.Extract then "✓ " else "○ ").."В лобби после комнаты"
-		extract.BackgroundColor3 = Color3.fromHex(if s.Extract then mint else "D6DCEA")
+		local inRoom = s.Location ~= nil and not pending and not hud.Panel.Visible and not s.AwaitingChoice
 		hint.Visible = inRoom and s.Mock and not s.Complete and not s.Hint and s.Shots > 0
 		local active
 		for slot, finish in s.Timers do

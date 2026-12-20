@@ -66,6 +66,23 @@ function Config.StartCash(prestige: number): number
 	return 100 * prestige
 end
 
+local RarityConfig = require(script.Parent.RarityConfig)
+
+function Config.MultiScanMult(count: number): number
+	local n = math.floor(tonumber(count) or 1)
+	if n <= 1 then return 1.0 end
+	local tbl = RarityConfig.MultiScanCombo
+	if tbl then
+		if n >= 6 then return tbl[6] or 3.0 end
+		return tbl[n] or 1.0
+	end
+	if n == 2 then return 1.25 end
+	if n == 3 then return 1.5 end
+	if n == 4 then return 2.0 end
+	if n == 5 then return 2.5 end
+	return 3.0
+end
+
 function Config.TotalLuck(level: number, prestige: number, member: boolean, found: number, streak: number): number
 	local base = 1 + level * Config.LuckPerLevel + (if member then Config.GroupBonus else 0)
 		+ math.floor(found / 5) * 0.1 + math.min(streak, Config.MaxStreakBonusSteps) * Config.StreakLuck
