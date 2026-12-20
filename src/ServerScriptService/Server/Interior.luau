@@ -90,6 +90,11 @@ local function tableLamp(model, frame, x, y, z, roomKey, segmentTag, shadeHex, i
 	shade.CastShadow = false
 	shade.Transparency = 0.18
 	if roomKey then shade:SetAttribute("RoomKey", roomKey) end
+	-- Cylinder is rotated +pi/2 around Z, so local -X points downward beneath the shade lip.
+	local switchGrip = Instance.new("Attachment")
+	switchGrip.Name = "LampSwitchGrip"
+	switchGrip.Position = V(-0.75, 0, 0)
+	switchGrip.Parent = shade
 	local bulb = make("Bulb", V(0.48, 0.48, 0.48), CF(x, y + 1.38, z), "FFE6B8", neon)
 	bulb.Shape = Enum.PartType.Ball
 	bulb.CastShadow = false
@@ -128,6 +133,10 @@ local function floorLamp(model, frame, x, z, roomKey, segmentTag, shadeHex)
 	shade.CastShadow = false
 	shade.Transparency = 0.22
 	if roomKey then shade:SetAttribute("RoomKey", roomKey) end
+	local switchGrip = Instance.new("Attachment")
+	switchGrip.Name = "LampSwitchGrip"
+	switchGrip.Position = V(-0.92, 0, 0)
+	switchGrip.Parent = shade
 
 	local bulb = make("Bulb", V(0.65, 0.65, 0.65), CF(x, 6.08, z), "FFE6B8", neon)
 	bulb.Shape = Enum.PartType.Ball

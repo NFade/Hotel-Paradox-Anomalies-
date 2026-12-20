@@ -625,7 +625,7 @@ do
 	print("[HP34.7] SinkFlood crimson blood & corridor spill PASS")
 end
 
--- Build 3.4.8: FirstPersonViewmodel module presence & PromptAnim attribute coverage across interactive prompts.
+-- Build 3.4.9: Stairwell WallBand seal, FirstPersonViewmodel module, distinct PromptAnim & real 3D TargetPrimary/TargetSecondary coverage.
 do
 	local clientScripts = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts")
 	local clientFolder = clientScripts and clientScripts:FindFirstChild("Client")
@@ -633,22 +633,50 @@ do
 		"Missing StarterPlayerScripts.Client.FirstPersonViewmodel module")
 
 	local seenAnims = {}
+	local sawWallBand = false
 	for seed = 1, 20 do
 		local m = builder.Generate(locationsById["Hotel_Uncommon_Linen"] or loc, seed, themesConfig.ById.Classic)
 		builder.Place(m, 5, false)
+		local stairs = m:FindFirstChild("Stairs")
+		if stairs then
+			local band = stairs:FindFirstChild("WallBand")
+			assert(band and band:IsA("BasePart") and band.Size.Y >= 0.99,
+				"StairBuilder must emit WallBand sealing the Y in [10..11] stairwell gap")
+			sawWallBand = true
+		end
 		for _, desc in m:GetDescendants() do
-			if desc:IsA("ProximityPrompt") then
-				local anim = desc:GetAttribute("PromptAnim")
-				if typeof(anim) == "string" and anim ~= "" then
-					seenAnims[anim] = (seenAnims[anim] or 0) + 1
-				end
+			if not desc:IsA("ProximityPrompt") then continue end
+			local anim = desc:GetAttribute("PromptAnim")
+			if typeof(anim) ~= "string" or anim == "" then continue end
+			seenAnims[anim] = (seenAnims[anim] or 0) + 1
+			local t1 = desc:FindFirstChild("TargetPrimary")
+			local t2 = desc:FindFirstChild("TargetSecondary")
+			assert(t1 and t1:IsA("ObjectValue") and t1.Value ~= nil,
+				"Prompt missing TargetPrimary for PromptAnim='" .. anim .. "' on " .. desc:GetFullName())
+			if anim == "Door" then
+				assert(t1.Value:IsA("BasePart") and t1.Value.Name == "Handle", "Door TargetPrimary must be Handle")
+				assert(t1.Value:FindFirstChild("GripFront") and t1.Value:FindFirstChild("GripBack"),
+					"Door Handle must carry GripFront and GripBack attachments")
+			elseif anim == "Wardrobe" then
+				assert(t1.Value.Name == "Handle" and t2 and t2.Value and t2.Value.Name == "Handle",
+					"Wardrobe must expose both left and right Handle targets")
+			elseif anim == "Curtains" then
+				assert(t1.Value:IsA("Attachment") and t1.Value.Name == "CurtainGrip"
+					and t2 and t2.Value and t2.Value:IsA("Attachment") and t2.Value.Name == "CurtainGrip",
+					"Curtains must expose both left and right CurtainGrip attachments")
+			elseif anim == "ShowerCurtain" then
+				assert(t1.Value:IsA("Attachment") and t1.Value.Name == "CurtainGrip",
+					"ShowerCurtain must expose CurtainGrip attachment")
 			end
 		end
 		m:Destroy()
 	end
-	for _, requiredAnim in { "Quick", "Door", "Wardrobe", "Curtains", "ShowerCurtain" } do
+	assert(sawWallBand, "Expected at least one Stairs WallBand check")
+	for _, requiredAnim in { "Door", "Wardrobe", "Curtains", "ShowerCurtain", "LightSwitch", "ReceptionBell", "SinkFaucet", "TableLamp", "Drawer", "Quick" } do
 		assert((seenAnims[requiredAnim] or 0) > 0, "Missing PromptAnim '" .. requiredAnim .. "' across generated hotel prompts")
 	end
-	print(string.format("[HP34.8] FirstPersonViewmodel & PromptAnim PASS (Quick=%d Door=%d Wardrobe=%d Curtains=%d Shower=%d)",
-		seenAnims.Quick or 0, seenAnims.Door or 0, seenAnims.Wardrobe or 0, seenAnims.Curtains or 0, seenAnims.ShowerCurtain or 0))
+	print(string.format("[HP34.9] WallBand, FirstPersonViewmodel & 3D IK targets PASS (Door=%d Wardrobe=%d Curtains=%d Shower=%d Switch=%d Bell=%d Faucet=%d Lamp=%d Drawer=%d Vending=%d)",
+		seenAnims.Door or 0, seenAnims.Wardrobe or 0, seenAnims.Curtains or 0, seenAnims.ShowerCurtain or 0,
+		seenAnims.LightSwitch or 0, seenAnims.ReceptionBell or 0, seenAnims.SinkFaucet or 0,
+		seenAnims.TableLamp or 0, seenAnims.Drawer or 0, seenAnims.VendingButton or 0))
 end

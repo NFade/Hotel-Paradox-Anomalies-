@@ -148,6 +148,10 @@ local function buildExitWall(model, center, exitDir, wallColor, segmentTag)
 	local callBtn = parts.Block(model, "ElevatorCallButton", V(0.16, 0.16, 0.06), ef * CF(3.35, 4.3, -0.11), "D4A359", neon)
 	callBtn.CanCollide = false
 	callBtn:SetAttribute("SegmentTag", segmentTag)
+	local targetRef = Instance.new("ObjectValue")
+	targetRef.Name = "TargetPrimary"
+	targetRef.Value = callBtn
+	targetRef.Parent = prompt
 
 	-- Surrounding wall segments strictly fitted between corner pillars (±5.5) with zero overlap/Z-fighting.
 	for _, s in { -1, 1 } do

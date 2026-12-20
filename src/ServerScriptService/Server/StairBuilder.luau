@@ -74,6 +74,10 @@ function StairBuilder.Build(model, cellCenter, flightSide, location, segmentTag)
 		make(model, s.Name, s.Size, CF(s.X, 10.75, s.Z), "533B44", nil, "Floor")
 	end
 
+	-- Seal the 1-stud inter-floor wall gap (Y in [10.0, 11.0]) along the closed flightSide wall inside the shaft cutout.
+	local wallColor = (location and location.Wall) or "5A2D38"
+	make(stair, "WallBand", V(1.0, pitch - 10.0, 14.0), CF(-11.5, 10.0 + (pitch - 10.0) * 0.5, 0), wallColor, nil, "Wall")
+
 	-- Flight geometry: 20 crisp steps spanning X in [-10.9, -6.1], rising from Z=+7 (y=0) to Z=-7 (y=pitch).
 	local run = 14.0
 	local steps = 20

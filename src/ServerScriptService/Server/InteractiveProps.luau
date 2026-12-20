@@ -35,6 +35,20 @@ local function playSound(parent, assetKey, volume, pitch, looped)
 	return created
 end
 
+local function attachTarget(prompt, name, inst)
+	if not prompt or not inst then return end
+	local existing = prompt:FindFirstChild(name)
+	if existing and existing:IsA("ObjectValue") then
+		existing.Value = inst
+		return existing
+	end
+	local ref = Instance.new("ObjectValue")
+	ref.Name = name
+	ref.Value = inst
+	ref.Parent = prompt
+	return ref
+end
+
 local function makePrompt(parent, objectText, actionText, maxDist, promptAnim)
 	local existing = parent:FindFirstChildOfClass("ProximityPrompt")
 	if existing then
@@ -86,7 +100,8 @@ local function bindReceptionBell(inst, ownerUserId)
 	local target = plunger or bell
 	local restCF = target.CFrame
 	local busy = false
-	local prompt = makePrompt(bell, "Звонок", "Позвонить", 7)
+	local prompt = makePrompt(bell, "Звонок", "Позвонить", 7, "ReceptionBell")
+	attachTarget(prompt, "TargetPrimary", target)
 	prompt.Triggered:Connect(function(player)
 		if busy or not allowed(player, ownerUserId, bell, prompt.MaxActivationDistance) then return end
 		busy = true
@@ -153,7 +168,8 @@ local function bindLightSwitch(model, inst, ownerUserId)
 	local lights = collectRoomLights(model, inst, part)
 	local on = true
 	inst:SetAttribute("SwitchOn", on)
-	local prompt = makePrompt(part, "Выключатель", "Выключить", 6.5)
+	local prompt = makePrompt(part, "Выключатель", "Выключить", 6.5, "LightSwitch")
+	attachTarget(prompt, "TargetPrimary", toggle or part)
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, part, prompt.MaxActivationDistance) then return end
 		on = not on
@@ -202,7 +218,10 @@ local function bindTableLamp(inst, ownerUserId)
 	local on = true
 	inst:SetAttribute("LampOn", on)
 	local label = inst:GetAttribute("LampLabel") or "Лампа"
-	local prompt = makePrompt(root, label, "Выключить", 7.0)
+	local prompt = makePrompt(root, label, "Выключить", 7.0, "TableLamp")
+	local grip = if searchRoot then searchRoot:FindFirstChild("LampSwitchGrip", true) else nil
+	local shadePart = if searchRoot then searchRoot:FindFirstChild("Shade", true) else nil
+	attachTarget(prompt, "TargetPrimary", grip or shadePart or root)
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, root, prompt.MaxActivationDistance) then return end
 		on = not on
@@ -249,6 +268,18 @@ local function bindSlideGroup(inst, ownerUserId, objectText, openText, closeText
 	inst:SetAttribute("Open", false)
 	local tweenDur = duration or 0.28
 	local prompt = makePrompt(anchor, objectText, openText, maxDist or 6.5, promptAnim or "Quick")
+	if promptAnim == "ShowerCurtain" then
+		local grip = anchor:FindFirstChild("CurtainGrip")
+		if not grip then
+			grip = Instance.new("Attachment")
+			grip.Name = "CurtainGrip"
+			grip.Position = Vector3.new(anchor.Size.X * 0.35, 0.4, -0.12)
+			grip.Parent = anchor
+		end
+		attachTarget(prompt, "TargetPrimary", grip)
+	else
+		attachTarget(prompt, "TargetPrimary", anchor)
+	end
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, anchor, prompt.MaxActivationDistance) then return end
 		open = not open
@@ -288,6 +319,23 @@ local function bindCurtains(inst, ownerUserId)
 	local baseCF = anchor.CFrame
 	local spread = inst:GetAttribute("SlideDistance") or 1.6
 	local prompt = makePrompt(anchor, "Шторы", "Раздвинуть", 7.5, "Curtains")
+	local leftGrip, rightGrip
+	for _, item in panels do
+		local grip = item.Part:FindFirstChild("CurtainGrip")
+		if not grip then
+			grip = Instance.new("Attachment")
+			grip.Name = "CurtainGrip"
+			grip.Position = Vector3.new(-item.Dir * item.Part.Size.X * 0.42, 0.2, -0.14)
+			grip.Parent = item.Part
+		end
+		if item.Dir < 0 then
+			leftGrip = grip
+		else
+			rightGrip = grip
+		end
+	end
+	attachTarget(prompt, "TargetPrimary", leftGrip or anchor)
+	attachTarget(prompt, "TargetSecondary", rightGrip)
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, anchor, prompt.MaxActivationDistance) then return end
 		open = not open
@@ -326,7 +374,7 @@ local function bindUnderSink(inst, ownerUserId)
 		end
 	end
 	if #leaves == 0 then
-		bindSlideGroup(inst, ownerUserId, "Шкафчик", "Открыть", "Закрыть", Vector3.new(0, 0, -1.1), 6)
+		bindSlideGroup(inst, ownerUserId, "Шкафчик", "Открыть", "Закрыть", Vector3.new(0, 0, -1.1), 6, 0.32, "UnderSink")
 		return
 	end
 	local open = false
@@ -341,7 +389,9 @@ local function bindUnderSink(inst, ownerUserId)
 			end
 		end
 	end)
-	local prompt = makePrompt(anchor, "Шкафчик", "Открыть", 6)
+	local prompt = makePrompt(anchor, "Шкафчик", "Открыть", 6, "UnderSink")
+	attachTarget(prompt, "TargetPrimary", leaves[1].Part)
+	if leaves[2] then attachTarget(prompt, "TargetSecondary", leaves[2].Part) end
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, anchor, prompt.MaxActivationDistance) then return end
 		open = not open
@@ -358,7 +408,9 @@ local function bindToiletFlush(inst, ownerUserId)
 	local part = promptPart(inst)
 	if not part then return end
 	local busy = false
-	local prompt = makePrompt(part, "Унитаз", "Смыть", 6.5)
+	local prompt = makePrompt(part, "Унитаз", "Смыть", 6.5, "Quick")
+	local flush = part.Parent and part.Parent:FindFirstChild("FlushHandle")
+	attachTarget(prompt, "TargetPrimary", flush or part)
 	prompt.Triggered:Connect(function(player)
 		if busy or not allowed(player, ownerUserId, part, prompt.MaxActivationDistance) then return end
 		busy = true
@@ -401,7 +453,8 @@ local function bindExhaustVent(inst, ownerUserId)
 		end
 	end)
 	inst:SetAttribute("VentOn", false)
-	local prompt = makePrompt(anchor, "Вытяжка", "Включить", 7)
+	local prompt = makePrompt(anchor, "Вытяжка", "Включить", 7, "Quick")
+	attachTarget(prompt, "TargetPrimary", anchor)
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, anchor, prompt.MaxActivationDistance) then return end
 		on = not on
@@ -463,7 +516,8 @@ local function bindSinkFaucet(inst, ownerUserId)
 			waterSound = nil
 		end
 	end)
-	local prompt = makePrompt(faucet, "Кран", "Открыть воду", 6.5)
+	local prompt = makePrompt(faucet, "Кран", "Открыть воду", 6.5, "SinkFaucet")
+	attachTarget(prompt, "TargetPrimary", faucet)
 	prompt.Triggered:Connect(function(player)
 		if not allowed(player, ownerUserId, faucet, prompt.MaxActivationDistance) then return end
 		if faucet:GetAttribute("FloodAnomaly") == true then
@@ -499,7 +553,8 @@ local function bindVendingButton(inst, ownerUserId)
 	local panel = promptPart(inst)
 	if not panel then return end
 	local cooldown = false
-	local prompt = makePrompt(panel, "Автомат", "Нажать кнопку", 6.5, "Quick")
+	local prompt = makePrompt(panel, "Автомат", "Нажать кнопку", 6.5, "VendingButton")
+	attachTarget(prompt, "TargetPrimary", panel)
 	prompt.Triggered:Connect(function(player)
 		if cooldown or not allowed(player, ownerUserId, panel, prompt.MaxActivationDistance) then return end
 		cooldown = true
@@ -530,13 +585,13 @@ function InteractiveProps.Bind(model: Model, ownerUserId: number?)
 		elseif kind == "TableLamp" then
 			bindTableLamp(desc, uid)
 		elseif kind == "Drawer" then
-			bindSlideGroup(desc, uid, "Ящик", "Открыть", "Закрыть", Vector3.new(0, 0, -1.15), 6, 0.28, "Quick")
+			bindSlideGroup(desc, uid, "Ящик", "Открыть", "Закрыть", Vector3.new(0, 0, -1.15), 6, 0.30, "Drawer")
 		elseif kind == "Curtains" then
 			bindCurtains(desc, uid)
 		elseif kind == "UnderSink" then
 			bindUnderSink(desc, uid)
 		elseif kind == "ShowerCurtain" then
-			bindSlideGroup(desc, uid, "Шторка", "Сдвинуть", "Закрыть", Vector3.new(2.2, 0, 0), 6.5, 0.90, "ShowerCurtain")
+			bindSlideGroup(desc, uid, "Шторка", "Сдвинуть", "Закрыть", Vector3.new(2.2, 0, 0), 6.5, 0.85, "ShowerCurtain")
 		elseif kind == "ToiletFlush" then
 			bindToiletFlush(desc, uid)
 		elseif kind == "ExhaustVent" then

@@ -9,6 +9,11 @@ local player = Players.LocalPlayer
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local STEP_NAME = "HotelFirstPerson"
 
+local L1 = 1.75 -- Upper arm length
+local L2 = 1.85 -- Forearm length
+local MAX_REACH = L1 + L2 - 0.02
+local ABORT_DISTANCE = 7.8
+
 local SLEEVE_COLOR = Color3.fromHex("2B1E28")
 local CUFF_COLOR = Color3.fromHex("EDE7DC")
 local BRASS_COLOR = Color3.fromHex("BD9765")
@@ -34,43 +39,131 @@ local function makePart(parent, name, size, color, material, shape)
 end
 
 local function buildArmRig(vm, side, isLeft)
-	-- Local coordinates: +Z points toward camera, -Z points forward into the world.
-	local items = {}
-	local function add(name, size, offset, color, material, shape, isSkin)
+	local skinDefault = Color3.fromRGB(235, 198, 168)
+	local upper = makePart(vm, side .. "UpperArm", V(0.30, 0.28, L1), SLEEVE_COLOR, Enum.Material.Fabric)
+	local forearm = makePart(vm, side .. "Forearm", V(0.27, 0.25, L2), SLEEVE_COLOR, Enum.Material.Fabric)
+	local cuff = makePart(vm, side .. "Cuff", V(0.29, 0.27, 0.14), CUFF_COLOR, Enum.Material.Fabric)
+	local cufflink = makePart(vm, side .. "Cufflink", V(0.06, 0.075, 0.075), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Ball)
+
+	-- Readable hand: palm + slightly curled finger block + angled opposable thumb.
+	local palm = makePart(vm, side .. "Palm", V(0.24, 0.09, 0.25), skinDefault, Enum.Material.SmoothPlastic)
+	local fingers = makePart(vm, side .. "Fingers", V(0.23, 0.08, 0.21), skinDefault, Enum.Material.SmoothPlastic)
+	local thumb = makePart(vm, side .. "Thumb", V(0.08, 0.08, 0.18), skinDefault, Enum.Material.SmoothPlastic)
+
+	local skinParts = { palm, fingers, thumb }
+	local propItems = {}
+	local rig = {
+		Side = side,
+		IsLeft = isLeft,
+		Upper = upper,
+		Forearm = forearm,
+		Cuff = cuff,
+		Cufflink = cufflink,
+		Palm = palm,
+		Fingers = fingers,
+		Thumb = thumb,
+		SkinParts = skinParts,
+		PropItems = propItems,
+	}
+
+	local function addProp(name, size, offset, color, material, shape)
 		local p = makePart(vm, name, size, color, material, shape)
-		table.insert(items, { Part = p, Offset = offset, IsSkin = isSkin == true })
+		table.insert(propItems, { Part = p, Offset = offset })
 		return p
 	end
 
-	-- Hotel staff burgundy sleeve, crisp cream cuff, brass cufflink, hand + thumb.
-	add(side .. "Sleeve", V(0.32, 0.30, 1.05), CF(0, -0.02, 0.62), SLEEVE_COLOR, Enum.Material.Fabric)
-	add(side .. "Cuff", V(0.335, 0.315, 0.14), CF(0, -0.015, 0.06), CUFF_COLOR, Enum.Material.Fabric)
-	local cufflinkX = if isLeft then -0.175 else 0.175
-	add(side .. "Cufflink", V(0.06, 0.08, 0.08), CF(cufflinkX, -0.03, 0.06), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Ball)
-	add(side .. "Hand", V(0.27, 0.25, 0.34), CF(0, 0, -0.16), Color3.fromRGB(235, 198, 168), Enum.Material.SmoothPlastic, nil, true)
-	local thumbX = if isLeft then 0.15 else -0.15
-	add(side .. "Thumb", V(0.09, 0.11, 0.20), CF(thumbX, 0.09, -0.18) * A(0, if isLeft then -0.35 else 0.35, 0), Color3.fromRGB(235, 198, 168), Enum.Material.SmoothPlastic, nil, true)
-
-	local refs = { Items = items }
 	if isLeft then
-		-- Sleek compact flashlight tucked cleanly in the left hand.
-		local barrel = add("FlashBarrel", V(0.62, 0.16, 0.16), CF(0.02, 0.04, -0.34) * A(0, math.pi * 0.5, 0), BODY_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
-		add("FlashBezel", V(0.10, 0.22, 0.22), CF(0.02, 0.04, -0.66) * A(0, math.pi * 0.5, 0), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
-		local lens = add("FlashLens", V(0.04, 0.18, 0.18), CF(0.02, 0.04, -0.71) * A(0, math.pi * 0.5, 0), LENS_ON_COLOR, Enum.Material.Glass, Enum.PartType.Cylinder)
+		addProp("FlashBarrel", V(0.60, 0.15, 0.15), CF(0.02, 0.06, -0.22) * A(0, math.pi * 0.5, 0), BODY_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
+		addProp("FlashBezel", V(0.09, 0.21, 0.21), CF(0.02, 0.06, -0.53) * A(0, math.pi * 0.5, 0), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
+		local lens = addProp("FlashLens", V(0.04, 0.17, 0.17), CF(0.02, 0.06, -0.58) * A(0, math.pi * 0.5, 0), LENS_ON_COLOR, Enum.Material.Glass, Enum.PartType.Cylinder)
 		lens.Transparency = 0.18
-		refs.FlashLens = lens
-		refs.FlashBarrel = barrel
-		refs.MuzzleOffset = CF(0.02, 0.04, -0.78)
+		rig.FlashLens = lens
+		rig.MuzzleOffset = CF(0.02, 0.06, -0.66)
 	else
-		-- Sleek compact anomaly scanner camera in the right hand.
-		add("CamBody", V(0.42, 0.28, 0.22), CF(-0.02, 0.06, -0.32), BODY_COLOR, Enum.Material.Metal)
-		add("CamGrip", V(0.14, 0.24, 0.16), CF(0.14, -0.02, -0.26), Color3.fromHex("171A26"), Enum.Material.SmoothPlastic)
-		add("CamLensRing", V(0.12, 0.19, 0.19), CF(-0.02, 0.06, -0.45) * A(0, math.pi * 0.5, 0), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
-		local lens = add("CamLens", V(0.05, 0.14, 0.14), CF(-0.02, 0.06, -0.50) * A(0, math.pi * 0.5, 0), SCAN_LENS_COLOR, Enum.Material.Glass, Enum.PartType.Cylinder)
+		addProp("CamBody", V(0.40, 0.27, 0.21), CF(-0.02, 0.08, -0.20), BODY_COLOR, Enum.Material.Metal)
+		addProp("CamGrip", V(0.13, 0.23, 0.15), CF(0.14, 0.0, -0.14), Color3.fromHex("171A26"), Enum.Material.SmoothPlastic)
+		addProp("CamLensRing", V(0.11, 0.18, 0.18), CF(-0.02, 0.08, -0.32) * A(0, math.pi * 0.5, 0), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
+		local lens = addProp("CamLens", V(0.05, 0.13, 0.13), CF(-0.02, 0.08, -0.37) * A(0, math.pi * 0.5, 0), SCAN_LENS_COLOR, Enum.Material.Glass, Enum.PartType.Cylinder)
 		lens.Transparency = 0.22
-		add("CamLed", V(0.045, 0.045, 0.03), CF(0.13, 0.15, -0.20), Color3.fromHex("69D4B5"), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		addProp("CamLed", V(0.042, 0.042, 0.03), CF(0.13, 0.17, -0.08), Color3.fromHex("69D4B5"), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
 	end
-	return refs
+	return rig
+end
+
+local function segmentCF(a, b)
+	local delta = b - a
+	local dist = delta.Magnitude
+	if dist < 0.001 then
+		return CF(a), 0.05
+	end
+	return CFrame.lookAt((a + b) * 0.5, b), dist
+end
+
+local function solveTwoBoneIK(shoulder, target, pole)
+	local toTarget = target - shoulder
+	local rawDist = toTarget.Magnitude
+	if rawDist < 0.001 then
+		return shoulder, shoulder + V(0, -L1, 0), target
+	end
+	local dir = toTarget / rawDist
+	-- Smoothly lean the virtual shoulder slightly forward so the palm physically reaches distant door handles.
+	local effectiveShoulder = shoulder
+	local leanLimit = MAX_REACH - 0.35
+	if rawDist > leanLimit then
+		local lean = math.min(2.2, rawDist - leanLimit)
+		effectiveShoulder = shoulder + dir * lean
+		toTarget = target - effectiveShoulder
+		rawDist = toTarget.Magnitude
+	end
+	local d = math.clamp(rawDist, 0.25, MAX_REACH)
+	local a = (L1 * L1 - L2 * L2 + d * d) / (2 * d)
+	local h = math.sqrt(math.max(0, L1 * L1 - a * a))
+
+	local ortho = pole - dir * pole:Dot(dir)
+	if ortho.Magnitude < 0.001 then
+		ortho = Vector3.new(0, -1, 0) - dir * (-dir.Y)
+		if ortho.Magnitude < 0.001 then
+			ortho = Vector3.new(1, 0, 0)
+		end
+	end
+	local bendDir = ortho.Unit
+	local elbow = effectiveShoulder + dir * a + bendDir * h
+	local wrist = effectiveShoulder + dir * d
+	return effectiveShoulder, elbow, wrist
+end
+
+local function poseArm(rig, shoulder, wristCF, pole, handCurl, propTuck)
+	local effShoulder, elbow, wristPos = solveTwoBoneIK(shoulder, wristCF.Position, pole)
+
+	local upperCF, upperLen = segmentCF(effShoulder, elbow)
+	rig.Upper.Size = V(0.30, 0.28, upperLen)
+	rig.Upper.CFrame = upperCF
+
+	local foreCF, foreLen = segmentCF(elbow, wristPos)
+	rig.Forearm.Size = V(0.27, 0.25, foreLen)
+	rig.Forearm.CFrame = foreCF
+
+	local cuffPos = wristPos - (wristPos - elbow).Unit * 0.12
+	local cuffCF = CFrame.lookAt(cuffPos, wristPos)
+	rig.Cuff.CFrame = cuffCF
+	local sideSign = if rig.IsLeft then -1 else 1
+	rig.Cufflink.CFrame = cuffCF * CF(sideSign * 0.155, -0.02, 0)
+
+	-- Place hand centered cleanly at the IK wrist target with requested rotation.
+	local rotOnly = wristCF - wristCF.Position
+	local handCF = CF(wristPos) * rotOnly
+	rig.Palm.CFrame = handCF * CF(0, 0, -0.10)
+	rig.Fingers.CFrame = handCF * CF(0, -0.03 * handCurl, -0.26) * A(math.rad(-22 - 42 * handCurl), 0, 0)
+	local thumbX = if rig.IsLeft then 0.14 else -0.14
+	rig.Thumb.CFrame = handCF * CF(thumbX, 0.04, -0.12) * A(math.rad(-14 * handCurl), if rig.IsLeft then math.rad(-32) else math.rad(32), 0)
+
+	-- Gently tuck held tool downward when the hand reaches out to grab a world target.
+	local tuckCF = CF(0, -0.26 * propTuck, 0.12 * propTuck) * A(math.rad(-24 * propTuck), 0, 0)
+	local propBase = handCF * tuckCF
+	for _, item in rig.PropItems do
+		item.Part.CFrame = propBase * item.Offset
+	end
+	return propBase
 end
 
 local function readSkinColor(character)
@@ -91,22 +184,62 @@ local function applyCharTransparency(character, value)
 	end
 end
 
+local function getObjectRef(prompt, name)
+	local ref = prompt and prompt:FindFirstChild(name)
+	if ref and ref:IsA("ObjectValue") and ref.Value then
+		return ref.Value
+	end
+	return nil
+end
+
+local function resolveTargetPos(inst, camPos)
+	if not inst or not inst.Parent then return nil end
+	if inst:IsA("Attachment") then
+		return inst.WorldPosition
+	elseif inst:IsA("BasePart") then
+		local gFront = inst:FindFirstChild("GripFront")
+		local gBack = inst:FindFirstChild("GripBack")
+		if gFront and gBack and gFront:IsA("Attachment") and gBack:IsA("Attachment") then
+			local df = (gFront.WorldPosition - camPos).Magnitude
+			local db = (gBack.WorldPosition - camPos).Magnitude
+			return if df <= db then gFront.WorldPosition else gBack.WorldPosition
+		end
+		return inst.Position
+	elseif inst:IsA("Model") then
+		local p = inst.PrimaryPart or inst:FindFirstChildWhichIsA("BasePart", true)
+		return p and p.Position
+	end
+	return nil
+end
+
+local function sortTwoHanded(camCF, t1, t2)
+	local p1 = resolveTargetPos(t1, camCF.Position)
+	local p2 = resolveTargetPos(t2, camCF.Position)
+	if not p1 or not p2 then
+		return t1, t2
+	end
+	local x1 = camCF:PointToObjectSpace(p1).X
+	local x2 = camCF:PointToObjectSpace(p2).X
+	if x1 <= x2 then
+		return t1, t2
+	else
+		return t2, t1
+	end
+end
+
 return function(hud)
 	local vm = Instance.new("Model")
 	vm.Name = "HotelFirstPersonViewmodel"
 	local leftRig = buildArmRig(vm, "Left", true)
 	local rightRig = buildArmRig(vm, "Right", false)
 
-	-- Animated CFrame/camera offset values driven by TweenService.
-	local leftAnim = Instance.new("CFrameValue")
-	local rightAnim = Instance.new("CFrameValue")
-	local camPitch = Instance.new("NumberValue")
-	local camRoll = Instance.new("NumberValue")
-	local camForward = Instance.new("NumberValue")
+	-- Camera offset ONLY via Humanoid.CameraOffset (ZERO writes to camera.CFrame!).
+	local peekOffsetVal = Instance.new("Vector3Value")
+	peekOffsetVal.Value = Vector3.zero
 
-	local activeTweens = {}
-	local animToken = 0
-	local activeAnimKind = nil
+	local activeCamTweens = {}
+	local peekToken = 0
+	local activeTask = nil -- { Kind, LeftTarget, RightTarget, StartTime, Duration, Interruptible, ... }
 	local isFirstPerson = false
 	local bobPhase = 0
 	local smoothSpeed = 0
@@ -119,91 +252,189 @@ return function(hud)
 	local skinAppliedFor = nil
 	local lastFlashState = nil
 
-	local function cancelAnimTweens(snapCamera)
-		animToken += 1
-		activeAnimKind = nil
-		for _, tw in activeTweens do
+	-- Blend state for smooth IK transitions.
+	local leftBlend, rightBlend = 0, 0
+	local leftCurl, rightCurl = 0.25, 0.25
+	local leftWorldPos, rightWorldPos = nil, nil
+	local leftWristLocalRot = CFrame.identity
+	local rightWristLocalRot = CFrame.identity
+
+	local function cancelPeekTweens()
+		peekToken += 1
+		for _, tw in activeCamTweens do
 			pcall(function() tw:Cancel() end)
 		end
-		table.clear(activeTweens)
-		if snapCamera then
-			local info = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			table.insert(activeTweens, TweenService:Create(leftAnim, info, { Value = CFrame.identity }))
-			table.insert(activeTweens, TweenService:Create(rightAnim, info, { Value = CFrame.identity }))
-			table.insert(activeTweens, TweenService:Create(camPitch, info, { Value = 0 }))
-			table.insert(activeTweens, TweenService:Create(camRoll, info, { Value = 0 }))
-			table.insert(activeTweens, TweenService:Create(camForward, info, { Value = 0 }))
-			for _, tw in activeTweens do tw:Play() end
+		table.clear(activeCamTweens)
+	end
+
+	local function easePeekToZero(dur)
+		cancelPeekTweens()
+		local tw = TweenService:Create(peekOffsetVal, TweenInfo.new(dur or 0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Value = Vector3.zero,
+		})
+		table.insert(activeCamTweens, tw)
+		tw:Play()
+	end
+
+	local function stopInteraction(smooth)
+		activeTask = nil
+		if smooth then
+			easePeekToZero(0.16)
+		else
+			cancelPeekTweens()
+			peekOffsetVal.Value = Vector3.zero
 		end
 	end
 
 	local function interruptLongAnim()
-		if activeAnimKind == "Curtains" or activeAnimKind == "ShowerCurtain" or activeAnimKind == "Wardrobe" then
-			cancelAnimTweens(true)
+		if activeTask and activeTask.Interruptible then
+			stopInteraction(true)
 		end
 	end
 
-	local function runKeyframes(kind, steps)
-		cancelAnimTweens(false)
-		activeAnimKind = kind
-		local myToken = animToken
-		task.spawn(function()
-			for _, step in steps do
-				if myToken ~= animToken then return end
-				local info = TweenInfo.new(step.Dur, step.Style or Enum.EasingStyle.Sine, step.Dir or Enum.EasingDirection.InOut)
-				local batch = {}
-				if step.L then table.insert(batch, TweenService:Create(leftAnim, info, { Value = step.L })) end
-				if step.R then table.insert(batch, TweenService:Create(rightAnim, info, { Value = step.R })) end
-				if step.Pitch ~= nil then table.insert(batch, TweenService:Create(camPitch, info, { Value = step.Pitch })) end
-				if step.Roll ~= nil then table.insert(batch, TweenService:Create(camRoll, info, { Value = step.Roll })) end
-				if step.Fwd ~= nil then table.insert(batch, TweenService:Create(camForward, info, { Value = step.Fwd })) end
-				activeTweens = batch
-				for _, tw in batch do tw:Play() end
-				task.wait(step.Dur)
-			end
-			if myToken == animToken then
-				activeAnimKind = nil
-			end
+	local function tweenPeek(vec, durIn, holdDur, durOut)
+		cancelPeekTweens()
+		local myToken = peekToken
+		local tIn = TweenService:Create(peekOffsetVal, TweenInfo.new(durIn, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { Value = vec })
+		table.insert(activeCamTweens, tIn)
+		tIn:Play()
+		task.delay(durIn + (holdDur or 0), function()
+			if myToken ~= peekToken or activeTask == nil then return end
+			local tOut = TweenService:Create(peekOffsetVal, TweenInfo.new(durOut or 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Value = Vector3.zero })
+			table.insert(activeCamTweens, tOut)
+			tOut:Play()
 		end)
 	end
 
-	local function playInteractionAnim(kind)
+	local function startInteraction(prompt)
 		if not isFirstPerson then return end
-		if kind == "Door" then
-			-- Weighty ~0.45s door push without blocking running/sprint chases.
-			runKeyframes("Door", {
-				{ Dur = 0.14, R = CF(-0.18, 0.22, -0.52) * A(math.rad(-14), math.rad(10), math.rad(-12)), Pitch = math.rad(-1.2), Roll = math.rad(1.0), Fwd = 0.10, Style = Enum.EasingStyle.Quad, Dir = Enum.EasingDirection.Out },
-				{ Dur = 0.16, R = CF(-0.22, 0.24, -0.78) * A(math.rad(-22), math.rad(18), math.rad(-32)), Pitch = math.rad(-2.5), Roll = math.rad(1.8), Fwd = 0.18 },
-				{ Dur = 0.15, R = CFrame.identity, Pitch = 0, Roll = 0, Fwd = 0, Style = Enum.EasingStyle.Quad, Dir = Enum.EasingDirection.Out },
-			})
-		elseif kind == "Wardrobe" then
-			-- Weighty ~0.55s two-handed wardrobe swing.
-			runKeyframes("Wardrobe", {
-				{ Dur = 0.16, L = CF(0.32, 0.28, -0.55) * A(math.rad(-12), math.rad(-12), 0), R = CF(-0.32, 0.28, -0.55) * A(math.rad(-12), math.rad(12), 0), Pitch = math.rad(-1.4), Fwd = 0.12 },
-				{ Dur = 0.22, L = CF(-0.24, 0.30, -0.68) * A(math.rad(-14), math.rad(28), math.rad(12)), R = CF(0.24, 0.30, -0.68) * A(math.rad(-14), math.rad(-28), math.rad(-12)), Pitch = math.rad(-2.0), Fwd = 0.18 },
-				{ Dur = 0.17, L = CFrame.identity, R = CFrame.identity, Pitch = 0, Fwd = 0 },
-			})
+		local camera = workspace.CurrentCamera
+		if not camera then return end
+		local kind = prompt:GetAttribute("PromptAnim") or "Quick"
+		local t1 = getObjectRef(prompt, "TargetPrimary") or prompt.Parent
+		local t2 = getObjectRef(prompt, "TargetSecondary")
+		local now = os.clock()
+
+		if kind == "Wardrobe" then
+			local lT, rT = if t2 then sortTwoHanded(camera.CFrame, t1, t2) else t1, nil
+			activeTask = { Kind = kind, LeftTarget = lT, RightTarget = rT or t1, StartTime = now, Duration = 0.65, Interruptible = true }
+			tweenPeek(V(0, -0.04, -0.14), 0.18, 0.28, 0.19)
 		elseif kind == "Curtains" then
-			-- Suspenseful ~0.85s two-handed curtain part (interruptible by SNAP/damage/scare!).
-			runKeyframes("Curtains", {
-				{ Dur = 0.22, L = CF(0.46, 0.42, -0.62) * A(math.rad(-16), math.rad(-18), 0), R = CF(-0.46, 0.42, -0.62) * A(math.rad(-16), math.rad(18), 0), Pitch = math.rad(-1.0), Fwd = 0.12 },
-				{ Dur = 0.42, L = CF(-0.30, 0.44, -0.74) * A(math.rad(-12), math.rad(34), math.rad(16)), R = CF(0.30, 0.44, -0.74) * A(math.rad(-12), math.rad(-34), math.rad(-16)), Pitch = math.rad(-1.5), Fwd = 0.25 },
-				{ Dur = 0.21, L = CFrame.identity, R = CFrame.identity, Pitch = 0, Fwd = 0 },
-			})
+			local lT, rT = if t2 then sortTwoHanded(camera.CFrame, t1, t2) else t1, nil
+			activeTask = { Kind = kind, LeftTarget = lT, RightTarget = rT or t1, StartTime = now, Duration = 0.87, Interruptible = true }
+			tweenPeek(V(0, 0.04, -0.18), 0.20, 0.45, 0.20)
 		elseif kind == "ShowerCurtain" then
-			-- Suspenseful ~0.95s cautious peek & sideways shower-curtain slide (interruptible!).
-			runKeyframes("ShowerCurtain", {
-				{ Dur = 0.24, R = CF(-0.22, 0.36, -0.58) * A(math.rad(-18), math.rad(14), math.rad(-10)), Pitch = math.rad(-1.5), Roll = math.rad(-3.2), Fwd = 0.22 },
-				{ Dur = 0.48, R = CF(0.36, 0.38, -0.72) * A(math.rad(-14), math.rad(-30), math.rad(-18)), Pitch = math.rad(-2.0), Roll = math.rad(-4.5), Fwd = 0.35 },
-				{ Dur = 0.23, R = CFrame.identity, Pitch = 0, Roll = 0, Fwd = 0 },
-			})
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.90, Interruptible = true }
+			-- Cautious peek forward and slightly sideways via Humanoid.CameraOffset (NO camera.CFrame touch!).
+			tweenPeek(V(0.22, -0.05, -0.26), 0.22, 0.46, 0.20)
+		elseif kind == "Door" then
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.64, Interruptible = false }
+		elseif kind == "UnderSink" then
+			local lT, rT = if t2 then sortTwoHanded(camera.CFrame, t1, t2) else nil, t1
+			activeTask = { Kind = kind, LeftTarget = lT, RightTarget = rT, StartTime = now, Duration = 0.44, Interruptible = false }
+		elseif kind == "Drawer" then
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.36, Interruptible = false }
+		elseif kind == "SinkFaucet" then
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.30, Interruptible = false }
+		elseif kind == "ReceptionBell" then
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.28, Interruptible = false }
+		elseif kind == "LightSwitch" then
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.26, Interruptible = false }
+		elseif kind == "TableLamp" then
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.26, Interruptible = false }
 		else
-			-- Class A: crisp ~0.28s quick reach/tap with zero movement slowdown.
-			runKeyframes("Quick", {
-				{ Dur = 0.11, R = CF(-0.14, 0.18, -0.44) * A(math.rad(-12), math.rad(8), math.rad(-6)), Style = Enum.EasingStyle.Quad, Dir = Enum.EasingDirection.Out },
-				{ Dur = 0.17, R = CFrame.identity, Style = Enum.EasingStyle.Quad, Dir = Enum.EasingDirection.Out },
-			})
+			-- VendingButton, ToiletFlush, ExhaustVent, ExitElevator, GoldenKey, Quick
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.26, Interruptible = false }
 		end
+	end
+
+	local function evalArmBiomechanics(taskData, elapsed, isLeft, rawPos, camCF)
+		local kind = taskData.Kind
+		local dur = taskData.Duration
+		local pos = rawPos
+		local rot = CFrame.identity
+		local curl = 0.7
+		local w = 0
+
+		local function envelope(tIn, holdEnd)
+			if elapsed < tIn then
+				return math.clamp(elapsed / tIn, 0, 1)
+			elseif elapsed <= holdEnd then
+				return 1
+			else
+				return 1 - math.clamp((elapsed - holdEnd) / math.max(0.01, dur - holdEnd), 0, 1)
+			end
+		end
+
+		if kind == "Door" then
+			-- Reach straight to live Handle (0..0.13), twist down 25 deg (0.13..0.26), push/pull along arc (0.26..0.48), release (0.48..0.64).
+			w = envelope(0.13, 0.48)
+			local twist = 0
+			if elapsed >= 0.12 and elapsed <= 0.36 then
+				twist = math.sin(math.clamp((elapsed - 0.12) / 0.24, 0, 1) * math.pi)
+			end
+			rot = A(math.rad(-10), 0, math.rad(-26 * twist))
+			curl = 0.85
+		elseif kind == "Wardrobe" then
+			-- Both hands grip real left/right handles and track outward opening arcs.
+			w = envelope(0.15, 0.49)
+			local s = if isLeft then 1 else -1
+			rot = A(math.rad(-6), math.rad(14 * s), math.rad(78 * s))
+			curl = 0.85
+		elseif kind == "Curtains" then
+			-- Vertical pinch grip, thumbs inward, parting fabric wide apart.
+			w = envelope(0.18, 0.70)
+			local s = if isLeft then 1 else -1
+			rot = A(0, math.rad(12 * s), math.rad(88 * s))
+			curl = 0.92
+		elseif kind == "ShowerCurtain" then
+			-- Vertical grip sliding smoothly along the rod while head peeks sideways.
+			w = envelope(0.18, 0.72)
+			rot = A(0, math.rad(-12), math.rad(-88))
+			curl = 0.9
+		elseif kind == "LightSwitch" then
+			-- Quick crisp vertical finger flick right at the toggle.
+			w = envelope(0.09, 0.16)
+			local flick = math.sin(math.clamp((elapsed - 0.08) / 0.12, 0, 1) * math.pi)
+			pos = rawPos + camCF.UpVector * (-0.12 + 0.24 * flick)
+			rot = A(math.rad(14 * flick - 7), 0, 0)
+			curl = 0.35
+		elseif kind == "ReceptionBell" then
+			-- Clear top-down palm slap onto the plunger.
+			w = envelope(0.09, 0.18)
+			local arc = if elapsed < 0.10 then (1 - elapsed / 0.10) * 0.34 elseif elapsed < 0.15 then 0 else ((elapsed - 0.15) / 0.13) * 0.22
+			pos = rawPos + V(0, arc, 0)
+			rot = A(math.rad(-26), 0, 0)
+			curl = 0.1
+		elseif kind == "SinkFaucet" then
+			-- Grip and rotate wrist ~38 degrees.
+			w = envelope(0.10, 0.20)
+			local twist = math.sin(math.clamp((elapsed - 0.09) / 0.16, 0, 1) * math.pi)
+			rot = A(math.rad(-12), 0, math.rad(-38 * twist))
+			curl = 0.85
+		elseif kind == "Drawer" then
+			-- Track the drawer front directly along its pull axis.
+			w = envelope(0.09, 0.26)
+			rot = A(math.rad(-14), 0, 0)
+			curl = 0.88
+		elseif kind == "UnderSink" then
+			-- Track swinging under-sink cabinet door(s).
+			w = envelope(0.10, 0.32)
+			local s = if isLeft then 1 else -1
+			rot = A(math.rad(-8), math.rad(10 * s), math.rad(72 * s))
+			curl = 0.82
+		elseif kind == "TableLamp" then
+			-- Precise pinch click right under the shade lip.
+			w = envelope(0.09, 0.17)
+			rot = A(math.rad(12), 0, math.rad(-20))
+			curl = 0.65
+		else
+			-- VendingButton, Quick, ToiletFlush, ExhaustVent, ExitElevator, GoldenKey.
+			w = envelope(0.09, 0.16)
+			rot = A(math.rad(-8), 0, 0)
+			curl = 0.45
+		end
+		return pos, rot, curl, w
 	end
 
 	local function refreshSkinColor(character)
@@ -211,8 +442,8 @@ return function(hud)
 		skinAppliedFor = character
 		local skin = readSkinColor(character)
 		for _, rig in { leftRig, rightRig } do
-			for _, item in rig.Items do
-				if item.IsSkin then item.Part.Color = skin end
+			for _, part in rig.SkinParts do
+				part.Color = skin
 			end
 		end
 	end
@@ -227,10 +458,9 @@ return function(hud)
 	local function exitFirstPerson()
 		if not isFirstPerson and vm.Parent == nil then return end
 		isFirstPerson = false
-		cancelAnimTweens(false)
-		leftAnim.Value = CFrame.identity
-		rightAnim.Value = CFrame.identity
-		camPitch.Value, camRoll.Value, camForward.Value = 0, 0, 0
+		stopInteraction(false)
+		leftBlend, rightBlend = 0, 0
+		leftWorldPos, rightWorldPos = nil, nil
 		recoil, smoothSpeed, smoothSway, lastLook = 0, 0, Vector2.zero, nil
 		vm.Parent = nil
 		hud.ViewmodelMuzzle = nil
@@ -287,7 +517,6 @@ return function(hud)
 		skinAppliedFor = nil
 	end)
 
-	-- Wire SNAP recoil & scare interruption hooks through HUD table.
 	hud.OnSnap = function()
 		if not isFirstPerson then return end
 		interruptLongAnim()
@@ -297,11 +526,9 @@ return function(hud)
 		interruptLongAnim()
 	end
 
-	-- Works identically for keyboard E and mobile/tablet tap on ProximityPrompt!
 	ProximityPromptService.PromptTriggered:Connect(function(prompt, triggerPlayer)
 		if triggerPlayer ~= player or not isFirstPerson then return end
-		local kind = prompt:GetAttribute("PromptAnim") or "Quick"
-		playInteractionAnim(kind)
+		startInteraction(prompt)
 	end)
 
 	GuiService.MenuOpened:Connect(interruptLongAnim)
@@ -333,16 +560,13 @@ return function(hud)
 			vm.Parent = camera
 		end
 
-		-- Keep head/body/3rd-person Scanner Tool hidden every frame (prevents flicker after equip/respawn).
+		-- Keep head/body/3rd-person Scanner Tool hidden every frame (prevents flicker).
 		applyCharTransparency(char, 1)
 
-		-- Apply subtle camera pitch/roll/peek from weighty animations (Door, Wardrobe, Curtains, ShowerCurtain).
-		local pitch, roll, fwd = camPitch.Value, camRoll.Value, camForward.Value
-		if math.abs(pitch) > 0.0001 or math.abs(roll) > 0.0001 or math.abs(fwd) > 0.0001 then
-			camera.CFrame = camera.CFrame * CF(0, 0, -fwd) * A(pitch, 0, roll)
-		end
+		local camCF = camera.CFrame
+		local camPos = camCF.Position
 
-		-- Sync flashlight lens color with F / touch button state (zero harsh neon glare).
+		-- Sync flashlight lens color with F / touch button state (no harsh neon glare).
 		local flashOn = hud.FlashlightOn ~= false
 		if flashOn ~= lastFlashState then
 			lastFlashState = flashOn
@@ -350,7 +574,7 @@ return function(hud)
 			leftRig.FlashLens.Transparency = if flashOn then 0.14 else 0.55
 		end
 
-		-- Smooth velocity-based walk bobbing + idle breathing.
+		-- Velocity-scaled breathing & bobbing (applied ONLY via Humanoid.CameraOffset — never camera.CFrame!).
 		local vel = if root then root.AssemblyLinearVelocity else Vector3.zero
 		local horizSpeed = Vector2.new(vel.X, vel.Z).Magnitude
 		smoothSpeed += (math.min(horizSpeed, 22) - smoothSpeed) * math.min(1, dt * 8)
@@ -359,21 +583,19 @@ return function(hud)
 		bobPhase += dt * (2.2 + moveAlpha * 8.0)
 
 		local breathY = math.sin(t * 1.8) * 0.014
-		local bobX = math.cos(bobPhase * 0.5) * 0.038 * moveAlpha
-		local bobY = math.abs(math.sin(bobPhase)) * 0.048 * moveAlpha
+		local bobX = math.cos(bobPhase * 0.5) * 0.036 * moveAlpha
+		local bobY = math.abs(math.sin(bobPhase)) * 0.046 * moveAlpha
 
-		-- Subtle camera view bobbing (kept gentle so it never causes motion sickness).
-		hum.CameraOffset = V(bobX * 0.35, -bobY * 1.35 + breathY * 0.5, 0)
+		-- Guaranteed non-accumulating camera offset (bob + optional peek Tween offset).
+		hum.CameraOffset = V(bobX * 0.35, -bobY * 1.25 + breathY * 0.5, 0) + peekOffsetVal.Value
 
 		-- Inertial sway from camera turning.
-		local look = camera.CFrame.LookVector
+		local look = camCF.LookVector
 		if lastLook then
-			local rightVec = camera.CFrame.RightVector
-			local upVec = camera.CFrame.UpVector
 			local deltaLook = look - lastLook
 			local targetSway = Vector2.new(
-				math.clamp(-deltaLook:Dot(rightVec) * 0.45, -0.08, 0.08),
-				math.clamp(-deltaLook:Dot(upVec) * 0.45, -0.06, 0.06)
+				math.clamp(-deltaLook:Dot(camCF.RightVector) * 0.42, -0.07, 0.07),
+				math.clamp(-deltaLook:Dot(camCF.UpVector) * 0.42, -0.05, 0.05)
 			)
 			smoothSway = smoothSway:Lerp(targetSway, math.min(1, dt * 10))
 		end
@@ -385,30 +607,77 @@ return function(hud)
 		else
 			recoil = 0
 		end
-		local recoilCF = CF(0, 0.055 * recoil, 0.16 * recoil) * A(math.rad(10 * recoil), 0, 0)
+		local recoilCF = CF(0, 0.05 * recoil, 0.14 * recoil) * A(math.rad(9 * recoil), 0, 0)
 
-		-- Compact peripheral resting positions (tighter on touch screens to clear thumbstick & SNAP button).
+		-- Evaluate active world-space IK interaction targets (auto-abort if player runs > 7.8 studs away).
+		local targetLW, targetRW = 0, 0
+		local targetLCurl, targetRCurl = 0.25, 0.25
+		if activeTask then
+			local elapsed = os.clock() - activeTask.StartTime
+			if elapsed >= activeTask.Duration then
+				stopInteraction(true)
+			else
+				local lp = activeTask.LeftTarget and resolveTargetPos(activeTask.LeftTarget, camPos)
+				local rp = activeTask.RightTarget and resolveTargetPos(activeTask.RightTarget, camPos)
+				local tooFar = (lp and (lp - camPos).Magnitude > ABORT_DISTANCE) or (rp and (rp - camPos).Magnitude > ABORT_DISTANCE)
+				if tooFar or (not lp and not rp) then
+					stopInteraction(true)
+				else
+					if lp then
+						local p, r, c, w = evalArmBiomechanics(activeTask, elapsed, true, lp, camCF)
+						leftWorldPos, leftWristLocalRot, targetLCurl, targetLW = p, r, c, w
+					end
+					if rp then
+						local p, r, c, w = evalArmBiomechanics(activeTask, elapsed, false, rp, camCF)
+						rightWorldPos, rightWristLocalRot, targetRCurl, targetRW = p, r, c, w
+					end
+				end
+			end
+		end
+
+		local blendRate = math.min(1, dt * 14)
+		leftBlend += (targetLW - leftBlend) * blendRate
+		rightBlend += (targetRW - rightBlend) * blendRate
+		leftCurl += (targetLCurl - leftCurl) * blendRate
+		rightCurl += (targetRCurl - rightCurl) * blendRate
+
+		-- Compact peripheral resting wrist frames (tighter on touch screens to clear thumbstick & SNAP button).
 		local touch = UserInputService.TouchEnabled
-		local leftBase = if touch
-			then CF(-0.82, -0.84, -1.16) * A(math.rad(-3), math.rad(12), math.rad(4))
-			else CF(-0.92, -0.78, -1.22) * A(math.rad(-3), math.rad(12), math.rad(4))
-		local rightBase = if touch
-			then CF(0.80, -0.88, -1.18) * A(math.rad(-2), math.rad(-14), math.rad(-4))
-			else CF(0.92, -0.82, -1.26) * A(math.rad(-2), math.rad(-14), math.rad(-4))
+		local leftRestBase = if touch
+			then CF(-0.82, -0.84, -1.10) * A(math.rad(-2), math.rad(10), math.rad(4))
+			else CF(-0.92, -0.78, -1.16) * A(math.rad(-2), math.rad(10), math.rad(4))
+		local rightRestBase = if touch
+			then CF(0.80, -0.88, -1.12) * A(math.rad(-2), math.rad(-12), math.rad(-4))
+			else CF(0.92, -0.82, -1.20) * A(math.rad(-2), math.rad(-12), math.rad(-4))
 
-		local swayL = CF(smoothSway.X + bobX, smoothSway.Y + breathY - bobY * 0.55, 0)
-		local swayR = CF(smoothSway.X + bobX * 0.9, smoothSway.Y + breathY * 0.9 - bobY * 0.55, 0)
+		local swayL = CF(smoothSway.X + bobX, smoothSway.Y + breathY - bobY * 0.5, 0)
+		local swayR = CF(smoothSway.X + bobX * 0.9, smoothSway.Y + breathY * 0.9 - bobY * 0.5, 0)
 
-		local leftRoot = camera.CFrame * leftBase * swayL * leftAnim.Value
-		local rightRoot = camera.CFrame * rightBase * swayR * rightAnim.Value * recoilCF
+		local leftRestCF = camCF * leftRestBase * swayL
+		local rightRestCF = camCF * rightRestBase * swayR * recoilCF
 
-		for _, item in leftRig.Items do
-			item.Part.CFrame = leftRoot * item.Offset
+		-- Blend wrist targets in WORLD space so hands physically ride along with moving handles & curtains!
+		local leftWristCF = leftRestCF
+		if leftBlend > 0.002 and leftWorldPos then
+			local targetCF = CF(leftWorldPos) * (camCF - camCF.Position) * leftWristLocalRot
+			leftWristCF = leftRestCF:Lerp(targetCF, leftBlend)
 		end
-		for _, item in rightRig.Items do
-			item.Part.CFrame = rightRoot * item.Offset
+
+		local rightWristCF = rightRestCF
+		if rightBlend > 0.002 and rightWorldPos then
+			local targetCF = CF(rightWorldPos) * (camCF - camCF.Position) * rightWristLocalRot
+			rightWristCF = rightRestCF:Lerp(targetCF, rightBlend)
 		end
 
-		hud.ViewmodelMuzzle = (leftRoot * leftRig.MuzzleOffset).Position
+		-- Virtual shoulders anchored smoothly behind/below camera, with elbows naturally pointing downward & outward.
+		local leftShoulder = (camCF * CF(-0.78, -0.68, 0.32)).Position
+		local rightShoulder = (camCF * CF(0.78, -0.68, 0.32)).Position
+		local leftPole = (-camCF.UpVector * 1.0 - camCF.RightVector * 0.65).Unit
+		local rightPole = (-camCF.UpVector * 1.0 + camCF.RightVector * 0.65).Unit
+
+		local leftPropBase = poseArm(leftRig, leftShoulder, leftWristCF, leftPole, leftCurl, leftBlend)
+		poseArm(rightRig, rightShoulder, rightWristCF, rightPole, rightCurl, rightBlend)
+
+		hud.ViewmodelMuzzle = (leftPropBase * leftRig.MuzzleOffset).Position
 	end)
 end

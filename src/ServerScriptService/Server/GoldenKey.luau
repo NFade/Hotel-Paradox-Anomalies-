@@ -142,6 +142,10 @@ function GoldenKey.Spawn(room, player, rng, luck, forceSpawn, onCollected)
 	prompt.MaxActivationDistance = 7
 	prompt.RequiresLineOfSight = not CLOSED_COMPARTMENTS[kind]
 	prompt:SetAttribute("PromptAnim", "Quick")
+	local targetRef = Instance.new("ObjectValue")
+	targetRef.Name = "TargetPrimary"
+	targetRef.Value = shaft
+	targetRef.Parent = prompt
 	prompt.Parent = shaft
 
 	local closed = false
