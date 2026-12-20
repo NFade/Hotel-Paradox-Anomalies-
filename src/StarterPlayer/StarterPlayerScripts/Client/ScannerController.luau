@@ -11,27 +11,49 @@ local Scanner = {}
 local function cast(ray)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = {player.Character}
+	params.FilterDescendantsInstances = if player.Character then {player.Character} else {}
 	return workspace:Raycast(ray.Origin, ray.Direction.Unit * (config.ScanDistance+18), params)
+end
+
+local function topTarget(part, targets)
+	local node = part
+	while node and node.Parent ~= targets do
+		node = node.Parent
+	end
+	return node
 end
 
 -- Aim assist only selects a visible part. The server repeats both visibility checks.
 local function focus(camera, targets)
 	if not targets then return end
 	local center = camera.ViewportSize/2
-	local best = math.min(center.X, center.Y)*0.63
+	local radius = math.min(center.X, center.Y)*0.63
+	local best = radius
 	local chosen
+	local hasTagged = false
 	for _, p in targets:GetDescendants() do
-		if not p:IsA("BasePart") then continue end
-		local target = p.Parent
-		if target:GetAttribute("Found") then continue end
+		if p:IsA("BasePart") and p:GetAttribute("TargetAnomalyPart") then
+			hasTagged = true
+			break
+		end
+	end
+	for _, p in targets:GetDescendants() do
+		if not p:IsA("BasePart") or not p.CanQuery then continue end
+		local isTagged = p:GetAttribute("TargetAnomalyPart") == true
+		if hasTagged and not isTagged then continue end
+		local target = topTarget(p, targets)
+		if not target or target:GetAttribute("Found") then continue end
 		local pos, visible = camera:WorldToViewportPoint(p.Position)
 		local distance = (Vector2.new(pos.X,pos.Y) - center).Magnitude
-		if visible and distance < best then
-			local ray = camera:ViewportPointToRay(pos.X,pos.Y)
-			local result = cast(ray)
-			if result and result.Instance:IsDescendantOf(target) then
-				chosen, best = ray, distance
+		if visible and distance < radius then
+			-- Slightly favor explicit anomaly hit parts for small/hidden/moving targets.
+			local score = if isTagged then distance * 0.92 else distance
+			if score < best then
+				local ray = camera:ViewportPointToRay(pos.X,pos.Y)
+				local result = cast(ray)
+				if result and result.Instance:IsDescendantOf(target) then
+					chosen, best = ray, score
+				end
 			end
 		end
 	end
@@ -39,24 +61,27 @@ local function focus(camera, targets)
 end
 
 local function beacon(door)
+	local adornee = if door:IsA("BasePart") then door else door.PrimaryPart or door:FindFirstChildWhichIsA("BasePart", true)
 	local light = Instance.new("Highlight")
 	light.Name = "ExitBeacon"
-	light.FillColor = Color3.fromHex("FF244E")
-	light.FillTransparency = 0.62
+	light.FillColor = Color3.fromHex("2FE09E")
+	light.FillTransparency = 0.58
 	light.OutlineColor = Color3.new(1,1,1)
 	light.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	light.Adornee, light.Parent = door, door
+	if not adornee then return end
 	local sign = Instance.new("BillboardGui")
-	sign.Adornee = door
+	sign.Name = "ExitBeaconSign"
+	sign.Adornee = adornee
 	sign.AlwaysOnTop = true
-	sign.Size = UDim2.fromOffset(148,38)
+	sign.Size = UDim2.fromOffset(172,38)
 	sign.StudsOffsetWorldSpace = Vector3.new(0,6.5,0)
 	sign.Parent = door
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1,1)
-	label.BackgroundColor3 = Color3.fromHex("D81140")
+	label.BackgroundColor3 = Color3.fromHex("0D7A52")
 	label.TextColor3 = Color3.new(1,1,1)
-	label.Text, label.Font, label.TextSize = "▼  QUARANTINE", Enum.Font.GothamBold, 15
+	label.Text, label.Font, label.TextSize = "▼  EXIT ELEVATOR", Enum.Font.GothamBold, 15
 	label.Parent = sign
 end
 
@@ -157,7 +182,7 @@ function Scanner.Start(hud)
 		if os.clock() < refresh then return end
 		refresh = os.clock()+0.09
 		local camera, model = workspace.CurrentCamera, room()
-		local door = model and model:FindFirstChild("QuarantineExit")
+		local door = model and model:FindFirstChild("ExitElevator", true)
 		if hud.State.Scanned and door and not door:FindFirstChild("ExitBeacon") then beacon(door) end
 		local show = active() and model ~= nil and camera ~= nil
 		frame.Visible = not not show

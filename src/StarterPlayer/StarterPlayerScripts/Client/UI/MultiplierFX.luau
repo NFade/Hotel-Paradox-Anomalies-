@@ -645,15 +645,21 @@ return function(_hud)
 		local myToken = payoutToken
 		clearNode(payoutRoot)
 
-		local isSafe = data.ExitType == "SAFE"
-		local accent = if isSafe then MINT else GOLD
-		local headerStr = if isSafe then "SAFE EXIT  •  CLEAR" else "QUARANTINE EXIT  •  LOGGED"
+		local exitType = data.ExitType
+		local isElevator = exitType == "ELEVATOR"
+		local isSafe = exitType == "SAFE"
+		local accent = if isElevator or isSafe then MINT else GOLD
+		local headerStr = if isElevator
+			then "EXIT ELEVATOR  •  LOGGED"
+			elseif isSafe then "SAFE EXIT  •  CLEAR"
+			else "QUARANTINE EXIT  •  LOGGED"
+		local defaultHex = if isElevator or isSafe then "72FEDD" else "FFCA76"
 		local baseVal = tonumber(data.Base) or 0
 		local totalVal = tonumber(data.Total) or baseVal
 		local xpVal = math.max(0, math.round(tonumber(data.XP) or 0))
 		local steps = if type(data.Steps) == "table" and #data.Steps > 0
 			then data.Steps
-			else { { Label = "BASE", Mult = 1, Color = if isSafe then "72FEDD" else "FFCA76" } }
+			else { { Label = "BASE", Mult = 1, Color = defaultHex } }
 
 		local root = Instance.new("Frame")
 		root.Name = "PayoutOverlay"

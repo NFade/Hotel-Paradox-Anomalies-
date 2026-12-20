@@ -174,6 +174,27 @@ function Shift.Reset(player, teleport, keepStreak)
 	end
 end
 
+local function openExitElevator(model, door)
+	local exit = door or (model and model:FindFirstChild("ExitElevator", true))
+	if not exit then return end
+	exit.Material = Enum.Material.Metal
+	exit.Color = Color3.fromHex("1F4E42")
+	local sign = exit:FindFirstChild("Sign")
+	local title = sign and sign:FindFirstChild("Title")
+	if title and title:IsA("TextLabel") then
+		title.Text = "EXIT ELEVATOR\nOPEN"
+		title.TextColor3 = Color3.fromHex("76FFD8")
+	end
+	local openColor = Color3.fromHex("47FFAB")
+	local container = exit.Parent or model
+	for _, name in { "ExitIndicator", "ExitLintel" } do
+		local sibling = (container and container:FindFirstChild(name)) or (model and model:FindFirstChild(name, true))
+		if sibling and sibling:IsA("BasePart") then
+			sibling.Color = openColor
+		end
+	end
+end
+
 local function nextRoom(player, session, mode, vaultSlot, location, encounters, number, onboarding, previewModel, theme, forceKey, oldRoom)
 	local data = session.Data
 	local options
@@ -181,16 +202,16 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 		if not number then
 			number = 1
 			if mode == "Main" and not data.CompletedFirstOnboarding then
-				onboarding = if data.SeenCleanIntro or data.CleanRooms >= 2 then 2 else 1
+				onboarding = 1
 			end
 		end
 		if onboarding then
-			local intro, anomaly, modifier, introTheme = roll.Onboarding(onboarding)
+			local intro, anomaly, modifier, introTheme = roll.Onboarding(1)
 			location, theme = intro, introTheme
 			options = { Straight = true }
-			encounters = if anomaly then {{Anomaly = anomaly, Modifier = modifier, AnchorName = "Near"}} else {}
+			encounters = {{Anomaly = anomaly, Modifier = modifier, AnchorName = "Near"}}
 		else
-			location, encounters, theme = roll.Next(rng, luck(session), mode == "Hard", data.CleanRooms)
+			location, encounters, theme = roll.Next(rng, luck(session), mode == "Hard")
 		end
 	end
 	theme = theme or themes.ById.Classic
@@ -222,27 +243,21 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 		toast(player, "🔑 Золотой Ключ 13  •  Награда этажа ×1.5", "FFD66E")
 	end)
 	if mode == "Main" or mode == "Hard" then
-		data.CleanRooms = if #encounters == 0 then data.CleanRooms+1 else 0
-		if onboarding == 1 then data.SeenCleanIntro = true end
+		data.CleanRooms = 0
 	end
 
-	local function bind(door, safe)
-		door.Touched:Connect(function(hit)
+	local exitDoor = model:FindFirstChild("ExitElevator", true)
+	if exitDoor and exitDoor:IsA("BasePart") then
+		exitDoor.Touched:Connect(function(hit)
 			if room.Exiting or runs[player] ~= room or not player.Character or not hit:IsDescendantOf(player.Character) then return end
 			local root = living(player)
-			if not root or (root.Position-door.Position).Magnitude > 9 or not dataManager.Get(player) then return end
-			if room.OfferUntil or math.abs(door.CFrame:PointToObjectSpace(root.Position).X) > 2.4 then return end
-			if not safe and room.Found == 0 then
+			if not root or (root.Position - exitDoor.Position).Magnitude > 9 or not dataManager.Get(player) then return end
+			if room.OfferUntil or math.abs(exitDoor.CFrame:PointToObjectSpace(root.Position).X) > 3.0 then return end
+			if room.Found == 0 then
 				if not room.Warned then
 					room.Warned = true
 					toast(player, "Locked  /  Scan an anomaly first")
 				end
-				return
-			end
-			if safe and #encounters > 0 then
-				room.Exiting = true
-				Shift.Reset(player, true, mode == "Preview")
-				toast(player, if mode == "Preview" then "TEST / Wrong exit" else "Wrong exit  /  Streak lost", "FF697D")
 				return
 			end
 			if mode == "Preview" then
@@ -263,24 +278,24 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 				Shift.Reset(player, true, true)
 			else
 				session.Streak += 1
-				if onboarding == 2 or data.BestStreak >= 2 then
+				if onboarding == 1 or data.BestStreak >= 2 then
 					data.CompletedFirstOnboarding = true
 				end
 				vault.Advance(data, os.time())
 				if room.Extract then
 					Shift.Reset(player, true, true)
 				else
-					nextRoom(player, session, mode, nil, nil, nil, number+1, if onboarding == 1 then 2 else nil, nil, nil, nil, room)
+					nextRoom(player, session, mode, nil, nil, nil, number + 1, nil, nil, nil, nil, room)
 				end
 			end
 			if player.Parent then
 				local bonus = if room.FirstFound and room.FirstFound.Anomaly.Hazard then "Hazard +50%   /   " else ""
-				toast(player, bonus.."+ $"..cash.."   /   +"..config.BaseXP.." XP", "76FFD8")
+				toast(player, bonus .. "+ $" .. cash .. "   /   +" .. config.BaseXP .. " XP", "76FFD8")
 			end
 		end)
+	else
+		warn("ExitElevator not found in generated floor model: " .. tostring(location and location.Id))
 	end
-	bind(model.SafeExit, true)
-	bind(model.QuarantineExit, false)
 	slots[slot] = true
 	model.Parent = world
 	pcall(function() player:RequestStreamAroundAsync(model.EntryPivot.CFrame.Position, 1.5) end)
@@ -420,7 +435,7 @@ local function scan(player, session, serial, hit, origin, direction)
 	if not item then
 		room.Shots = 0
 		if room.Found > 0 then
-			toast(player,"Промах  /  Кадры закончились  •  QUARANTINE EXIT открыт")
+			toast(player,"Промах  /  Кадры закончились  •  EXIT ELEVATOR открыт")
 		elseif studio and (not room.UsedRetry or (room.Mode ~= "Preview" and not market.HasPass(session.Data))) then
 			local deadline = workspace:GetServerTimeNow()+config.RetrySeconds
 			room.OfferUntil = deadline
@@ -446,11 +461,7 @@ local function scan(player, session, serial, hit, origin, direction)
 	room.FirstFound = room.FirstFound or item
 	if room.HintTarget == item then room.Hint, room.HintTarget = nil, nil end
 	if item.Anomaly.Hazard then chase.Stun(room) end
-	local door = room.Model.QuarantineExit
-	door.Material = Enum.Material.Metal
-	door.Color = Color3.fromHex("F12243")
-	door.Sign.Title.Text = "QUARANTINE\nOPEN"
-	door.Sign.Title.TextColor3 = Color3.new(1,1,1)
+	openExitElevator(room.Model, room.Model:FindFirstChild("ExitElevator", true))
 	local anomaly, modifier = item.Anomaly, item.Modifier
 	local sample = room.Vault and session.Data.Vault.Doors[tostring(room.Vault)]
 	local fresh, bonus = false, ""
@@ -464,6 +475,10 @@ local function scan(player, session, serial, hit, origin, direction)
 	end
 	local prefix = if modifier.Id == "Normal" then "" else modifier.Id.." "
 	local roomMult, roomName = progression.RoomMult(item)
+	local remaining = #room.Encounters - room.Found
+	local stayHint = if remaining > 0 and room.Shots > 0
+		then "  •  Осталось: "..remaining.."  •  Кадры: "..room.Shots.." (останьтесь или в лифт)"
+		else ""
 	Shift.Update(player)
 	remotes.Banner:FireClient(player, {
 		Kind = "Scan",
@@ -478,7 +493,7 @@ local function scan(player, session, serial, hit, origin, direction)
 		RoomMult = roomMult,
 		Color = rarity.Anomalies[anomaly.Tier].Color,
 	})
-	toast(player, (if anomaly.Hazard then "Оглушён 3,5 с  /  " elseif fresh then "NEW  /  " else "")..anomaly.Tier.."  •  "..prefix..anomaly.Name..bonus,
+	toast(player, (if anomaly.Hazard then "Оглушён 3,5 с  /  " elseif fresh then "NEW  /  " else "")..anomaly.Tier.."  •  "..prefix..anomaly.Name..bonus..stayHint,
 		rarity.Anomalies[anomaly.Tier].Color)
 end
 
@@ -516,7 +531,7 @@ local function previewFloor(player, locationId, anomalyId, anchorName, seed, the
 	assert(type(seed) == "number" and seed%1 == 0 and seed >= 1 and seed < 2^31, "Use an integer layout seed from 1 to 2147483647")
 	local ids = if type(anomalyId) == "table" then anomalyId else {anomalyId or false}
 	local names = if type(anchorName) == "table" then anchorName else {anchorName}
-	assert(#ids >= 1 and #ids <= 4, "Select one to four anomalies")
+	assert(#ids >= 1 and #ids <= 6, "Select one to six anomalies")
 	local theme = if themeId == "Random" then roll.Theme(rng, luck(session), false)
 		elseif themeId then assert(themes.ById[themeId], "Unknown theme ID: "..tostring(themeId))
 		else themes.ById.Classic

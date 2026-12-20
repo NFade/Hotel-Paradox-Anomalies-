@@ -58,8 +58,16 @@ function Progression.Log(data, anomaly, modifier)
 end
 
 function Progression.RoomMult(item)
-	local kind = item and item.Anchor and item.Anchor:GetAttribute("Kind")
-	return (rarity.RoomPay[kind] or 1.0), rarity.RoomNames[kind]
+	local anchor = item and item.Anchor
+	if not anchor then return 1.0, nil end
+	local kind = anchor:GetAttribute("Kind")
+	local pay = rarity.RoomPay[kind]
+	if pay then return pay, rarity.RoomNames[kind] end
+	local variant = anchor:GetAttribute("RoomVariant")
+	if variant and rarity.RoomPay[variant] then
+		return rarity.RoomPay[variant], rarity.RoomNames[variant]
+	end
+	return 1.0, rarity.RoomNames[kind]
 end
 
 local function computeBreakdown(data, room, streak, item)
@@ -101,7 +109,8 @@ local function computeBreakdown(data, room, streak, item)
 		push(config.HazardMult, "HAZARD", "", "FF6088")
 	end
 
-	local streakMult = 1 + math.min(streak, config.MaxStreakBonusSteps) * config.StreakPay
+	local maxStreakBonus = (config.MaxStreakPay or 1.5) - 1
+	local streakMult = 1 + math.min(streak * config.StreakPay, maxStreakBonus)
 	if streakMult > 1 then
 		push(streakMult, "STREAK", tostring(streak), "76FFD8")
 	end
@@ -112,7 +121,7 @@ local function computeBreakdown(data, room, streak, item)
 	end
 
 	return pay, {
-		ExitType = if item then "QUARANTINE" else "SAFE",
+		ExitType = "ELEVATOR",
 		Base = config.BaseCash,
 		Steps = steps,
 		Total = math.round(pay),

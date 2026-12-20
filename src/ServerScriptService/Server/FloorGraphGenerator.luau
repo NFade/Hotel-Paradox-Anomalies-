@@ -18,21 +18,25 @@ local DIR_ORDER = { "N", "E", "S", "W" }
 local TURN_LEFT = { N = "W", W = "S", S = "E", E = "N" }
 local TURN_RIGHT = { N = "E", E = "S", S = "W", W = "N" }
 
--- Wing depth table (must match WingBuilder styles).
-local WING_DEPTH = {
-	Laundry = 29, Dining = 44, Storage = 28,
-	Backrooms = 62, Poolrooms = 60, Radiation = 42,
-	Rift = 46, Void = 102,
-}
-
 local function key(gx, gz)
 	return gx .. "," .. gz
 end
 
-local function roomSize(kind)
-	if kind == "Bedroom" then return interior.Width.Bedroom, 21 end
-	if kind == "Bathroom" then return interior.Width.Bathroom, 12 end
-	return wings.Width(kind), WING_DEPTH[kind] or 28
+local function roomSize(kind, variant)
+	local spec = interior.GetSpec(kind, variant)
+	if spec then return spec.Width, spec.Depth end
+	return wings.Size(kind)
+end
+
+local function pickVariant(kind, rng)
+	if kind == "Bedroom" then
+		local list = interior.BedroomVariants
+		return list[rng:NextInteger(1, #list)]
+	elseif kind == "Bathroom" then
+		local list = interior.BathroomVariants
+		return list[rng:NextInteger(1, #list)]
+	end
+	return nil
 end
 
 local function footprintCells(gx, gz, dirName, width, depth)
@@ -495,7 +499,7 @@ local function freeFaces(cell)
 end
 
 local function tryAttach(lists, occupied, level, spec, rng)
-	local w, d = roomSize(spec.Kind)
+	local w, d = roomSize(spec.Kind, spec.Variant)
 	local isUpperPool = (level == 2 and spec.Kind == "Poolrooms")
 	local candidates = {}
 	for _, cell in lists[level] do
@@ -514,6 +518,7 @@ local function tryAttach(lists, occupied, level, spec, rng)
 	local room = {
 		Id = spec.Id,
 		Kind = spec.Kind,
+		Variant = spec.Variant,
 		Label = spec.Label,
 		Level = level,
 		GX = chosen.Cell.GX,
@@ -572,17 +577,17 @@ function Generator.Plan(location, seed, options)
 			PreferredLevel = rng:NextInteger(1, 2),
 		})
 	end
-	table.insert(specs, { Kind = "Bathroom", Id = "Bathroom", Label = "САНУЗЕЛ", PreferredLevel = 1, FixedLevel = true })
-	table.insert(specs, { Kind = "Bathroom", Id = "UpperBathroom", Label = "САНУЗЕЛ", PreferredLevel = 2, FixedLevel = true })
+	table.insert(specs, { Kind = "Bathroom", Variant = pickVariant("Bathroom", rng), Id = "Bathroom", Label = "САНУЗЕЛ", PreferredLevel = 1, FixedLevel = true })
+	table.insert(specs, { Kind = "Bathroom", Variant = pickVariant("Bathroom", rng), Id = "UpperBathroom", Label = "САНУЗЕЛ", PreferredLevel = 2, FixedLevel = true })
 	for _ = 1, location.Bedrooms do
-		table.insert(specs, { Kind = "Bedroom", PreferredLevel = 1, FixedLevel = true })
+		table.insert(specs, { Kind = "Bedroom", Variant = pickVariant("Bedroom", rng), PreferredLevel = 1, FixedLevel = true })
 	end
 	for _ = 1, location.UpperBedrooms do
-		table.insert(specs, { Kind = "Bedroom", PreferredLevel = 2, FixedLevel = true })
+		table.insert(specs, { Kind = "Bedroom", Variant = pickVariant("Bedroom", rng), PreferredLevel = 2, FixedLevel = true })
 	end
 	table.sort(specs, function(a, b)
-		local aw, ad = roomSize(a.Kind)
-		local bw, bd = roomSize(b.Kind)
+		local aw, ad = roomSize(a.Kind, a.Variant)
+		local bw, bd = roomSize(b.Kind, b.Variant)
 		return (aw * ad) > (bw * bd)
 	end)
 

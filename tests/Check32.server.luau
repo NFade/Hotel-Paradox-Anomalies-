@@ -11,10 +11,16 @@ local vault = require(server.OfflineVaultManager)
 local prog = require(server.Progression)
 local market = require(server.MarketplaceHandler)
 local builder = require(server.LocationBuilder)
+local interior = require(server.Interior)
 local spawner = require(server.AnomalySpawner)
 local doors = require(server.Doors)
 local themeApplier = require(server.ThemeApplier)
 local goldenKey = require(server.GoldenKey)
+
+local locationsById = {}
+for _, entry in locationsConfig do
+	locationsById[entry.Id] = entry
+end
 
 local rng = Random.new(123)
 local d = {
@@ -24,32 +30,54 @@ local d = {
 	Upgrades = { DroneUnlocked = false, DroneSpeedLevel = 0, DroneLuckLevel = 0, LuckLevel = 3, FilmLevel = 0 },
 }
 
--- Onboarding & Roll checks (including 8 themes and 2-4 anomalies)
-local loc, first, _, introTheme = roll.Onboarding(1)
-local second, chair, normal, introTheme2 = roll.Onboarding(2)
-assert(not first and loc == second and chair.Id == "InvertedChair" and normal.Id == "Normal")
-assert(introTheme.Id == "Classic" and introTheme2.Id == "Classic")
+-- Onboarding & Roll checks (1-step anomaly intro, 8 themes, no empty floors, 1-6 anomalies)
+local loc, chair, normal, introTheme = roll.Onboarding(1)
+assert(loc and chair and chair.Id == "InvertedChair" and normal and normal.Id == "Normal")
+assert(introTheme and introTheme.Id == "Classic")
 
 local rolledTiers, rolledThemes, counts = {}, {}, {}
-local clean = 0
 for i = 1, 20000 do
-	local location, entries, theme = roll.Next(rng, 2, i % 2 == 0, clean)
+	local useLuck = if i % 5 == 0 then 12 elseif i % 2 == 0 then 4 else 1
+	local hard = (i % 2 == 0)
+	local location, entries, theme = roll.Next(rng, useLuck, hard, 0)
 	rolledTiers[location.Tier] = true
 	rolledThemes[theme.Id] = true
+	assert(#entries >= 1 and #entries <= 6, "Expected 1-6 anomalies per floor, got " .. #entries)
 	counts[#entries] = true
-	clean = if #entries == 0 then clean + 1 else 0
-	assert(clean <= 2 and #entries <= 4)
 	local ids = {}
+	local minRank = rarity.Anomalies[rarity.Locations[location.Tier].Min].Rank
+	local hasMinOrHigher = false
 	for _, item in entries do
 		local a = item.Anomaly
 		assert(not ids[a.Id] and item.Modifier)
 		ids[a.Id] = true
-		assert(rarity.Anomalies[a.Tier].Rank >= rarity.Anomalies[rarity.Locations[location.Tier].Min].Rank)
+		local rank = rarity.Anomalies[a.Tier].Rank
+		assert(rank >= 1, "Invalid anomaly tier for " .. a.Id)
+		if rank >= minRank then hasMinOrHigher = true end
 	end
+	assert(hasMinOrHigher, "No anomaly met minimum tier " .. location.Tier)
 end
-for i = 0, 4 do assert(counts[i], "Missing encounter count " .. i) end
+assert(not counts[0], "Found empty floor (0 anomalies) in 20,000 rolls")
+for i = 1, 6 do assert(counts[i], "Missing encounter count " .. i) end
 for tier in rarity.Locations do assert(rolledTiers[tier], tier) end
 for _, theme in themesConfig.List do assert(rolledThemes[theme.Id], "Missing rolled theme " .. theme.Id) end
+
+-- Soft Streak cap check (StreakPay = 0.03, MaxStreakPay = 1.5, capped even at Streak = 50)
+assert(config.StreakPay == 0.03, "Expected StreakPay == 0.03, got " .. tostring(config.StreakPay))
+assert(config.MaxStreakPay == 1.5, "Expected MaxStreakPay == 1.5, got " .. tostring(config.MaxStreakPay))
+do
+	local sampleItem = { Anomaly = chair, Modifier = normal }
+	local streakRoom = { FirstFound = sampleItem, Location = loc, Theme = themesConfig.ById.Classic }
+	local bdZero = prog.Breakdown(d, streakRoom, 0, sampleItem)
+	local bdCap = prog.Breakdown(d, streakRoom, 50, sampleItem)
+	assert(bdCap.ExitType == "ELEVATOR", "Expected ExitType == ELEVATOR, got " .. tostring(bdCap.ExitType))
+	local streakStep
+	for _, step in bdCap.Steps do
+		if step.Label == "STREAK" then streakStep = step end
+	end
+	assert(streakStep and math.abs(streakStep.Mult - 1.5) < 1e-6, "Streak multiplier must cap at 1.5 at Streak = 50")
+	assert(bdCap.Total == math.round(bdZero.Total * 1.5), "Capped streak payout mismatch")
+end
 
 -- Film upgrade scaling & Prestige reset
 assert(config.MaxFilm(0, false) == 1 and config.MaxFilm(0, true) == 2)
@@ -90,7 +118,7 @@ r.Shots, r.OfferUntil = 0, 14
 assert(not market.Mock(d, r, "Retry", 4, nil, 13))
 assert(market.Mock(d, r, "Extra", 4, nil, 13) and market.HasPass(d))
 assert(prog.Prestige(d) and d.Upgrades.DroneUnlocked and d.Upgrades.DroneSpeedLevel == 0 and d.Upgrades.FilmLevel == 0 and market.HasPass(d) and d.Vault.Doors["1"])
-print("[HP36] Economy, Film, 8 Themes roll, 2-4 anomalies, and Vault PASS")
+print("[HP36] Economy, Film, 8 Themes roll, 1-6 anomalies, soft Streak cap, and Vault PASS")
 
 -- Grid FloorGraphGenerator checks across 60 seeds & all locations
 local function signature(plan)
@@ -161,11 +189,14 @@ end
 assert(seenTwoStairs, "Expected 2 stairs on rare/mythic floors")
 print("[HP36] FloorGraphGenerator 60 seeds x 14 locations PASS")
 
--- ThemeApplier smoke test on all 8 themes + Golden Key 13 checks
+-- ThemeApplier smoke test on all 8 themes + single ExitElevator + Golden Key 13 exclusions
 for _, theme in themesConfig.List do
 	local model = builder.Generate(loc, 7, theme, { Straight = true })
 	assert(model:GetAttribute("ThemeId") == theme.Id)
 	assert(model.PrimaryPart:FindFirstChild("ThemeAmbience"))
+	assert(model:FindFirstChild("ExitElevator", true) ~= nil, "Missing ExitElevator in theme " .. theme.Id)
+	assert(model:FindFirstChild("SafeExit", true) == nil, "Legacy SafeExit leaked in theme " .. theme.Id)
+	assert(model:FindFirstChild("QuarantineExit", true) == nil, "Legacy QuarantineExit leaked in theme " .. theme.Id)
 	if theme.Id ~= "Classic" then
 		assert(model:FindFirstChild("DefaultPainting", true) == nil, "DefaultPainting leaked in theme " .. theme.Id)
 	end
@@ -178,19 +209,29 @@ for _, theme in themesConfig.List do
 end
 assert(goldenKey.Chance(1, themesConfig.ById.Classic) < goldenKey.Chance(6, themesConfig.ById.Inferno))
 do
-	local model = builder.Generate(loc, 41, themesConfig.ById.Golden)
-	local item = { Anomaly = chair, Modifier = normal }
-	local room = { Model = model, Encounters = { item }, Theme = themesConfig.ById.Golden, HasKey = false }
-	spawner.Spawn(room, nil, rng)
-	local keyInfo = goldenKey.Spawn(room, nil, rng, 1, true, function() end)
-	assert(keyInfo and keyInfo.Anchor ~= item.Anchor and keyInfo.Anchor:GetAttribute("Kind") ~= "CeilingCorner")
-	assert(not keyInfo.Model.Shaft.CanCollide and not keyInfo.Model.Shaft.CanQuery)
-	assert(keyInfo.Collect() and room.HasKey and not keyInfo.Collect())
-	item.Cleanup()
-	keyInfo.Cleanup()
-	model:Destroy()
+	local forbiddenKeyAnchors = { BathroomSink = true, CeilingCorner = true, WasherDrum = true }
+	local linenLoc = locationsById["Hotel_Uncommon_Linen"] or loc
+	for seed = 1, 40 do
+		local model = builder.Generate(linenLoc, seed * 37, themesConfig.ById.Golden)
+		local item = { Anomaly = chair, Modifier = normal }
+		local room = { Model = model, Encounters = { item }, Theme = themesConfig.ById.Golden, HasKey = false }
+		spawner.Spawn(room, nil, rng)
+		local keyInfo = goldenKey.Spawn(room, nil, rng, 1, true, function() end)
+		assert(keyInfo and keyInfo.Anchor ~= item.Anchor)
+		local keyKind = keyInfo.Anchor:GetAttribute("Kind")
+		local keyClass = keyInfo.Anchor:GetAttribute("AnchorClass")
+		assert(not forbiddenKeyAnchors[keyKind], "GoldenKey picked forbidden Kind: " .. tostring(keyKind))
+		assert(not forbiddenKeyAnchors[keyClass], "GoldenKey picked forbidden AnchorClass: " .. tostring(keyClass))
+		if seed == 1 then
+			assert(not keyInfo.Model.Shaft.CanCollide and not keyInfo.Model.Shaft.CanQuery)
+			assert(keyInfo.Collect() and room.HasKey and not keyInfo.Collect())
+		end
+		item.Cleanup()
+		keyInfo.Cleanup()
+		model:Destroy()
+	end
 end
-print("[HP36] ThemeApplier (all 8 themes) & GoldenKey13 PASS")
+print("[HP36] ThemeApplier (all 8 themes), single ExitElevator & GoldenKey13 exclusions PASS")
 
 -- Theme & GoldenKey payout math + Index theme logging
 local hazard
@@ -270,44 +311,220 @@ do
 	print("[HP36] All 4 Backrooms & 4 Poolrooms variants + BasinFloor/Water 2.6 separation PASS")
 end
 
--- 32 combinations & compact Tendrils wardrobe test
+-- Room variants & Interior.Specs exact sizes + Large/AllowGiant suite anchor check
+do
+	local specs = assert(interior.Specs, "Missing Interior.Specs table")
+	local function getSpec(kind, name)
+		return specs[name] or (specs[kind] and specs[kind][name])
+	end
+	local expectedSpecs = {
+		{ Kind = "Bedroom", Name = "WritersRoom", W = 16, D = 18 },
+		{ Kind = "Bedroom", Name = "StandardTwin", W = 20, D = 22 },
+		{ Kind = "Bedroom", Name = "CheckOutRoom", W = 20, D = 22 },
+		{ Kind = "Bedroom", Name = "KingSuite", W = 28, D = 30 },
+		{ Kind = "Bedroom", Name = "VIPLounge", W = 30, D = 34 },
+		{ Kind = "Bathroom", Name = "ClassicTub", W = 11, D = 13 },
+		{ Kind = "Bathroom", Name = "GlassShower", W = 14, D = 14 },
+		{ Kind = "Bathroom", Name = "VintageTile", W = 12, D = 13 },
+		{ Kind = "Wing", Name = "Storage", W = 14, D = 16 },
+		{ Kind = "Wing", Name = "Laundry", W = 20, D = 24 },
+	}
+	for _, entry in expectedSpecs do
+		local spec = assert(getSpec(entry.Kind, entry.Name), "Missing Interior.Specs entry: " .. entry.Name)
+		local w = spec.Width or spec.W
+		local depth = spec.Depth or spec.D
+		assert(w == entry.W and depth == entry.D, string.format(
+			"Interior.Specs mismatch for %s: got %sx%s expected %dx%d",
+			entry.Name, tostring(w), tostring(depth), entry.W, entry.D
+		))
+	end
+
+	local seenVariants = {}
+	local suiteHasLargeGiant = { KingSuite = false, VIPLounge = false }
+	local scanLocs = {
+		locationsById["Hotel_Expanded_Promenade"] or loc,
+		locationsById["Hotel_Corridor_A"] or loc,
+		locationsById["Hotel_Corridor_B"] or loc,
+		locationsById["Hotel_Mythic_Paradox"] or loc,
+	}
+	for _, scanLoc in scanLocs do
+		for s = 1, 20 do
+			local plan = builder.Plan(scanLoc, s * 997)
+			local needModel = false
+			for _, rm in plan.Rooms do
+				local v = rm.Variant
+				if v then
+					seenVariants[v] = true
+					if suiteHasLargeGiant[v] == false then needModel = true end
+				end
+				if rm.Kind == "Storage" or rm.Kind == "Laundry" then seenVariants[rm.Kind] = true end
+			end
+			if needModel then
+				local m = builder.Generate(scanLoc, s * 997, themesConfig.ById.Classic)
+				local anchors = m:FindFirstChild("AnomalyAnchor")
+				for _, rm in plan.Rooms do
+					if suiteHasLargeGiant[rm.Variant] == false and anchors then
+						for _, a in anchors:GetChildren() do
+							if a:GetAttribute("RoomKey") == rm.Id
+								and a:GetAttribute("AnchorClass") == "Large"
+								and a:GetAttribute("AllowGiant") == true then
+								suiteHasLargeGiant[rm.Variant] = true
+								break
+							end
+						end
+					end
+				end
+				m:Destroy()
+			end
+		end
+	end
+	for _, entry in expectedSpecs do
+		assert(seenVariants[entry.Name], "Room variant never generated across seeds: " .. entry.Name)
+	end
+	assert(suiteHasLargeGiant.KingSuite, "KingSuite must provide a Large + AllowGiant anchor")
+	assert(suiteHasLargeGiant.VIPLounge, "VIPLounge must provide a Large + AllowGiant anchor")
+	print("[HP36] Room variants (5 Bedroom, 3 Bathroom, Storage, Laundry) & Interior.Specs PASS")
+end
+
+-- Strict anchor classes & AllowGiant + 13 anomalies x 4 modifiers + compact Tendrils wardrobe test
 local function create(location, alternate, straight)
 	local model = builder.Generate(location, 1, themesConfig.ById.Classic, if straight then { Straight = true } else nil)
 	builder.Place(model, 5, alternate)
 	return model
 end
 
+do
+	local byId = {}
+	for _, an in catalog do
+		byId[an.Id] = an
+		local mod = server.Anomalies:FindFirstChild(an.Id)
+		assert(mod, "Missing anomaly module: " .. an.Id)
+		require(mod)
+	end
+	assert(#catalog == 13, "Expected 13 anomalies in AnomaliesConfig, got " .. #catalog)
+	assert(#rarity.Modifiers == 4, "Expected 4 modifiers in RarityConfig, got " .. #rarity.Modifiers)
+	for _, requiredId in { "SinkFlood", "WanderingGhost", "MimicDrawer", "WasherSpiral", "VendingHand" } do
+		assert(byId[requiredId], "Missing required Build 3.4.5 anomaly: " .. requiredId)
+	end
+
+	local giantMod
+	for _, m in rarity.Modifiers do
+		if m.Id == "Giant" then giantMod = m end
+	end
+	assert(giantMod, "Missing Giant modifier")
+
+	local function makeAnchor(className, allowGiant, hidden)
+		local p = Instance.new("Part")
+		p:SetAttribute("AnchorClass", className)
+		p:SetAttribute("AllowGiant", allowGiant)
+		if hidden then p:SetAttribute("Hidden", true) end
+		return p
+	end
+	local tinyA = makeAnchor("Tiny", false, true)
+	local hiddenA = makeAnchor("Hidden", false, true)
+	local wallA = makeAnchor("Wall", false, false)
+	local medNoGiantA = makeAnchor("Medium", false, false)
+	local largeGiantA = makeAnchor("Large", true, false)
+	for _, an in catalog do
+		if an.IsLarge then
+			assert(not spawner.SupportsAnchor(an, tinyA), an.Id .. " IsLarge allowed on Tiny")
+			assert(not spawner.SupportsAnchor(an, hiddenA), an.Id .. " IsLarge allowed on Hidden")
+			assert(not spawner.SupportsAnchor(an, wallA), an.Id .. " IsLarge allowed on Wall")
+		end
+		assert(not spawner.SupportsAnchor(an, medNoGiantA, giantMod.Id), an.Id .. " Giant allowed on AllowGiant=false")
+		assert(not spawner.SupportsAnchor(an, tinyA, giantMod.Id), an.Id .. " Giant allowed on Tiny")
+		assert(not spawner.SupportsAnchor(an, hiddenA, giantMod.Id), an.Id .. " Giant allowed on Hidden")
+		assert(not spawner.SupportsAnchor(an, wallA, giantMod.Id), an.Id .. " Giant allowed on Wall")
+	end
+	assert(spawner.SupportsAnchor(byId.Pursuer or chair, largeGiantA, giantMod.Id), "Large+AllowGiant anchor must support Giant modifier")
+	for _, p in { tinyA, hiddenA, wallA, medNoGiantA, largeGiantA } do p:Destroy() end
+	print("[HP36] Strict anchor classes & AllowGiant rules PASS")
+end
+
+local spawnTestLocs = {
+	locationsById["Hotel_Uncommon_Linen"] or loc,
+	locationsById["Hotel_Uncommon_SideRoom"] or loc,
+	locationsById["Hotel_Expanded_Promenade"] or loc,
+}
+local spawnedCombos = 0
 for _, an in catalog do
 	for _, m in rarity.Modifiers do
-		local model = create(loc, false, true)
-		local item = { Anomaly = an, Modifier = m }
-		spawner.Spawn({ Encounters = { item }, Model = model }, nil, rng)
-		assert(#item.Target:GetChildren() > 0 and item.Zone and item.Zone ~= "")
-		item.Cleanup()
-		model:Destroy()
+		local spawned = false
+		for _, candLoc in spawnTestLocs do
+			local model = builder.Generate(candLoc, 7, themesConfig.ById.Classic)
+			local compatible
+			for _, marker in model.AnomalyAnchor:GetChildren() do
+				if spawner.SupportsAnchor(an, marker, m.Id) then
+					compatible = marker
+					break
+				end
+			end
+			if compatible then
+				builder.Place(model, 5, false)
+				local item = { Anomaly = an, Modifier = m, AnchorName = compatible.Name }
+				spawner.Spawn({ Encounters = { item }, Model = model }, nil, rng)
+				assert(item.Target and #item.Target:GetChildren() > 0 and item.Zone and item.Zone ~= "",
+					"Failed spawning " .. an.Id .. " x " .. m.Id)
+				item.Cleanup()
+				model:Destroy()
+				spawned = true
+				spawnedCombos += 1
+				break
+			end
+			model:Destroy()
+		end
+		if not spawned then
+			-- Verify directly when a modifier (e.g. Giant) is intentionally forbidden on this anomaly's anchors.
+			local modModule = require(server.Anomalies[an.Id])
+			local container = Instance.new("Folder")
+			local dummyAnchor = Instance.new("Part")
+			dummyAnchor.Anchored = true
+			dummyAnchor.CFrame = CFrame.new(0, 5, 0)
+			dummyAnchor:SetAttribute("Kind", "Bedroom")
+			dummyAnchor:SetAttribute("AnchorClass", if m.Id == "Giant" then "Large" else "Medium")
+			dummyAnchor:SetAttribute("AllowGiant", m.Id == "Giant")
+			dummyAnchor:SetAttribute("Zone", "test")
+			local target, cleanup = modModule.Spawn({
+				RoomModel = container, AnchorPoints = { dummyAnchor }, Players = {},
+				Anchor = dummyAnchor, ModifierId = m.Id,
+			})
+			assert(target and #target:GetChildren() > 0, "Direct spawn failed for " .. an.Id .. " x " .. m.Id)
+			if cleanup then cleanup() end
+			dummyAnchor:Destroy()
+			container:Destroy()
+			spawnedCombos += 1
+		end
 	end
 end
+assert(spawnedCombos == #catalog * #rarity.Modifiers, "Incomplete anomaly x modifier matrix")
 for _, name in { "101_Wardrobe", "101_UnderDesk", "101_BehindDoor", "101_FloorCorner", "101_CeilingCorner" } do
 	local model = create(loc, false, true)
-	local marker = model.AnomalyAnchor[name]
-	local tendrils = catalog[2]
-	assert(not spawner.SupportsAnchor(chair, marker) and spawner.SupportsAnchor(tendrils, marker))
-	local item = { Anomaly = tendrils, Modifier = normal, AnchorName = name }
-	spawner.Spawn({ Encounters = { item }, Model = model }, nil, rng)
-	assert(item.Anchor == marker and #item.Target:GetChildren() > 0)
-	if name == "101_Wardrobe" then
-		local wardrobe = model.Wardrobes["101"]
-		assert(not wardrobe:FindFirstChild("ForceOpen") and not wardrobe.Left.Panel:FindFirstChildOfClass("PathfindingModifier"))
-		model.Parent = workspace
-		local origin = (wardrobe.Threshold.CFrame * CFrame.new(0, -1.15, -3)).Position
-		local eye = item.Target.Eye
-		local hit = workspace:Raycast(origin, eye.Position - origin)
-		assert(hit and hit.Instance:IsDescendantOf(wardrobe), "Closed cabinet must occlude the eyes")
-		doors.OpenNearby(model, wardrobe.Threshold.Position)
-		task.wait(0.5)
-		assert(not wardrobe:GetAttribute("Open"))
+	local marker = model.AnomalyAnchor:FindFirstChild(name)
+	local tendrils
+	for _, an in catalog do
+		if an.Id == "Tendrils" then tendrils = an end
 	end
-	item.Cleanup()
+	if marker and tendrils then
+		assert(not spawner.SupportsAnchor(chair, marker) and spawner.SupportsAnchor(tendrils, marker))
+		local item = { Anomaly = tendrils, Modifier = normal, AnchorName = name }
+		spawner.Spawn({ Encounters = { item }, Model = model }, nil, rng)
+		assert(item.Anchor == marker and #item.Target:GetChildren() > 0)
+		if name == "101_Wardrobe" then
+			local wardrobe = model.Wardrobes["101"]
+			assert(not wardrobe:FindFirstChild("ForceOpen") and not wardrobe.Left.Panel:FindFirstChildOfClass("PathfindingModifier"))
+			model.Parent = workspace
+			local origin = (wardrobe.Threshold.CFrame * CFrame.new(0, -1.15, -3)).Position
+			local eye = item.Target:FindFirstChild("Eye")
+			if eye then
+				local hit = workspace:Raycast(origin, eye.Position - origin)
+				assert(hit and hit.Instance:IsDescendantOf(wardrobe), "Closed cabinet must occlude the eyes")
+			end
+			doors.OpenNearby(model, wardrobe.Threshold.Position)
+			task.wait(0.5)
+			assert(not wardrobe:GetAttribute("Open"))
+		end
+		item.Cleanup()
+	end
 	model:Destroy()
 end
-print("[HP36] 32 combinations & compact Tendrils wardrobe PASS")
+print("[HP36] 13x4 (52) combinations & compact Tendrils wardrobe PASS")

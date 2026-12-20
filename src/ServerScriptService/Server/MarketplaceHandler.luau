@@ -16,27 +16,25 @@ function Marketplace.Mock(data, room, product, serial, slot, now)
 	end
 	if not room or room.Serial ~= serial then return nil end
 	if product == "Hint" and not room.Hint and not room.OfferUntil then
-		if #room.Encounters == 0 then
-			room.Hint = "Чисто  •  SAFE EXIT"
-		else
-			for _, item in room.Encounters do
-				if item.Found then continue end
-				room.HintTarget = item
-				local anchor = item.Anchor
-				if item.Anomaly.Hazard and room.Triggered then
-					local pos = item.Target:GetPivot().Position
-					local closest = math.huge
-					for _, candidate in room.Model.AnomalyAnchor:GetChildren() do
-						if candidate:GetAttribute("Hidden") then continue end
-						local distance = (pos-candidate.Position).Magnitude
-						if distance < closest then
-							closest, anchor = distance, candidate
-						end
+		for _, item in room.Encounters do
+			if item.Found then continue end
+			room.HintTarget = item
+			local anchor = item.Anchor
+			if item.Anomaly.Hazard and room.Triggered and item.Target then
+				local pos = item.Target:GetPivot().Position
+				local closest = math.huge
+				for _, candidate in room.Model.AnomalyAnchor:GetChildren() do
+					if candidate:GetAttribute("Hidden") then continue end
+					local distance = (pos - candidate.Position).Magnitude
+					if distance < closest then
+						closest, anchor = distance, candidate
 					end
 				end
-				room.Hint = "Ищите здесь  •  "..spawner.HintZone(room.Model,anchor)
-				break
 			end
+			if anchor then
+				room.Hint = "Ищите здесь  •  " .. spawner.HintZone(room.Model, anchor)
+			end
+			break
 		end
 		return room.Hint
 	end

@@ -12,9 +12,9 @@ local serviceLabels = {
 }
 
 local styles = {
-	Laundry = {Width=22, Depth=29, Floor="94AAA7", Wall="526967", Lamp="B9CEC7", Zone="прачечная"},
+	Laundry = {Width=20, Depth=24, Floor="94AAA7", Wall="526967", Lamp="B9CEC7", Zone="прачечная"},
 	Dining = {Width=30, Depth=44, Floor="674737", Wall="5A3540", Lamp="D3B187", Zone="буфет"},
-	Storage = {Width=22, Depth=28, Floor="666266", Wall="494957", Lamp="C6BA9B", Zone="подсобка"},
+	Storage = {Width=14, Depth=16, Floor="666266", Wall="494957", Lamp="C6BA9B", Zone="подсобка"},
 	Backrooms = {Width=50, Depth=62, Floor="948761", Wall="837847", Lamp="D0C88D", Zone="Backrooms, офисы"},
 	Poolrooms = {Width=46, Depth=60, Floor="679DA9", Wall="537F91", Lamp="AACDD1", Zone="Poolrooms, водный зал"},
 	Radiation = {Width=22, Depth=42, Floor="444E47", Wall="3B5042", Lamp="BBC99B", Zone="радиационный отсек"},
@@ -22,12 +22,26 @@ local styles = {
 	Void = {Width=22, Depth=102, Floor="09090F", Wall="06060C", Zone="Void, Бездна"},
 }
 
+Wing.Sizes = {}
+for k, st in styles do
+	Wing.Sizes[k] = { Width = st.Width, Depth = st.Depth }
+end
+
 local function wallMaterial(kind)
 	return if kind == "Poolrooms" or kind == "Laundry" then tile else Enum.Material.Concrete
 end
 
 function Wing.Width(kind)
 	return styles[kind].Width
+end
+
+function Wing.Depth(kind)
+	return styles[kind].Depth
+end
+
+function Wing.Size(kind)
+	local style = styles[kind]
+	return style.Width, style.Depth
 end
 
 function Wing.ServiceLabel(kind)
@@ -40,15 +54,16 @@ function Wing.WallStyle(kind)
 	return { Color = style.Wall, Material = wallMaterial(kind) }
 end
 
-local function laundry(make)
-	for _, z in {10,17,24} do
-		make("Washer", V(4,3.8,4), CF(-8.1,1.9,z), "E2ECE8", metal)
-		local port = make("Drum", V(0.35,2.7,2.7), CF(-5.95,1.8,z), "344853", metal)
+local function laundry(make, anchor)
+	for _, z in { 7.5, 13.5, 19.5 } do
+		make("Washer", V(3.8, 3.8, 3.8), CF(-7.3, 1.9, z), "E2ECE8", metal)
+		local port = make("Drum", V(0.35, 2.6, 2.6), CF(-5.25, 1.8, z), "344853", metal)
 		port.Shape = Enum.PartType.Cylinder
-		make("Status", V(0.18,0.2,0.9), CF(-5.95,3.5,z-0.8), "79A99A", metal)
-		make("Linen", V(3.2,0.68,3.8), CF(8,3.3,z), "EEE9C9", Enum.Material.Fabric)
+		make("Status", V(0.18, 0.2, 0.85), CF(-5.25, 3.48, z - 0.8), "79A99A", metal)
+		make("Linen", V(3.0, 0.65, 3.6), CF(7.2, 3.3, z), "EEE9C9", Enum.Material.Fabric)
 	end
-	make("FoldingTable", V(4.5,3,17), CF(8,1.5,17), "788E85", metal)
+	make("FoldingTable", V(4.0, 3.0, 15.5), CF(7.2, 1.5, 13.5), "788E85", metal)
+	anchor("Laundry_Washer", -5.3, 1.8, 7.5, "WasherDrum", "Tiny", false, "WasherDrum", true)
 end
 
 local function dining(make, anchor)
@@ -91,19 +106,19 @@ local function dining(make, anchor)
 	end
 	make("Sideboard", V(8,3,2), CF(0,1.5,42.3), "573A30", Enum.Material.Wood)
 	make("SideboardTop", V(8.3,0.25,2.2), CF(0,3.125,42.3), "B98969", Enum.Material.Marble)
-	anchor("Dining",0,0,38.5,"буфет, у дальней стены")
-	anchor("Dining_Screen",8.5,0,22.9,"буфет, за перегородкой")
-	anchor("Dining_Bar",12.6,0,10.2,"буфет, за раздаточной стойкой")
+	anchor("Dining",0,0,38.5,"буфет, у дальней стены","Large",true)
+	anchor("Dining_Screen",8.5,0,22.9,"буфет, за перегородкой","Medium",false)
+	anchor("Dining_Bar",12.6,0,10.2,"буфет, за раздаточной стойкой","Medium",false)
 end
 
 local function storage(make)
-	for _, side in {-1,1} do
-		for _, z in {8,15,22} do
-			for _, y in {0.25,3,6} do
-				make("Shelf", V(4,0.35,6.6), CF(side*8.4,y,z), "A39068", metal)
-				make("Crate", V(3.5,2.2,3.8), CF(side*8.5,y+1.25,z), "846148", Enum.Material.WoodPlanks)
+	for _, side in { -1, 1 } do
+		for _, z in { 5.5, 11.5 } do
+			for _, y in { 0.25, 3, 6 } do
+				make("Shelf", V(2.8, 0.32, 5.2), CF(side * 4.8, y, z), "A39068", metal)
+				make("Crate", V(2.4, 2.0, 3.0), CF(side * 4.9, y + 1.15, z), "846148", Enum.Material.WoodPlanks)
 			end
-			make("Upright", V(0.25,7.4,0.25), CF(side*6.45,3.7,z-3), "65544B", metal)
+			make("Upright", V(0.22, 7.2, 0.22), CF(side * 3.4, 3.6, z - 2.4), "65544B", metal)
 		end
 	end
 end
@@ -410,8 +425,9 @@ local function backrooms(make, anchor, style, variant, section)
 		make("OfficeChair", V(2, 1.75, 2), CF(x, 0.875, z - 2.6), "675E4B", Enum.Material.Fabric)
 		make("CubicleScreen", V(6, 5.6, 0.4), CF(x, 2.8, z + 1.6), "948B65", Enum.Material.Fabric)
 	end
-	for _, a in spec.Anchors do
-		anchor(a[1], a[2], a[3], a[4], a[5])
+	for i, a in spec.Anchors do
+		local isMain = (i == 1 or a[1] == "Backrooms_Elbow")
+		anchor(a[1], a[2], a[3], a[4], a[5], if isMain then "Large" else "Medium", isMain)
 	end
 end
 
@@ -649,8 +665,9 @@ local function poolrooms(make, anchor, style, variant, section)
 	for _, scr in spec.Screens do
 		make("PoolScreen", V(scr[3], 10 + basinDrop, scr[4]), CF(scr[1], (10 + bottom) * 0.5, scr[2]), "709BA4", tile)
 	end
-	for _, a in spec.Anchors do
-		anchor(a[1], a[2], a[3], a[4], a[5])
+	for i, a in spec.Anchors do
+		local isMain = (i == 1 or a[1] == "Poolrooms_Turn")
+		anchor(a[1], a[2], a[3], a[4], a[5], if isMain then "Large" else "Medium", isMain)
 	end
 end
 
@@ -739,13 +756,18 @@ function Wing.Build(model, frame, kind, anchors, door, level, seed)
 		return p
 	end
 	local disguised = not Wing.ServiceLabel(kind)
-	local function anchor(name,x,y,z,zone)
-		local marker = interior.Anchor(anchors,name,frame*CF(x,y+0.1,z)*angle(0,math.pi,0),zone,kind,kind)
-		marker:SetAttribute("Level",level)
-		if disguised then
-			marker:SetAttribute("PublicZone","номер "..door.Threshold.ProximityPrompt.ObjectText)
-			marker:SetAttribute("RevealDoor",door.Name)
+	local function anchor(name, x, y, z, zone, anchorClass, allowGiant, customKind, isHidden)
+		local marker = interior.Anchor(anchors, name, frame * CF(x, y + 0.1, z) * angle(0, math.pi, 0),
+			zone, customKind or kind, kind, anchorClass or "Medium", allowGiant == true)
+		marker:SetAttribute("Level", level)
+		if isHidden then
+			marker:SetAttribute("Hidden", true)
 		end
+		if disguised then
+			marker:SetAttribute("PublicZone", "номер " .. door.Threshold.ProximityPrompt.ObjectText)
+			marker:SetAttribute("RevealDoor", door.Name)
+		end
+		return marker
 	end
 
 	local material = wallMaterial(kind)
@@ -771,7 +793,13 @@ function Wing.Build(model, frame, kind, anchors, door, level, seed)
 	end
 	decorate[kind](make,anchor,style,variant,section)
 	if kind ~= "Backrooms" and kind ~= "Poolrooms" and kind ~= "Dining" then
-		anchor(kind,0,0,depth-8,style.Zone)
+		local mainClass, mainAllowGiant = "Medium", false
+		if kind == "Laundry" then
+			mainClass, mainAllowGiant = "Medium", true
+		elseif kind == "Radiation" or kind == "Rift" or kind == "Void" then
+			mainClass, mainAllowGiant = "Large", true
+		end
+		anchor(kind, 0, 0, depth - 8, style.Zone, mainClass, mainAllowGiant)
 	end
 	if disguised then doors.RevealLights(door,section) end
 end

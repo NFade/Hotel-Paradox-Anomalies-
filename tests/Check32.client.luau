@@ -17,27 +17,31 @@ check("profile",function() return hud.State.Index end)
 check("scanner",function() return player.Character and player.Character:FindFirstChild("Scanner") end)
 local world=workspace:WaitForChild("HotelParadox")
 local function walk(door)
+	local target = if door:IsA("BasePart") then door else door.PrimaryPart or door:FindFirstChildWhichIsA("BasePart", true)
+	assert(target, "[HP32] Missing walkable door target")
 	local humanoid = player.Character.Humanoid
 	local startRoom = hud.State.Serial
-	humanoid:MoveTo(door.Position)
+	humanoid:MoveTo(target.Position)
 	-- MoveTo expires after 8 s, including on slower emulated clients.
 	task.spawn(function()
-		while task.wait(3) and door.Parent and hud.State.Serial == startRoom do
-			humanoid:MoveTo(door.Position)
+		while task.wait(3) and target.Parent and hud.State.Serial == startRoom do
+			humanoid:MoveTo(target.Position)
 		end
 	end)
 end
 local function room()
 	return world:FindFirstChild("Run_"..player.UserId)
 end
+local function exitElevator(r)
+	return r and r:FindFirstChild("ExitElevator", true)
+end
 task.wait(1)
 walk(world.Lobby.Main)
-check("clean room",function() return hud.State.Onboarding==1 and room() and #room().Anomalies:GetChildren()==0 end)
-task.wait(0.7)
-remotes.Action:FireServer("Mock","Hint",hud.State.Serial)
-check("hint",function() return hud.State.Hint and string.find(hud.State.Hint,"SAFE") end)
-walk(room().SafeExit)
-check("chair",function() return hud.State.Onboarding==2 and hud.State.MaxShots==1 and room() and room().Anomalies:FindFirstChild("InvertedChair") end)
+check("onboarding anomaly floor",function()
+	local r = room()
+	return hud.State.Onboarding==1 and hud.State.MaxShots==1 and r and r.Anomalies:FindFirstChild("InvertedChair")
+		and exitElevator(r) ~= nil and not r:FindFirstChild("SafeExit", true) and not r:FindFirstChild("QuarantineExit", true)
+end)
 task.wait(0.6)
 remotes.Action:FireServer("Scan",hud.State.Serial,nil,Vector3.zero,Vector3.yAxis)
 check("one miss",function() return hud.State.Shots==0 and hud.State.Retry end)
@@ -49,17 +53,22 @@ local camera=workspace.CurrentCamera
 local origin=camera.CFrame.Position
 local params=RaycastParams.new()
 params.FilterDescendantsInstances={player.Character}
-local dir=(room().Anomalies.InvertedChair.Seat.Position-origin).Unit
+local chair=room().Anomalies.InvertedChair
+local aimPart=chair:FindFirstChild("Seat") or chair.PrimaryPart or chair:FindFirstChildWhichIsA("BasePart", true)
+local dir=(aimPart.Position-origin).Unit
 local ray=assert(workspace:Raycast(origin,dir*75,params), "Chair outside camera ray")
 remotes.Action:FireServer("Scan",hud.State.Serial,ray.Instance,origin,dir)
-check("scanned",function() return hud.State.Scanned and hud.State.Found==1 and hud.State.Shots==0 and room().QuarantineExit:FindFirstChild("ExitBeacon") end)
+check("scanned",function()
+	local exitDoor = exitElevator(room())
+	return hud.State.Scanned and hud.State.Found==1 and hud.State.Shots==0 and exitDoor and exitDoor:FindFirstChild("ExitBeacon")
+end)
 remotes.Action:FireServer("Extract",hud.State.Serial)
 check("extract toggle",function() return hud.State.Extract end)
-walk(room().QuarantineExit)
-check("extract",function() return hud.State.Streak==2 and hud.State.Cash==208 and not room() end)
+walk(exitElevator(room()))
+check("extract",function() return hud.State.Streak==1 and hud.State.Cash==100 and not room() end)
 task.wait(0.8)
 walk(world.Lobby.Main)
-check("random floor after Extract",function() return hud.State.Number==1 and not hud.State.Onboarding and hud.State.Streak==2 and room() end)
+check("random floor after Extract",function() return hud.State.Number==1 and not hud.State.Onboarding and hud.State.Streak==1 and room() end)
 task.wait(0.6)
 remotes.Action:FireServer("Scan",hud.State.Serial,nil,Vector3.zero,Vector3.yAxis)
 check("retry timeout",function() return not hud.State.Location and not room() and hud.State.Streak==0 end)

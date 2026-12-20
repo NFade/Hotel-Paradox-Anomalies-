@@ -145,26 +145,42 @@ function HUD.Start()
 		if old.Location ~= state.Location or old.Serial ~= state.Serial then
 			panel.Visible = false
 		end
-		stats.Text = string.format("$%g   •   Streak %d   •   Luck ×%.2f",state.Cash,state.Streak,state.Luck)
+		local streakPay = config.StreakPay or 0.03
+		local maxStreakPay = config.MaxStreakPay or 1.5
+		local streakVal = state.Streak or 0
+		local streakMult = math.min(maxStreakPay, 1 + streakVal * streakPay)
+		local streakMultStr = string.format("%.2f", streakMult):gsub("0+$", ""):gsub("%.$", "")
+		local streakText = if streakMult > 1
+			then string.format("Streak %d (×%s)", streakVal, streakMultStr)
+			else string.format("Streak %d", streakVal)
+		stats.Text = string.format("$%g   •   %s   •   Luck ×%.2f", state.Cash, streakText, state.Luck)
 		upgrade.Text = string.format("Luck %d ↑ $%g",state.Level,config.LuckCost(state.Level))
 		local filmLvl = state.FilmLevel or 0
 		film.Text = string.format("Кадры: %d ↑ $%g",config.MaxFilm(filmLvl,state.Pass==true),config.FilmCost(filmLvl))
 		prestige.Text, leave.Visible = "P"..state.Prestige, (state.Mode == "Vault" or state.Mode == "Preview")
 		keyBadge.Visible = state.Location ~= nil and state.HasKey == true
-		local frames = string.format("Кадры: %d/%d", state.Shots or 0, state.MaxShots or 1)
+		local found = state.Found or 0
+		local total = state.TotalAnomalies or 0
+		local shots = state.Shots or 0
+		local frames = string.format("Кадры: %d/%d", shots, state.MaxShots or 1)
+		local hasMore = (total == 0 or total > found) and shots > 0 and not state.Complete
 		local themeTag = if state.Theme and (state.ThemePay or 1) > 1 then " ["..state.Theme.." ×"..tostring(state.ThemePay).."]"
 			elseif state.Theme then " ["..state.Theme.."]"
 			else ""
 		if not state.Location then
 			hint.Text = if state.Drone then "MAIN SHIFT  /  Дрон в поиске" else "MAIN SHIFT  •  Дрон за $"..config.DronePrice
-		elseif state.Scanned and (state.Complete or (state.Shots or 0) == 0) then
-			hint.Text = "Найдено: "..state.Found.."  •  "..frames.."  →  QUARANTINE EXIT"
+		elseif (state.Scanned or found > 0) and (state.Complete or shots == 0) then
+			hint.Text = "Найдено: "..found.."  •  "..frames.."  →  EXIT ELEVATOR открыт"
 		elseif state.Hint then
-			hint.Text = (if state.Scanned then "Найдено: "..state.Found.."  •  " else "")..state.Hint.."  •  "..frames
-		elseif state.Scanned then
-			hint.Text = "Найдено: "..state.Found.."  •  "..frames.."  •  Ищи ещё или в QUARANTINE!"
+			hint.Text = (if state.Scanned or found > 0 then "Найдено: "..found.." • EXIT ELEVATOR открыт  •  " else "")..state.Hint.."  •  "..frames
+		elseif state.Scanned or found > 0 then
+			if hasMore then
+				hint.Text = "Найдено: "..found.."/"..(if total > 0 then tostring(total) else "?").."  •  "..frames.."  •  EXIT ELEVATOR открыт — ищи ещё или выходи"
+			else
+				hint.Text = "Найдено: "..found.."  •  "..frames.."  •  EXIT ELEVATOR открыт — можно выйти"
+			end
 		elseif state.Onboarding == 1 then
-			hint.Text = "01  •  Запомни оба этажа. Чисто → SAFE EXIT"
+			hint.Text = "01  •  Найди аномалию (Q или тап) → EXIT ELEVATOR  •  "..frames
 		elseif state.Onboarding == 2 then
 			hint.Text = "02  •  Снимок — Q или тап  /  "..frames
 		else

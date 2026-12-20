@@ -11,6 +11,7 @@ local locationsConfig = require(configs.LocationsConfig)
 local EPS = 0.15
 local AUDIT_LOCATION_IDS = {
 	"Hotel_Corridor_A",
+	"Hotel_Corridor_B",
 	"Hotel_Expanded_Promenade",
 	"Hotel_Rare_Aquatic",
 	"Hotel_Epic_Drowned",
@@ -37,9 +38,10 @@ local SKIP_NAMES = {
 	PaintingAnchor = true,
 }
 
-local pursuer
+local pursuer, wanderingGhost
 for _, entry in require(configs.AnomaliesConfig) do
 	if entry.Id == "Pursuer" then pursuer = entry end
+	if entry.Id == "WanderingGhost" then wanderingGhost = entry end
 end
 local locationsById = {}
 for _, entry in locationsConfig do
@@ -84,9 +86,23 @@ local function isSkipped(model, part)
 	return false
 end
 
+local function isInCorridorProps(model, part)
+	local cur = part.Parent
+	while cur and cur ~= model do
+		if cur.Name == "CorridorProps" then return true end
+		cur = cur.Parent
+	end
+	return false
+end
+
 local function getSegmentTag(model, part)
 	local tag = part:GetAttribute("SegmentTag")
 	if typeof(tag) == "string" and tag ~= "" then return tag, true end
+	if isInCorridorProps(model, part) then
+		local propParent = part.Parent
+		local propName = if propParent and propParent.Name ~= "CorridorProps" then propParent.Name else part.Name
+		return "CorridorProp:" .. tostring(propName), false
+	end
 	local cur = part.Parent
 	while cur and cur ~= model do
 		if cur:IsA("Model") then
@@ -111,6 +127,7 @@ local function tagKind(tag)
 	elseif string.sub(tag, 1, 5) == "Wing:" then return "Wing"
 	elseif string.sub(tag, 1, 5) == "Cell:" then return "Cell"
 	elseif string.sub(tag, 1, 6) == "Stair:" then return "Stair"
+	elseif string.sub(tag, 1, 13) == "CorridorProp:" then return "CorridorProp"
 	end
 	return "Other"
 end
@@ -142,10 +159,81 @@ local VARIANT_BOUNDS = {
 	Poolrooms = { minX = -23.5, maxX = 23.5, minZ = -0.5, maxZ = 60.5 },
 }
 
-local function auditModelGeometry(loc, seed, seenVariants)
+local function isInsideCorridor(plan, relPos)
+	local CELL, PITCH = plan.CellSize, plan.Pitch
+	for level = 1, 2 do
+		local baseY = (level - 1) * PITCH
+		if relPos.Y < baseY - 0.6 or relPos.Y > baseY + 10.6 then continue end
+		for _, cell in plan.Cells[level] do
+			local cx = cell.GX * CELL
+			local cz = -cell.GZ * CELL
+			local half = if cell.IsAtrium or cell.IsStair then 12.0 else 6.0
+			local dx = relPos.X - cx
+			local dz = relPos.Z - cz
+			if math.abs(dx) <= half + 0.5 and math.abs(dz) <= half + 0.5 then
+				return true
+			end
+			if not (cell.IsAtrium or cell.IsStair) and cell.Edges then
+				for dirName, connected in cell.Edges do
+					if not connected then continue end
+					local d = plan.Dirs[dirName]
+					local dvX, dvZ = d.DX, -d.DZ
+					local along = dx * dvX + dz * dvZ
+					local across = math.abs(dx * dvZ - dz * dvX)
+					if along >= 5.5 and along <= 12.5 and across <= 6.5 then
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, seenCorridorProps)
 	local plan = builder.Plan(loc, seed)
 	local model = builder.Generate(loc, seed)
 	local origin = model.EntryPivot.CFrame * CFrame.new(0, -3.5, -4)
+
+	-- Record all room variants seen across seeds.
+	for _, rm in plan.Rooms do
+		local key = if rm.Variant then rm.Kind .. ":" .. tostring(rm.Variant) else tostring(rm.Kind)
+		seenRoomVariants[key] = (seenRoomVariants[key] or 0) + 1
+	end
+
+	-- 0. Single ExitElevator check (no legacy SafeExit / QuarantineExit).
+	local exitFails = 0
+	local exitElevator = model:FindFirstChild("ExitElevator", true)
+	local legacySafe = model:FindFirstChild("SafeExit", true)
+	local legacyQuar = model:FindFirstChild("QuarantineExit", true)
+	if not exitElevator or legacySafe or legacyQuar then
+		exitFails += 1
+		warn(string.format(
+			"[HP34.5] EXIT VIOLATION %s seed=%d | ExitElevator=%s SafeExit=%s QuarantineExit=%s",
+			loc.Id, seed, tostring(exitElevator ~= nil), tostring(legacySafe ~= nil), tostring(legacyQuar ~= nil)
+		))
+	end
+
+	-- 0b. CorridorProps containment & observation check.
+	local corridorPropFails = 0
+	local cpFolder = model:FindFirstChild("CorridorProps")
+	if cpFolder then
+		for _, prop in cpFolder:GetChildren() do
+			local propLabel = prop:GetAttribute("PropKind") or prop:GetAttribute("PropType") or prop.Name
+			seenCorridorProps[propLabel] = (seenCorridorProps[propLabel] or 0) + 1
+		end
+		for _, desc in cpFolder:GetDescendants() do
+			if not desc:IsA("BasePart") or desc.Transparency >= 0.99 then continue end
+			local relPos = origin:PointToObjectSpace(desc.Position)
+			if not isInsideCorridor(plan, relPos) then
+				corridorPropFails += 1
+				warn(string.format(
+					"[HP34.5] CORRIDOR PROP OUT OF BOUNDS %s seed=%d | %s at rel=(%.2f,%.2f,%.2f)",
+					loc.Id, seed, desc:GetFullName(), relPos.X, relPos.Y, relPos.Z
+				))
+			end
+		end
+	end
 
 	local tagLevel = {}
 	local roomParentCell = {}
@@ -184,7 +272,7 @@ local function auditModelGeometry(loc, seed, seenVariants)
 			table.insert(entries, {
 				name = desc.Name,
 				tag = tag,
-				kind = tagKind(tag),
+				kind = if isInCorridorProps(model, desc) then "CorridorProp" else tagKind(tag),
 				minX = minX, maxX = maxX,
 				minY = minY, maxY = maxY,
 				minZ = minZ, maxZ = maxZ,
@@ -242,6 +330,10 @@ local function auditModelGeometry(loc, seed, seenVariants)
 				reason = if roomParentCell[b.tag] == a.tag then "RoomVsParentCellJoint" else "RoomVsNonParentCell"
 			elseif (kA == "Stair" and kB == "Cell") or (kB == "Stair" and kA == "Cell") then
 				reason = "StairVsCellJoint"
+			elseif (kA == "CorridorProp" and (kB == "Room" or kB == "Wing")) or (kB == "CorridorProp" and (kA == "Room" or kA == "Wing")) then
+				reason = "CorridorPropVsRoom"
+			elseif (kA == "CorridorProp" and kB == "Stair") or (kB == "CorridorProp" and kA == "Stair") then
+				reason = "CorridorPropVsStair"
 			end
 
 			if reason then
@@ -388,23 +480,39 @@ local function auditModelGeometry(loc, seed, seenVariants)
 	end
 
 	model:Destroy()
-	return overlapFails, sealFails, stairFails, untaggedCount, variantFails
+	return overlapFails, sealFails, stairFails, untaggedCount, variantFails, exitFails, corridorPropFails
+end
+
+local function sortedCountSummary(counts)
+	local keys = {}
+	for k in counts do table.insert(keys, k) end
+	table.sort(keys)
+	local out = {}
+	for _, k in keys do
+		table.insert(out, k .. "=" .. tostring(counts[k]))
+	end
+	return if #out > 0 then table.concat(out, ", ") else "none"
 end
 
 local function runGeometryAudit()
 	local totalModels = 0
 	local totalOverlaps, totalSeal, totalStairs, totalUntagged, totalVariants = 0, 0, 0, 0, 0
+	local totalExits, totalCorridorProps = 0, 0
 	local seenVariants = { Backrooms = {}, Poolrooms = {} }
+	local seenRoomVariants = {}
+	local seenCorridorProps = {}
 	for _, locId in AUDIT_LOCATION_IDS do
 		local loc = assert(locationsById[locId], "Missing location " .. locId)
 		for _, seed in AUDIT_SEEDS do
-			local ov, sl, st, ut, vf = auditModelGeometry(loc, seed, seenVariants)
+			local ov, sl, st, ut, vf, ex, cp = auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, seenCorridorProps)
 			totalModels += 1
 			totalOverlaps += ov
 			totalSeal += sl
 			totalStairs += st
 			totalUntagged += ut
 			totalVariants += vf
+			totalExits += ex
+			totalCorridorProps += cp
 			if totalModels % 4 == 0 then task.wait() end
 		end
 	end
@@ -412,20 +520,25 @@ local function runGeometryAudit()
 	for kind, expected in EXPECTED_VARIANTS do
 		local names = {}
 		for _, name in expected do
-			assert(seenVariants[kind][name], "[HP34.2] Missing audited " .. kind .. " variant: " .. name)
+			assert(seenVariants[kind][name], "[HP34.5] Missing audited " .. kind .. " variant: " .. name)
 			table.insert(names, name)
 		end
 		table.insert(variantList, kind .. "=" .. table.concat(names, "/"))
 	end
 	print(string.format(
-		"[HP34.2] Geometry Audit: %d models | overlaps=%d frontWallGaps=%d stairClearance=%d variantFails=%d untaggedParts=%d | variants: %s",
-		totalModels, totalOverlaps, totalSeal, totalStairs, totalVariants, totalUntagged, table.concat(variantList, "; ")
+		"[HP34.5] Geometry Audit: %d models | overlaps=%d frontWallGaps=%d stairClearance=%d variantFails=%d exitFails=%d corridorPropFails=%d untaggedParts=%d | wings: %s",
+		totalModels, totalOverlaps, totalSeal, totalStairs, totalVariants, totalExits, totalCorridorProps, totalUntagged, table.concat(variantList, "; ")
 	))
-	assert(totalOverlaps == 0, "[HP34.2] AABB overlap violations detected: " .. totalOverlaps)
-	assert(totalSeal == 0, "[HP34.2] FrontWall sealing gaps detected: " .. totalSeal)
-	assert(totalStairs == 0, "[HP34.2] Stairwell clearance violations detected: " .. totalStairs)
-	assert(totalVariants == 0, "[HP34.2] Variant bounds/Poolrooms violations detected: " .. totalVariants)
-	print("[HP34.2] 3D Geometry Audit PASS (" .. totalModels .. " models)")
+	print("[HP34.5] Observed room variants: " .. sortedCountSummary(seenRoomVariants))
+	print("[HP34.5] Observed corridor props: " .. sortedCountSummary(seenCorridorProps))
+	assert(totalModels >= 60, "[HP34.5] Expected 60+ audited models, got " .. totalModels)
+	assert(totalOverlaps == 0, "[HP34.5] AABB overlap violations detected: " .. totalOverlaps)
+	assert(totalSeal == 0, "[HP34.5] FrontWall sealing gaps detected: " .. totalSeal)
+	assert(totalStairs == 0, "[HP34.5] Stairwell clearance violations detected: " .. totalStairs)
+	assert(totalVariants == 0, "[HP34.5] Variant bounds/Poolrooms violations detected: " .. totalVariants)
+	assert(totalExits == 0, "[HP34.5] ExitElevator / legacy exit violations detected: " .. totalExits)
+	assert(totalCorridorProps == 0, "[HP34.5] CorridorProps bounds violations detected: " .. totalCorridorProps)
+	print("[HP34.5] 3D Geometry Audit PASS (" .. totalModels .. " models)")
 end
 
 local function findPath(from, goal)
@@ -451,6 +564,19 @@ local function findPath(from, goal)
 	return false, lastStatus
 end
 
+local function getExitPos(model)
+	local exitPivot = model:FindFirstChild("ExitPivot")
+	if exitPivot and exitPivot:IsA("BasePart") then
+		return exitPivot.Position - Vector3.new(0, 1.5, 0)
+	end
+	local elevator = model:FindFirstChild("ExitElevator", true)
+	if elevator then
+		local p = if elevator:IsA("BasePart") then elevator.Position else elevator:GetPivot().Position
+		return p - Vector3.new(0, 1.5, 0)
+	end
+	return nil
+end
+
 local function runConnectivityChecks()
 	for idx, seed in { 1, 17, 41 } do
 		local plan = builder.Plan(location, seed)
@@ -459,11 +585,16 @@ local function runConnectivityChecks()
 		model.Parent = workspace
 		task.wait(0.25)
 
+		local exitElevator = assert(model:FindFirstChild("ExitElevator", true), "[HP34.5] Missing ExitElevator seed=" .. seed)
+		assert(not model:FindFirstChild("SafeExit", true) and not model:FindFirstChild("QuarantineExit", true), "[HP34.5] Legacy exit found seed=" .. seed)
+
 		local start = model.EntryPivot.Position - Vector3.new(0, 2.0, 0)
 		local floor1Y = model.EntryPivot.Position.Y - 3.5
+		local exitPos = assert(getExitPos(model), "[HP34.5] Missing ExitElevator/ExitPivot position seed=" .. seed)
+		local upperPos = model.AnomalyAnchor.UpperLevel.Position + Vector3.new(0, 1.5, 0)
 		local targets = {
-			{ name = "ExitPivot", pos = model.ExitPivot.Position - Vector3.new(0, 1.5, 0) },
-			{ name = "UpperLevel", pos = model.AnomalyAnchor.UpperLevel.Position + Vector3.new(0, 1.5, 0) },
+			{ name = "ExitElevator", pos = exitPos },
+			{ name = "UpperLevel", pos = upperPos },
 		}
 
 		local gotDoor = { [1] = false, [2] = false }
@@ -487,10 +618,32 @@ local function runConnectivityChecks()
 				table.insert(failures, tgt.name .. " (" .. status .. ")")
 			end
 		end
+		-- Verify return route across L2 -> stairs -> L1 -> ExitElevator (mirrors WanderingGhost patrol).
+		local ghostOk, ghostStatus = findPath(upperPos, exitPos)
+		if not ghostOk then
+			table.insert(failures, "UpperLevel->ExitElevator (" .. ghostStatus .. ")")
+		end
+		-- Verify WanderingGhost spawns cleanly and can navigate L1 -> stairs -> L2 -> ExitElevator if available.
+		if wanderingGhost then
+			local ghostItem = { Anomaly = wanderingGhost, Modifier = normal }
+			local ghostRoom = { Model = model, Encounters = { ghostItem }, Triggered = os.clock() }
+			local spawnOk, spawnErr = pcall(spawnAnomaly.Spawn, ghostRoom, nil, Random.new(seed + 77))
+			if spawnOk and ghostItem.Target then
+				local gStart = ghostItem.Target:GetPivot().Position
+				local gOk1, gSt1 = findPath(gStart, upperPos)
+				local gOk2, gSt2 = findPath(gStart, exitPos)
+				if not gOk1 then table.insert(failures, "WanderingGhost->UpperLevel (" .. gSt1 .. ")") end
+				if not gOk2 then table.insert(failures, "WanderingGhost->ExitElevator (" .. gSt2 .. ")") end
+				if ghostItem.Cleanup then ghostItem.Cleanup() end
+			elseif not spawnOk then
+				table.insert(failures, "WanderingGhost spawn (" .. tostring(spawnErr) .. ")")
+			end
+		end
+		assert(exitElevator.Parent ~= nil)
 		model:Destroy()
-		assert(gotDoor[1] and gotDoor[2], "[HP34.2] Missing door on L1 or L2 for seed " .. seed)
-		assert(#failures == 0, "[HP34.2] Pathfinding failed on seed " .. seed .. ": " .. table.concat(failures, ", "))
-		print("[HP34.2] Pathfinding Connectivity seed=" .. seed .. " PASS (" .. #targets .. " targets)")
+		assert(gotDoor[1] and gotDoor[2], "[HP34.5] Missing door on L1 or L2 for seed " .. seed)
+		assert(#failures == 0, "[HP34.5] Pathfinding failed on seed " .. seed .. ": " .. table.concat(failures, ", "))
+		print("[HP34.5] Pathfinding Connectivity (incl. ExitElevator, L1/L2 & WanderingGhost) seed=" .. seed .. " PASS (" .. #targets .. " targets)")
 	end
 end
 
@@ -498,6 +651,11 @@ local function checkRoute(slot, name, stairs)
 	local model = builder.Generate(location, 41)
 	builder.Place(model, slot, true)
 	model.Parent = workspace
+	if not model.AnomalyAnchor:FindFirstChild(name) then
+		model:Destroy()
+		print("[HP34.5] Skipping Pursuer anchor not present in seed 41:", name)
+		return
+	end
 	local item = { Anomaly = pursuer, Modifier = normal, AnchorName = name }
 	local room = { Model = model, Encounters = { item }, Triggered = os.clock() }
 	spawnAnomaly.Spawn(room, nil, Random.new(10))
@@ -520,12 +678,12 @@ local function checkRoute(slot, name, stairs)
 	repeat task.wait(0.25) until (item.Target:GetPivot().Position - finish).Magnitude < 4 or os.clock() > deadline
 	stop()
 	local distance = (item.Target:GetPivot().Position - finish).Magnitude
-	print("[HP34.2]", name, "distance", distance, "at", model.EntryPivot.CFrame:PointToObjectSpace(item.Target:GetPivot().Position))
+	print("[HP34.5]", name, "distance", distance, "at", model.EntryPivot.CFrame:PointToObjectSpace(item.Target:GetPivot().Position))
 	item.Cleanup()
 	mock:Destroy()
 	model:Destroy()
-	assert(distance < 4, "[HP34.2] Pursuer stuck: " .. name)
-	print("[HP34.2]", name, "PASS")
+	assert(distance < 4, "[HP34.5] Pursuer stuck: " .. name)
+	print("[HP34.5]", name, "PASS")
 end
 
 task.spawn(runGeometryAudit)

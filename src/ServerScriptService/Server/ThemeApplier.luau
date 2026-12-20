@@ -11,11 +11,28 @@ local skipWings = {
 	Void = true,
 }
 
+local FROST_FLOOR_PHYSICS = PhysicalProperties.new(0.7, 0.14, 0.0, 1.0, 0.0)
+
 local function isInsideBiomeWing(instance, roomModel)
 	local node = instance.Parent
 	while node and node ~= roomModel do
 		if node:IsA("Model") and skipWings[node.Name] then
 			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+local function isExitElevatorSemantic(instance, roomModel)
+	local name = instance.Name
+	if name == "ExitIndicator" or name == "ExitLintel" or name == "SafeExit" or name == "QuarantineExit" then
+		return true
+	end
+	local node = instance.Parent
+	while node and node ~= roomModel do
+		if node.Name == "ExitElevator" then
+			return name == "Title" or name == "Sign" or name == "ExitIndicator" or name == "ExitLintel" or instance:IsA("PointLight")
 		end
 		node = node.Parent
 	end
@@ -274,6 +291,9 @@ function ThemeApplier.Apply(roomModel, theme)
 		if desc:IsDescendantOf(decorFolder) or isInsideBiomeWing(desc, roomModel) then
 			continue
 		end
+		if isExitElevatorSemantic(desc, roomModel) then
+			continue
+		end
 		if desc:IsA("BasePart") then
 			local propType = desc:GetAttribute("ThemeProp")
 			if propType then
@@ -285,13 +305,16 @@ function ThemeApplier.Apply(roomModel, theme)
 				desc.Material = spec.Material
 				desc.Color = Color3.fromHex(spec.Color)
 				applySurface(desc, spec.Surface)
+				if role == "Floor" and theme.Id == "Frost" then
+					desc.CustomPhysicalProperties = FROST_FLOOR_PHYSICS
+				end
 				if role == "Door" then
 					buildDoorForging(desc, theme)
 				end
 			end
 		elseif desc:IsA("PointLight") then
 			local parent = desc.Parent
-			if parent and (parent.Name == "ExitLintel" or parent.Name == "SafeExit" or parent.Name == "QuarantineExit") then
+			if parent and (parent.Name == "ExitLintel" or parent.Name == "ExitIndicator" or parent.Name == "SafeExit" or parent.Name == "QuarantineExit" or parent.Name == "ExitElevator") then
 				continue
 			end
 			desc.Color = desc.Color:Lerp(lightColor, 0.72)

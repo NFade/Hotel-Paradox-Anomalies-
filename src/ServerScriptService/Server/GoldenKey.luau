@@ -64,6 +64,45 @@ local function buildModel(parent, baseCFrame)
 	return model, shaft
 end
 
+local CLOSED_COMPARTMENTS = {
+	Drawer = true,
+	UnderSink = true,
+	Wardrobe = true,
+	ShowerCurtain = true,
+	Vending = true,
+}
+
+local EXCLUDED_KINDS = {
+	BathroomSink = true,
+	CeilingCorner = true,
+	WasherDrum = true,
+}
+
+local PREFERRED_KINDS = {
+	Drawer = true,
+	UnderSink = true,
+	Wardrobe = true,
+	UnderDesk = true,
+	BehindDoor = true,
+	ShowerCurtain = true,
+	Vending = true,
+	FloorCorner = true,
+	Bathroom = true,
+	ClassicTub = true,
+	GlassShower = true,
+	VintageTile = true,
+	Dining = true,
+	Laundry = true,
+	Storage = true,
+	Backrooms = true,
+	Poolrooms = true,
+	Radiation = true,
+	Rift = true,
+	Void = true,
+	KingSuite = true,
+	VIPLounge = true,
+}
+
 local function pickAnchor(room, rng)
 	local used = {}
 	for _, item in room.Encounters do
@@ -73,9 +112,9 @@ local function pickAnchor(room, rng)
 	for _, marker in room.Model.AnomalyAnchor:GetChildren() do
 		if used[marker] then continue end
 		local kind = marker:GetAttribute("Kind")
-		if kind == "CeilingCorner" then continue end
+		if EXCLUDED_KINDS[kind] then continue end
 		table.insert(fallback, marker)
-		if marker:GetAttribute("Hidden") or kind == "Bathroom" or kind == "Dining" or kind == "Backrooms" or kind == "Poolrooms" then
+		if marker:GetAttribute("Hidden") or PREFERRED_KINDS[kind] then
 			table.insert(preferred, marker)
 		end
 	end
@@ -91,7 +130,9 @@ function GoldenKey.Spawn(room, player, rng, luck, forceSpawn, onCollected)
 	end
 	local anchor = pickAnchor(room, rng)
 	if not anchor then return nil end
-	local baseCF = anchor.CFrame * CF(0, 1.35, 0)
+	local kind = anchor:GetAttribute("Kind")
+	local yOffset = if kind == "Drawer" or kind == "UnderSink" then 0.45 else 1.35
+	local baseCF = anchor.CFrame * CF(0, yOffset, 0)
 	local model, shaft = buildModel(room.Model, baseCF)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText = "Золотой Ключ 13"
@@ -99,7 +140,7 @@ function GoldenKey.Spawn(room, player, rng, luck, forceSpawn, onCollected)
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.ClickablePrompt = true
 	prompt.MaxActivationDistance = 7
-	prompt.RequiresLineOfSight = (anchor:GetAttribute("Kind") == "Wardrobe")
+	prompt.RequiresLineOfSight = not CLOSED_COMPARTMENTS[kind]
 	prompt.Parent = shaft
 
 	local closed = false

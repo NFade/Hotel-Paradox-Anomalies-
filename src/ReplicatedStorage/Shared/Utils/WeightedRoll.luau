@@ -36,13 +36,41 @@ local function locationWeight(location, luck)
 	return rarity.Locations[location.Tier].Weight * boost * location.Weight / totals[location.Tier]
 end
 
-local function countPool(tierName, hard)
-	if tierName == "Epic" or tierName == "Legendary" or tierName == "Mythic" then
-		return rarity.Counts.High
-	elseif tierName == "Expanded" or tierName == "Rare" then
-		return if hard then rarity.Counts.High else rarity.Counts.Elevated
+local TIER_SCORE = {
+	Common = 0,
+	Uncommon = 1,
+	Expanded = 2,
+	Rare = 3,
+	Epic = 4,
+	Legendary = 5,
+	Mythic = 6,
+}
+
+local function countPool(location, theme, effectiveLuck, hard)
+	local score = TIER_SCORE[location.Tier] or 0
+	if hard then score += 2 end
+	if theme then
+		if theme.Pay >= 4 then
+			score += 2
+		elseif theme.Pay >= 2 then
+			score += 1
+		end
 	end
-	return if hard then rarity.Counts.Elevated else rarity.Counts.Standard
+	if effectiveLuck >= 4 then
+		score += 2
+	elseif effectiveLuck >= 2 then
+		score += 1
+	end
+	if (location.Length or 0) >= 128 then score += 1 end
+
+	if score >= 6 then
+		return rarity.Counts.Extreme or rarity.Counts.High
+	elseif score >= 4 then
+		return rarity.Counts.High
+	elseif score >= 2 then
+		return rarity.Counts.Elevated
+	end
+	return rarity.Counts.Standard
 end
 
 function Roll.Theme(rng, luck, hard)
@@ -53,14 +81,14 @@ function Roll.Theme(rng, luck, hard)
 	end)
 end
 
-function Roll.Onboarding(step)
-	if step == 1 then return locations[1], nil, nil, themes.ById.Classic end
+-- Single-step onboarding: always spawns 1 InvertedChair so players immediately learn scanning + Exit Elevator.
+function Roll.Onboarding(_step)
 	return locations[1], anomalies[1], rarity.Modifiers[1], themes.ById.Classic
 end
 
--- Main and Hard share a profile counter. Story and Vault have fixed encounters.
-function Roll.Next(rng, luck, hard, cleanRooms)
-	local effective = math.max(1, luck * (if hard then rarity.HardLuck else 1))
+-- Main and Hard share a profile counter. Every floor ALWAYS spawns 1..6 anomalies (no empty floors).
+function Roll.Next(rng, luck, hard, _cleanRooms)
+	local effective = math.max(1, (luck or 1) * (if hard then rarity.HardLuck else 1))
 	-- Diminishing returns keep high Prestige from saturating the rare pools.
 	local boost = math.min(6, math.sqrt(effective))
 	local location = pick(rng, locations, function(item)
@@ -68,27 +96,33 @@ function Roll.Next(rng, luck, hard, cleanRooms)
 	end)
 	local theme = Roll.Theme(rng, luck, hard)
 	local tier = rarity.Locations[location.Tier]
-	local chance = math.min(0.9, tier.Chance + (effective-1)*0.05)
 	local encounters = {}
-	if (cleanRooms or 0) < 2 and rng:NextNumber() >= chance then
-		return location, encounters, theme
-	end
 
 	local minimum = rarity.Anomalies[tier.Min].Rank
-	local pool = {}
+	local pool, fallbackPool = {}, {}
 	for _, item in anomalies do
-		if rarity.Anomalies[item.Tier].Rank >= minimum then table.insert(pool, item) end
+		if rarity.Anomalies[item.Tier].Rank >= minimum then
+			table.insert(pool, item)
+		else
+			table.insert(fallbackPool, item)
+		end
 	end
 	assert(#pool > 0, "No anomalies for "..location.Tier)
-	local count = pick(rng, countPool(location.Tier, hard), function(entry)
+
+	local count = pick(rng, countPool(location, theme, effective, hard), function(entry)
 		return entry.Weight
 	end).Count
-	for _ = 1, math.min(count, #pool) do
-		local anomaly = pick(rng, pool, function(item)
+	count = math.max(1, math.min(count, #anomalies, 6))
+
+	for _ = 1, count do
+		local activePool = if #pool > 0 then pool else fallbackPool
+		if #activePool == 0 then break end
+		local activeMin = if activePool == pool then minimum else 1
+		local anomaly = pick(rng, activePool, function(item)
 			local rank = rarity.Anomalies[item.Tier].Rank
-			return item.Weight * (if rank == minimum then 1 else boost * tier.Luck)
+			return item.Weight * (if rank == activeMin then 1 else boost * tier.Luck)
 		end)
-		table.remove(pool, table.find(pool, anomaly))
+		table.remove(activePool, table.find(activePool, anomaly))
 		local modifier = pick(rng, rarity.Modifiers, function(item)
 			return item.Weight * (if item.Id == "Normal" then 1 else boost)
 		end)
