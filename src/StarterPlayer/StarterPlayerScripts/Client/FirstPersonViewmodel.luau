@@ -4,13 +4,14 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Configs"):WaitForChild("UpgradesConfig"))
 
 local player = Players.LocalPlayer
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local STEP_NAME = "HotelFirstPerson"
 
-local L1 = 1.75 -- Upper arm length
-local L2 = 1.85 -- Forearm length
+local L1 = 1.65 -- Upper arm length
+local L2 = 1.72 -- Forearm length
 local MAX_REACH = L1 + L2 - 0.02
 local ABORT_DISTANCE = 7.8
 
@@ -40,27 +41,34 @@ end
 
 local function buildArmRig(vm, side, isLeft)
 	local skinDefault = Color3.fromRGB(235, 198, 168)
-	local upper = makePart(vm, side .. "UpperArm", V(0.30, 0.28, L1), SLEEVE_COLOR, Enum.Material.Fabric)
-	local forearm = makePart(vm, side .. "Forearm", V(0.27, 0.25, L2), SLEEVE_COLOR, Enum.Material.Fabric)
-	local cuff = makePart(vm, side .. "Cuff", V(0.29, 0.27, 0.14), CUFF_COLOR, Enum.Material.Fabric)
-	local cufflink = makePart(vm, side .. "Cufflink", V(0.06, 0.075, 0.075), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Ball)
+	-- Full-bodied, realistic Roblox-scale hotel staff arm rig (no thin stick limbs).
+	local upper = makePart(vm, side .. "UpperArm", V(0.68, 0.64, L1), SLEEVE_COLOR, Enum.Material.Fabric)
+	local elbowJoint = makePart(vm, side .. "ElbowJoint", V(0.60, 0.60, 0.60), SLEEVE_COLOR, Enum.Material.Fabric, Enum.PartType.Ball)
+	local forearm = makePart(vm, side .. "Forearm", V(0.58, 0.54, L2), SLEEVE_COLOR, Enum.Material.Fabric)
+	local cuff = makePart(vm, side .. "Cuff", V(0.62, 0.58, 0.24), CUFF_COLOR, Enum.Material.Fabric)
+	local cufflink = makePart(vm, side .. "Cufflink", V(0.11, 0.13, 0.13), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Ball)
 
-	-- Readable hand: palm + slightly curled finger block + angled opposable thumb.
-	local palm = makePart(vm, side .. "Palm", V(0.24, 0.09, 0.25), skinDefault, Enum.Material.SmoothPlastic)
-	local fingers = makePart(vm, side .. "Fingers", V(0.23, 0.08, 0.21), skinDefault, Enum.Material.SmoothPlastic)
-	local thumb = makePart(vm, side .. "Thumb", V(0.08, 0.08, 0.18), skinDefault, Enum.Material.SmoothPlastic)
+	-- Seamless wrist bridge + substantial human palm + 2-segment articulated fingers + thumb.
+	local wrist = makePart(vm, side .. "Wrist", V(0.42, 0.32, 0.24), skinDefault, Enum.Material.SmoothPlastic)
+	local palm = makePart(vm, side .. "Palm", V(0.50, 0.22, 0.46), skinDefault, Enum.Material.SmoothPlastic)
+	local knuckles = makePart(vm, side .. "Knuckles", V(0.47, 0.18, 0.24), skinDefault, Enum.Material.SmoothPlastic)
+	local fingerTips = makePart(vm, side .. "FingerTips", V(0.45, 0.15, 0.22), skinDefault, Enum.Material.SmoothPlastic)
+	local thumb = makePart(vm, side .. "Thumb", V(0.16, 0.16, 0.34), skinDefault, Enum.Material.SmoothPlastic)
 
-	local skinParts = { palm, fingers, thumb }
+	local skinParts = { wrist, palm, knuckles, fingerTips, thumb }
 	local propItems = {}
 	local rig = {
 		Side = side,
 		IsLeft = isLeft,
 		Upper = upper,
+		ElbowJoint = elbowJoint,
 		Forearm = forearm,
 		Cuff = cuff,
 		Cufflink = cufflink,
+		Wrist = wrist,
 		Palm = palm,
-		Fingers = fingers,
+		Knuckles = knuckles,
+		FingerTips = fingerTips,
 		Thumb = thumb,
 		SkinParts = skinParts,
 		PropItems = propItems,
@@ -73,19 +81,19 @@ local function buildArmRig(vm, side, isLeft)
 	end
 
 	if isLeft then
-		addProp("FlashBarrel", V(0.60, 0.15, 0.15), CF(0.02, 0.06, -0.22) * A(0, math.pi * 0.5, 0), BODY_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
-		addProp("FlashBezel", V(0.09, 0.21, 0.21), CF(0.02, 0.06, -0.53) * A(0, math.pi * 0.5, 0), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
-		local lens = addProp("FlashLens", V(0.04, 0.17, 0.17), CF(0.02, 0.06, -0.58) * A(0, math.pi * 0.5, 0), LENS_ON_COLOR, Enum.Material.Glass, Enum.PartType.Cylinder)
+		addProp("FlashBarrel", V(0.92, 0.26, 0.26), CF(0.03, 0.10, -0.32) * A(0, math.pi * 0.5, 0), BODY_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
+		addProp("FlashBezel", V(0.15, 0.35, 0.35), CF(0.03, 0.10, -0.76) * A(0, math.pi * 0.5, 0), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
+		local lens = addProp("FlashLens", V(0.05, 0.29, 0.29), CF(0.03, 0.10, -0.82) * A(0, math.pi * 0.5, 0), LENS_ON_COLOR, Enum.Material.Glass, Enum.PartType.Cylinder)
 		lens.Transparency = 0.18
 		rig.FlashLens = lens
-		rig.MuzzleOffset = CF(0.02, 0.06, -0.66)
+		rig.MuzzleOffset = CF(0.03, 0.10, -0.92)
 	else
-		addProp("CamBody", V(0.40, 0.27, 0.21), CF(-0.02, 0.08, -0.20), BODY_COLOR, Enum.Material.Metal)
-		addProp("CamGrip", V(0.13, 0.23, 0.15), CF(0.14, 0.0, -0.14), Color3.fromHex("171A26"), Enum.Material.SmoothPlastic)
-		addProp("CamLensRing", V(0.11, 0.18, 0.18), CF(-0.02, 0.08, -0.32) * A(0, math.pi * 0.5, 0), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
-		local lens = addProp("CamLens", V(0.05, 0.13, 0.13), CF(-0.02, 0.08, -0.37) * A(0, math.pi * 0.5, 0), SCAN_LENS_COLOR, Enum.Material.Glass, Enum.PartType.Cylinder)
+		addProp("CamBody", V(0.66, 0.42, 0.32), CF(-0.04, 0.14, -0.30), BODY_COLOR, Enum.Material.Metal)
+		addProp("CamGrip", V(0.20, 0.34, 0.24), CF(0.22, 0.0, -0.22), Color3.fromHex("171A26"), Enum.Material.SmoothPlastic)
+		addProp("CamLensRing", V(0.16, 0.28, 0.28), CF(-0.04, 0.14, -0.49) * A(0, math.pi * 0.5, 0), BRASS_COLOR, Enum.Material.Metal, Enum.PartType.Cylinder)
+		local lens = addProp("CamLens", V(0.06, 0.21, 0.21), CF(-0.04, 0.14, -0.56) * A(0, math.pi * 0.5, 0), SCAN_LENS_COLOR, Enum.Material.Glass, Enum.PartType.Cylinder)
 		lens.Transparency = 0.22
-		addProp("CamLed", V(0.042, 0.042, 0.03), CF(0.13, 0.17, -0.08), Color3.fromHex("69D4B5"), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		addProp("CamLed", V(0.065, 0.065, 0.04), CF(0.20, 0.26, -0.14), Color3.fromHex("69D4B5"), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
 	end
 	return rig
 end
@@ -136,29 +144,38 @@ local function poseArm(rig, shoulder, wristCF, pole, handCurl, propTuck)
 	local effShoulder, elbow, wristPos = solveTwoBoneIK(shoulder, wristCF.Position, pole)
 
 	local upperCF, upperLen = segmentCF(effShoulder, elbow)
-	rig.Upper.Size = V(0.30, 0.28, upperLen)
+	rig.Upper.Size = V(0.68, 0.64, upperLen)
 	rig.Upper.CFrame = upperCF
 
+	rig.ElbowJoint.CFrame = CF(elbow)
+
 	local foreCF, foreLen = segmentCF(elbow, wristPos)
-	rig.Forearm.Size = V(0.27, 0.25, foreLen)
+	rig.Forearm.Size = V(0.58, 0.54, foreLen)
 	rig.Forearm.CFrame = foreCF
 
-	local cuffPos = wristPos - (wristPos - elbow).Unit * 0.12
+	local foreDir = (wristPos - elbow)
+	local foreUnit = if foreDir.Magnitude > 0.001 then foreDir.Unit else V(0, 0, -1)
+	local cuffPos = wristPos - foreUnit * 0.16
 	local cuffCF = CFrame.lookAt(cuffPos, wristPos)
 	rig.Cuff.CFrame = cuffCF
 	local sideSign = if rig.IsLeft then -1 else 1
-	rig.Cufflink.CFrame = cuffCF * CF(sideSign * 0.155, -0.02, 0)
+	rig.Cufflink.CFrame = cuffCF * CF(sideSign * 0.31, -0.04, 0)
 
-	-- Place hand centered cleanly at the IK wrist target with requested rotation.
+	-- Place full-bodied hand cleanly at the IK wrist target with articulated 2-segment finger curl.
 	local rotOnly = wristCF - wristCF.Position
 	local handCF = CF(wristPos) * rotOnly
-	rig.Palm.CFrame = handCF * CF(0, 0, -0.10)
-	rig.Fingers.CFrame = handCF * CF(0, -0.03 * handCurl, -0.26) * A(math.rad(-22 - 42 * handCurl), 0, 0)
-	local thumbX = if rig.IsLeft then 0.14 else -0.14
-	rig.Thumb.CFrame = handCF * CF(thumbX, 0.04, -0.12) * A(math.rad(-14 * handCurl), if rig.IsLeft then math.rad(-32) else math.rad(32), 0)
+	rig.Wrist.CFrame = handCF * CF(0, 0, 0.02)
+	rig.Palm.CFrame = handCF * CF(0, 0, -0.22)
+
+	local knuckCF = handCF * CF(0, -0.04 * handCurl, -0.46) * A(math.rad(-10 - 28 * handCurl), 0, 0)
+	rig.Knuckles.CFrame = knuckCF
+	rig.FingerTips.CFrame = knuckCF * CF(0, -0.05 * handCurl, -0.19) * A(math.rad(-16 - 44 * handCurl), 0, 0)
+
+	local thumbX = if rig.IsLeft then 0.27 else -0.27
+	rig.Thumb.CFrame = handCF * CF(thumbX, 0.06, -0.24) * A(math.rad(-14 * handCurl), if rig.IsLeft then math.rad(-32) else math.rad(32), 0)
 
 	-- Gently tuck held tool downward when the hand reaches out to grab a world target.
-	local tuckCF = CF(0, -0.26 * propTuck, 0.12 * propTuck) * A(math.rad(-24 * propTuck), 0, 0)
+	local tuckCF = CF(0, -0.34 * propTuck, 0.16 * propTuck) * A(math.rad(-26 * propTuck), 0, 0)
 	local propBase = handCF * tuckCF
 	for _, item in rig.PropItems do
 		item.Part.CFrame = propBase * item.Offset
@@ -259,6 +276,50 @@ return function(hud)
 	local leftWristLocalRot = CFrame.identity
 	local rightWristLocalRot = CFrame.identity
 
+	-- Safe movement lock state (only locked during Door / Wardrobe / Curtains / ShowerCurtain).
+	local moveLocked = false
+	local savedWalkSpeed = nil
+	local savedJumpPower = nil
+	local savedJumpHeight = nil
+
+	local function getHumanoidAndRoot()
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		return hum, root
+	end
+
+	local function lockMovement(hum, root)
+		if not hum then return end
+		if not moveLocked then
+			savedWalkSpeed = if hum.WalkSpeed > 0 then hum.WalkSpeed else config.WalkSpeed
+			savedJumpPower = hum.JumpPower
+			savedJumpHeight = hum.JumpHeight
+			moveLocked = true
+		end
+		hum.WalkSpeed = 0
+		hum.JumpPower = 0
+		hum.JumpHeight = 0
+		if root then
+			local vel = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = V(0, vel.Y, 0)
+		end
+	end
+
+	local function unlockMovement(hum)
+		if not moveLocked then return end
+		local targetHum = hum or (player.Character and player.Character:FindFirstChildOfClass("Humanoid"))
+		if targetHum then
+			targetHum.WalkSpeed = savedWalkSpeed or config.WalkSpeed
+			if savedJumpPower ~= nil then targetHum.JumpPower = savedJumpPower end
+			if savedJumpHeight ~= nil then targetHum.JumpHeight = savedJumpHeight end
+		end
+		moveLocked = false
+		savedWalkSpeed = nil
+		savedJumpPower = nil
+		savedJumpHeight = nil
+	end
+
 	local function cancelPeekTweens()
 		peekToken += 1
 		for _, tw in activeCamTweens do
@@ -278,6 +339,7 @@ return function(hud)
 
 	local function stopInteraction(smooth)
 		activeTask = nil
+		unlockMovement()
 		if smooth then
 			easePeekToZero(0.16)
 		else
@@ -287,7 +349,7 @@ return function(hud)
 	end
 
 	local function interruptLongAnim()
-		if activeTask and activeTask.Interruptible then
+		if activeTask and (activeTask.Interruptible or activeTask.LockMove) then
 			stopInteraction(true)
 		end
 	end
@@ -317,18 +379,18 @@ return function(hud)
 
 		if kind == "Wardrobe" then
 			local lT, rT = if t2 then sortTwoHanded(camera.CFrame, t1, t2) else t1, nil
-			activeTask = { Kind = kind, LeftTarget = lT, RightTarget = rT or t1, StartTime = now, Duration = 0.65, Interruptible = true }
+			activeTask = { Kind = kind, LeftTarget = lT, RightTarget = rT or t1, StartTime = now, Duration = 0.65, Interruptible = true, LockMove = true }
 			tweenPeek(V(0, -0.04, -0.14), 0.18, 0.28, 0.19)
 		elseif kind == "Curtains" then
 			local lT, rT = if t2 then sortTwoHanded(camera.CFrame, t1, t2) else t1, nil
-			activeTask = { Kind = kind, LeftTarget = lT, RightTarget = rT or t1, StartTime = now, Duration = 0.87, Interruptible = true }
+			activeTask = { Kind = kind, LeftTarget = lT, RightTarget = rT or t1, StartTime = now, Duration = 0.87, Interruptible = true, LockMove = true }
 			tweenPeek(V(0, 0.04, -0.18), 0.20, 0.45, 0.20)
 		elseif kind == "ShowerCurtain" then
-			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.90, Interruptible = true }
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.90, Interruptible = true, LockMove = true }
 			-- Cautious peek forward and slightly sideways via Humanoid.CameraOffset (NO camera.CFrame touch!).
 			tweenPeek(V(0.22, -0.05, -0.26), 0.22, 0.46, 0.20)
 		elseif kind == "Door" then
-			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.64, Interruptible = false }
+			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.64, Interruptible = true, LockMove = true }
 		elseif kind == "UnderSink" then
 			local lT, rT = if t2 then sortTwoHanded(camera.CFrame, t1, t2) else nil, t1
 			activeTask = { Kind = kind, LeftTarget = lT, RightTarget = rT, StartTime = now, Duration = 0.44, Interruptible = false }
@@ -345,6 +407,10 @@ return function(hud)
 		else
 			-- VendingButton, ToiletFlush, ExhaustVent, ExitElevator, GoldenKey, Quick
 			activeTask = { Kind = kind, RightTarget = t1, StartTime = now, Duration = 0.26, Interruptible = false }
+		end
+		if activeTask and activeTask.LockMove then
+			local hum, root = getHumanoidAndRoot()
+			lockMovement(hum, root)
 		end
 	end
 
@@ -456,6 +522,7 @@ return function(hud)
 	end
 
 	local function exitFirstPerson()
+		unlockMovement()
 		if not isFirstPerson and vm.Parent == nil then return end
 		isFirstPerson = false
 		stopInteraction(false)
@@ -617,6 +684,9 @@ return function(hud)
 			if elapsed >= activeTask.Duration then
 				stopInteraction(true)
 			else
+				if activeTask.LockMove then
+					lockMovement(hum, root)
+				end
 				local lp = activeTask.LeftTarget and resolveTargetPos(activeTask.LeftTarget, camPos)
 				local rp = activeTask.RightTarget and resolveTargetPos(activeTask.RightTarget, camPos)
 				local tooFar = (lp and (lp - camPos).Magnitude > ABORT_DISTANCE) or (rp and (rp - camPos).Magnitude > ABORT_DISTANCE)
@@ -641,14 +711,14 @@ return function(hud)
 		leftCurl += (targetLCurl - leftCurl) * blendRate
 		rightCurl += (targetRCurl - rightCurl) * blendRate
 
-		-- Compact peripheral resting wrist frames (tighter on touch screens to clear thumbstick & SNAP button).
+		-- Compact peripheral resting wrist frames for fuller hands (clear of center viewfinder, thumbstick & SNAP button).
 		local touch = UserInputService.TouchEnabled
 		local leftRestBase = if touch
-			then CF(-0.82, -0.84, -1.10) * A(math.rad(-2), math.rad(10), math.rad(4))
-			else CF(-0.92, -0.78, -1.16) * A(math.rad(-2), math.rad(10), math.rad(4))
+			then CF(-1.02, -0.96, -1.18) * A(math.rad(-2), math.rad(10), math.rad(4))
+			else CF(-1.12, -0.90, -1.26) * A(math.rad(-2), math.rad(10), math.rad(4))
 		local rightRestBase = if touch
-			then CF(0.80, -0.88, -1.12) * A(math.rad(-2), math.rad(-12), math.rad(-4))
-			else CF(0.92, -0.82, -1.20) * A(math.rad(-2), math.rad(-12), math.rad(-4))
+			then CF(1.00, -1.00, -1.20) * A(math.rad(-2), math.rad(-12), math.rad(-4))
+			else CF(1.12, -0.94, -1.30) * A(math.rad(-2), math.rad(-12), math.rad(-4))
 
 		local swayL = CF(smoothSway.X + bobX, smoothSway.Y + breathY - bobY * 0.5, 0)
 		local swayR = CF(smoothSway.X + bobX * 0.9, smoothSway.Y + breathY * 0.9 - bobY * 0.5, 0)
@@ -670,10 +740,10 @@ return function(hud)
 		end
 
 		-- Virtual shoulders anchored smoothly behind/below camera, with elbows naturally pointing downward & outward.
-		local leftShoulder = (camCF * CF(-0.78, -0.68, 0.32)).Position
-		local rightShoulder = (camCF * CF(0.78, -0.68, 0.32)).Position
-		local leftPole = (-camCF.UpVector * 1.0 - camCF.RightVector * 0.65).Unit
-		local rightPole = (-camCF.UpVector * 1.0 + camCF.RightVector * 0.65).Unit
+		local leftShoulder = (camCF * CF(-1.05, -0.88, 0.42)).Position
+		local rightShoulder = (camCF * CF(1.05, -0.88, 0.42)).Position
+		local leftPole = (-camCF.UpVector * 1.0 - camCF.RightVector * 0.7).Unit
+		local rightPole = (-camCF.UpVector * 1.0 + camCF.RightVector * 0.7).Unit
 
 		local leftPropBase = poseArm(leftRig, leftShoulder, leftWristCF, leftPole, leftCurl, leftBlend)
 		poseArm(rightRig, rightShoulder, rightWristCF, rightPole, rightCurl, rightBlend)
