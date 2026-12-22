@@ -120,6 +120,7 @@ local groupSign = assert(groupStand:FindFirstChild("Sign"), "[HP35.1] Missing Gr
 local groupTitle = assert(groupSign:FindFirstChild("Title"), "[HP35.1] Missing Group.Sign.Title")
 assert(string.find(groupTitle.Text, "\n", 1, true) ~= nil, "[HP35.1] Group sign missing real newline")
 assert(string.find(groupTitle.Text, "\\n", 1, true) == nil, "[HP35.1] Group sign contains literal \\n")
+assert(tempWorld:FindFirstChild("Pilaster", true) ~= nil, "[HP35.1] Lobby missing explicit grand Pilaster")
 tempWorld:Destroy()
 
 -- 2. MaterialVariants.Init() and Slots coverage (7 base + 8 themes x 7 roles >= 63).
@@ -174,6 +175,7 @@ local MILLWORK_NAMES = {
 	Baseboard = true,
 	BaseboardCap = true,
 	Wainscot = true,
+	WainscotRail = true,
 	WainscotStile = true,
 	ChairRail = true,
 	Cornice = true,
@@ -193,7 +195,7 @@ local REQUIRED_MILLWORK = {
 	"Wainscot",
 	"ChairRail",
 	"Cornice",
-	"Pilaster",
+	"WainscotRail",
 	"CeilingBeam",
 	"DoorCasing",
 }
@@ -253,24 +255,15 @@ do
 		tm:Destroy()
 	end
 
-	-- 2. Corridor corners: standard corridor walls (Cell:* and NOT Atrium) have ZERO Pilaster parts.
+	-- 2. Corridor corners: ALL hotel cells (Cell:*, including Atrium) have ZERO Pilaster parts.
 	local checkedCorridorModel = false
 	for seed = 1, 5 do
-		local plan = locationBuilder.Plan(linenLoc, seed)
-		local atriumTags = {}
-		for level = 1, 2 do
-			for _, cell in plan.Cells[level] do
-				if cell.IsAtrium then
-					atriumTags["Cell:" .. level .. ":" .. cell.Key] = true
-				end
-			end
-		end
 		local m = locationBuilder.Generate(linenLoc, seed)
 		for _, desc in m:GetDescendants() do
 			if desc:IsA("BasePart") and desc.Name == "Pilaster" then
 				local tag = desc:GetAttribute("SegmentTag")
-				if typeof(tag) == "string" and string.sub(tag, 1, 5) == "Cell:" and not atriumTags[tag] then
-					error(string.format("[HP35.2] Non-Atrium corridor cell %s (seed=%d) must not have Pilaster: %s", tag, seed, desc:GetFullName()))
+				if typeof(tag) == "string" and string.sub(tag, 1, 5) == "Cell:" then
+					error(string.format("[HP35.2] Hotel cell %s (seed=%d) must not have Pilaster: %s", tag, seed, desc:GetFullName()))
 				end
 			end
 		end

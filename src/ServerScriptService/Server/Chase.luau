@@ -58,7 +58,7 @@ function Chase.Start(player, room, caught)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if not root then return end
 		local now = os.clock()
-		if room.OfferUntil or now < (room.StunnedUntil or 0) then return end
+		if room.OfferUntil or now < (room.StunnedUntil or 0) or player:GetAttribute("AdminGod") == true then return end
 		local pos = target:GetPivot().Position
 		local goal = ground(root.Position,0,9)
 		if not goal then return end

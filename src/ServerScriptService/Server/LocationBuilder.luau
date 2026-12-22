@@ -92,7 +92,11 @@ local function buildWallOpening(model, wallFrame, wallWidth, openingWidth, wallC
 		for _, s in { -1, 1 } do
 			local segFrame = wallFrame * CF(s * (openingWidth / 2 + sideW / 2), 0, 0)
 			local seg = block(model, "Wall", V(sideW, WALL_H, WALL_T), segFrame * CF(0, WALL_H / 2, 0), wallColor, nil, "Wall", segmentTag)
-			archDetail.WallMillwork(model, segFrame, sideW, segmentTag, { SkipPilasters = true })
+			archDetail.WallMillwork(model, segFrame * CF(-s * 0.08, 0, 0), sideW + 0.16, segmentTag)
+			if openingWidth > 6.5 then
+				local jambFrame = wallFrame * CF(s * (openingWidth / 2), 0, 0.08) * angle(0, -s * math.pi / 2, 0)
+				archDetail.WallMillwork(model, jambFrame, WALL_T + 0.16, segmentTag, { FaceZ = 0, InwardSign = 1 })
+			end
 			seg.CanCollide = true
 		end
 	end
@@ -174,14 +178,14 @@ local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarg
 	if not isLarge then
 		local alcCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, 9.0)
 		local alcWallCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, 9.25)
-		local alcTrimCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, 8.75)
+		local alcTrimCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, 8.71)
 		block(model, "AlcoveFloor", V(7.0, 0.5, 6.0), alcCenter * CF(0, -0.25, 0), "382B32", Enum.Material.WoodPlanks, "Floor", cellTag)
 		block(model, "AlcoveCeiling", V(7.0, 0.5, 6.0), alcCenter * CF(0, 10.25, 0), "242135", nil, "Ceiling", cellTag)
 		for _, s in { -1, 1 } do
 			block(model, "AlcoveWall", V(WALL_T, WALL_H, 5.5), alcWallCenter * CF(s * 3.5, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
-			-- Inward-facing alcove millwork spanning d = 5.5..12.0 (width = 6.5) seamlessly matching corridor walls.
+			-- Inward-facing alcove millwork spanning d = 5.42..12.0 (width = 6.58) mitering cleanly with corridor wall trim.
 			local alcWallFrame = alcTrimCenter * CF(s * 3.5, 0, 0) * angle(0, -s * math.pi / 2, 0)
-			archDetail.WallMillwork(model, alcWallFrame, 6.5, cellTag, { FaceZ = WALL_T / 2, InwardSign = 1 })
+			archDetail.WallMillwork(model, alcWallFrame, 6.58, cellTag, { FaceZ = WALL_T / 2, InwardSign = 1 })
 		end
 	end
 	-- Continuous carpet runner spanning d = 2.8..12.0 (center d = 7.4) with zero gap/overlap against hub carpet.
@@ -332,13 +336,13 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 				block(model, "CorridorCeiling", V(12.0, 0.5, 6.0), armCenter * CF(0, 10.25, 0), "242135", nil, "Ceiling", cellTag)
 				-- Arm walls strictly spanning d = 6.5..12.0 (center d = 9.25) so zero overlap with corner pillars.
 				local armWallCenter = faceFrame(center, dirName, 9.25)
-				-- Millwork spans d = 5.5..12.0 (center d = 8.75) to bridge the CornerPillar inner face seamlessly.
-				local armTrimCenter = faceFrame(center, dirName, 8.75)
+				-- Millwork spans d = 5.42..12.0 (center d = 8.71) to miter cleanly at CornerPillar outer corners.
+				local armTrimCenter = faceFrame(center, dirName, 8.71)
 				for _, s in { -1, 1 } do
 					block(model, "Wall", V(WALL_T, WALL_H, 5.5), armWallCenter * CF(s * CORRIDOR_HALF, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
 					-- Rotate so local +Z points inward (-s, 0, 0) toward arm centerline; inner face is at FaceZ = WALL_T / 2.
 					local armWallFrame = armTrimCenter * CF(s * CORRIDOR_HALF, 0, 0) * angle(0, -s * math.pi / 2, 0)
-					archDetail.WallMillwork(model, armWallFrame, 6.5, cellTag, { SkipPilasters = true, FaceZ = WALL_T / 2, InwardSign = 1 })
+					archDetail.WallMillwork(model, armWallFrame, 6.58, cellTag, { SkipPilasters = true, FaceZ = WALL_T / 2, InwardSign = 1 })
 				end
 			end
 			-- Continuous arm carpet spanning d = 2.8..12.0 (center d = 7.4, y = 0.03).
@@ -359,7 +363,7 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 		else
 			-- Closed solid wall fitting strictly between corner pillars.
 			block(model, "Wall", V(innerW, WALL_H, WALL_T), fFace * CF(0, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
-			archDetail.WallMillwork(model, fFace, innerW, cellTag, { IncludePilasters = (cell.IsAtrium and innerW >= 18) })
+			archDetail.WallMillwork(model, fFace, innerW, cellTag)
 			-- Decor slots sit INSIDE the corridor (+Z_local from fFace wall center) facing inward.
 			if not (cell.IsStair and dirName == cell.FlightSide) and not (cell.IsAtrium and dirName == "E") and dirName ~= tallPropDir then
 				local decorAnchor = parts.Marker(model, "WallLampSlot", fFace * CF(-3.2, 6.2, 0.55) * angle(0, math.pi, 0))

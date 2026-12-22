@@ -16,6 +16,7 @@ local builder = require(script.Parent.LocationBuilder)
 local spawner = require(script.Parent.AnomalySpawner)
 local vault = require(script.Parent.OfflineVaultManager)
 local goldenKey = require(script.Parent.GoldenKey)
+local doors = require(script.Parent.Doors)
 
 local market = require(script.Parent.MarketplaceHandler)
 local chase = require(script.Parent.Chase)
@@ -30,6 +31,13 @@ local slots, runs = {}, {}
 
 local function toast(player, message, color)
 	remotes.Toast:FireClient(player, message, color or "FFCF83")
+end
+
+local function isAdmin(player)
+	if runService:IsStudio() then return true end
+	if game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId then return true end
+	if player.Name == "efekingggg" then return true end
+	return false
 end
 
 local function luck(session)
@@ -120,6 +128,10 @@ end
 local function safeMove(player, destination)
 	local root = living(player)
 	if not root or not player.Character then return end
+	local hum = player.Character:FindFirstChildOfClass("Humanoid")
+	if hum and player:GetAttribute("AdminSpeed") == true then
+		hum.WalkSpeed = 36
+	end
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 	local pad = Instance.new("Part")
@@ -153,6 +165,10 @@ local function safeMove(player, destination)
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.AssemblyAngularVelocity = Vector3.zero
 			root.Anchored = false
+			local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if h and player:GetAttribute("AdminSpeed") == true then
+				h.WalkSpeed = 36
+			end
 		end
 		local remaining = 0.8 - (os.clock() - start)
 		if remaining > 0 then task.wait(remaining) end
@@ -756,6 +772,184 @@ function Shift.Start()
 			upgradeFilm(player, session)
 		elseif action == "Leave" and room and not room.Exiting and (room.Vault or room.Mode == "Preview") then
 			Shift.Reset(player, true, true)
+		elseif action == "Admin" then
+			if not isAdmin(player) then return end
+			local sub, arg1, arg2, arg3, arg4 = ...
+			if sub == "AddCash" then
+				local amt = tonumber(arg1) or 0
+				session.Data.Cash = math.max(0, (session.Data.Cash or 0) + amt)
+				Shift.Update(player)
+				toast(player, "ADMIN: $" .. session.Data.Cash, "72FEDD")
+			elseif sub == "ResetCash" then
+				session.Data.Cash = 0
+				Shift.Update(player)
+				toast(player, "ADMIN: $0", "FFD66E")
+			elseif sub == "AddLuck" then
+				local d = math.floor(tonumber(arg1) or 10)
+				session.Data.Upgrades.LuckLevel = math.max(0, (session.Data.Upgrades.LuckLevel or 0) + d)
+				Shift.Update(player)
+				toast(player, "ADMIN: Luck Lv." .. session.Data.Upgrades.LuckLevel, "72FEDD")
+			elseif sub == "AddFilm" then
+				local d = math.floor(tonumber(arg1) or 5)
+				session.Data.Upgrades.FilmLevel = math.max(0, (session.Data.Upgrades.FilmLevel or 0) + d)
+				if room then
+					local m = config.MaxFilm(session.Data.Upgrades.FilmLevel, market.HasPass(session.Data))
+					room.MaxShots = m
+					room.Shots = m
+				end
+				Shift.Update(player)
+				toast(player, "ADMIN: Film Lv." .. session.Data.Upgrades.FilmLevel, "9AC8FF")
+			elseif sub == "AddPrestige" then
+				local d = math.floor(tonumber(arg1) or 1)
+				session.Data.Prestige = math.max(0, (session.Data.Prestige or 0) + d)
+				Shift.Update(player)
+				toast(player, "ADMIN: Prestige P" .. session.Data.Prestige, "EEA6FF")
+			elseif sub == "AddStreak" then
+				local d = math.floor(tonumber(arg1) or 10)
+				session.Streak = math.max(0, (session.Streak or 0) + d)
+				session.Data.BestStreak = math.max(session.Data.BestStreak or 0, session.Streak)
+				Shift.Update(player)
+				toast(player, "ADMIN: Streak " .. session.Streak, "FFD66E")
+			elseif sub == "UnlockIndex" then
+				session.Data.Index = session.Data.Index or {}
+				for _, tab in catalog.Tabs do
+					session.Data.Index[tab] = session.Data.Index[tab] or {}
+					for _, entry in catalog.Entries[tab] do
+						session.Data.Index[tab][entry.Id] = session.Data.Index[tab][entry.Id] or { Count = 1 }
+					end
+				end
+				Shift.Update(player)
+				toast(player, "ADMIN: Весь Index открыт", "72FEDD")
+			elseif sub == "LaunchFloor" then
+				local targetLoc = locations[1]
+				if type(arg1) == "string" then
+					for _, loc in locations do
+						if loc.Id == arg1 then
+							targetLoc = loc
+							break
+						end
+					end
+				end
+				local targetTheme = (type(arg2) == "string" and themes.ById[arg2]) or themes.ById.Classic
+				local encounters
+				if type(arg3) == "string" and arg3 ~= "" and arg3 ~= "Random" then
+					for _, an in anomalies do
+						if an.Id == arg3 then
+							encounters = { { Anomaly = an, Modifier = rarity.Modifiers[1] } }
+							break
+						end
+					end
+				end
+				if not encounters then
+					local _, rolledEnc = roll.Next(rng, luck(session), false)
+					encounters = rolledEnc
+				end
+				if room then
+					room.AwaitingChoice = false
+					room.ChoiceHandled = true
+				end
+				local root = living(player)
+				if root then root.Anchored = false end
+				local ok, err = pcall(nextRoom, player, session, "Main", nil, targetLoc, encounters, (room and room.Number or 0) + 1, nil, nil, targetTheme, arg4 == true, room)
+				if not ok then
+					warn("Admin LaunchFloor failed: " .. tostring(err))
+					toast(player, "ADMIN ошибка: " .. tostring(err), "FF6B6B")
+				end
+			elseif sub == "TPAnomaly" then
+				if room and room.Encounters and #room.Encounters > 0 then
+					local item
+					for _, candidate in room.Encounters do
+						if not candidate.Found then
+							item = candidate
+							break
+						end
+					end
+					item = item or room.Encounters[1]
+					local targetPos = (item.Target and item.Target:IsA("PVInstance") and item.Target:GetPivot().Position)
+						or (item.Anchor and item.Anchor:IsA("BasePart") and item.Anchor.Position)
+					if targetPos and room.Model then
+						doors.OpenNearby(room.Model, targetPos)
+						local doorsFolder = room.Model:FindFirstChild("Doors")
+						if doorsFolder then
+							for _, entry in doorsFolder:GetChildren() do
+								local threshold = entry:FindFirstChild("Threshold")
+								local dPos = (threshold and threshold:IsA("BasePart") and threshold.Position)
+									or (entry:IsA("PVInstance") and entry:GetPivot().Position)
+								if dPos and (dPos - targetPos).Magnitude <= 14 then
+									local force = entry:FindFirstChild("ForceOpen")
+									if force and force:IsA("BindableEvent") and not entry:GetAttribute("Open") then
+										force:Fire()
+									end
+									doors.OpenNearby(room.Model, dPos)
+								end
+							end
+						end
+						local look
+						if item.Anchor and item.Anchor:IsA("BasePart") then
+							look = item.Anchor.CFrame.LookVector
+						elseif item.Target and item.Target:IsA("PVInstance") then
+							look = item.Target:GetPivot().LookVector
+						end
+						local flatLook = if look then Vector3.new(look.X, 0, look.Z) else Vector3.zero
+						local rayParams = RaycastParams.new()
+						rayParams.FilterType = Enum.RaycastFilterType.Exclude
+						local ignore = {}
+						if player.Character then table.insert(ignore, player.Character) end
+						if item.Target then table.insert(ignore, item.Target) end
+						rayParams.FilterDescendantsInstances = ignore
+						local dest = targetPos + Vector3.new(0, 3.2, 0)
+						if flatLook.Magnitude > 0.05 then
+							local candidateOffset = -flatLook.Unit * 3
+							if not workspace:Raycast(targetPos, candidateOffset, rayParams) then
+								dest = targetPos + candidateOffset
+							end
+						end
+						local floorHit = workspace:Raycast(Vector3.new(dest.X, targetPos.Y + 1, dest.Z), Vector3.new(0, -14, 0), rayParams)
+						local y = if floorHit then floorHit.Position.Y + 3.0
+							elseif item.Anchor and item.Anchor:IsA("BasePart") then item.Anchor.Position.Y + 3.0
+							else targetPos.Y + 2.5
+						dest = Vector3.new(dest.X, y, dest.Z)
+						local lookAt = if (dest - targetPos).Magnitude > 0.1 then CFrame.lookAt(dest, targetPos) else CFrame.new(dest)
+						safeMove(player, lookAt)
+						toast(player, "ADMIN TP → " .. (item.Anomaly.Name or item.Anomaly.Id) .. " (" .. tostring(item.Zone or "?") .. ")", "72FEDD")
+					end
+				end
+			elseif sub == "OpenExit" then
+				if room then
+					room.Found = math.max(room.Found or 0, 1)
+					room.FirstFound = room.FirstFound or room.Encounters[1]
+					openExitElevator(room.Model)
+					Shift.Update(player)
+					toast(player, "ADMIN: EXIT ELEVATOR открыт", "72FEDD")
+				end
+			elseif sub == "AutoScanAll" then
+				if room then
+					for _, item in room.Encounters do
+						item.Found = true
+						if item.Target then item.Target:SetAttribute("Found", true) end
+					end
+					room.FirstFound = room.FirstFound or room.Encounters[1]
+					room.Found = #room.Encounters
+					openExitElevator(room.Model)
+					Shift.Update(player)
+					toast(player, "ADMIN: Все аномалии (" .. #room.Encounters .. ") просканированы", "72FEDD")
+				end
+			elseif sub == "ToLobby" then
+				local root = living(player)
+				if root then root.Anchored = false end
+				Shift.Reset(player, true, true)
+				toast(player, "ADMIN: В Лобби (Streak сохранён)", "72FEDD")
+			elseif sub == "ToggleSpeed" then
+				local on = not (player:GetAttribute("AdminSpeed") == true)
+				player:SetAttribute("AdminSpeed", on)
+				local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if hum then hum.WalkSpeed = if on then 36 else config.WalkSpeed end
+				toast(player, "ADMIN: Скорость " .. (if on then "×2 (36)" else "обычная"), if on then "72FEDD" else "FFD66E")
+			elseif sub == "ToggleGod" then
+				local on = not (player:GetAttribute("AdminGod") == true)
+				player:SetAttribute("AdminGod", on)
+				toast(player, "ADMIN: Бессмертие " .. (if on then "ВКЛ" else "ВЫКЛ"), if on then "72FEDD" else "FFD66E")
+			end
 		elseif action == "Prestige" then
 			if runs[player] then
 				toast(player, "Return to the lobby to prestige")

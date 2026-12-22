@@ -195,13 +195,13 @@ local function buildCeilingDecor(parent, cf, theme)
 	if id == "Classic" then
 		-- Vintage hotel brass & frosted milk-glass ceiling drum (ceiling bottom at y_local = +0.45).
 		decorPart(parent, "BrassCanopy", V(0.85, 0.10, 0.85), cf * CF(0, 0.40, 0), "BD9765", Enum.Material.Metal)
-		decorPart(parent, "BrassStem", V(0.18, 0.35, 0.18), cf * CF(0, 0.20, 0), "BD9765", Enum.Material.Metal)
-		decorPart(parent, "ClassicLampRim", V(2.2, 0.20, 0.14), cf * CF(0, -0.05, 1.03), "C9A15A", Enum.Material.Metal)
-		decorPart(parent, "ClassicLampBand", V(2.2, 0.20, 0.14), cf * CF(0, -0.05, -1.03), "C9A15A", Enum.Material.Metal)
-		decorPart(parent, "ClassicLampBand", V(0.14, 0.20, 1.92), cf * CF(1.03, -0.05, 0), "C9A15A", Enum.Material.Metal)
-		decorPart(parent, "ClassicLampBand", V(0.14, 0.20, 1.92), cf * CF(-1.03, -0.05, 0), "C9A15A", Enum.Material.Metal)
-		local drum = decorPart(parent, "GlassDrum", V(0.42, 1.9, 1.9), cf * CF(0, -0.05, 0) * angle(0, 0, math.pi / 2), "F2DFBA", Enum.Material.Glass, 0.12)
+		decorPart(parent, "BrassStem", V(0.18, 0.28, 0.18), cf * CF(0, 0.26, 0), "BD9765", Enum.Material.Metal)
+		local rim = decorPart(parent, "ClassicLampRim", V(0.14, 2.24, 2.24), cf * CF(0, 0.14, 0) * angle(0, 0, math.pi / 2), "C9A15A", Enum.Material.Metal)
+		rim.Shape = Enum.PartType.Cylinder
+		local drum = decorPart(parent, "GlassDrum", V(0.38, 1.96, 1.96), cf * CF(0, -0.06, 0) * angle(0, 0, math.pi / 2), "F2DFBA", Enum.Material.Glass, 0.12)
 		drum.Shape = Enum.PartType.Cylinder
+		local finial = decorPart(parent, "ClassicLampFinial", V(0.08, 0.34, 0.34), cf * CF(0, -0.27, 0) * angle(0, 0, math.pi / 2), "C9A15A", Enum.Material.Metal)
+		finial.Shape = Enum.PartType.Cylinder
 		local light = parts.Light(drum, 18, 0.85)
 		light.Color = Color3.fromHex("FFE0B2")
 	elseif id == "Golden" then
