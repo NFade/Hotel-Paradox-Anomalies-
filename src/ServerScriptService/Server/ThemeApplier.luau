@@ -1,5 +1,6 @@
 local replicatedStorage = game:GetService("ReplicatedStorage")
 local parts = require(script.Parent.Parts)
+local materialVariants = require(script.Parent.MaterialVariants)
 local V, CF, angle = Vector3.new, CFrame.new, CFrame.Angles
 local ThemeApplier = {}
 
@@ -51,9 +52,9 @@ local function inferRole(part)
 		return "Ceiling"
 	elseif name == "Carpet" or name == "Rug" or name == "DiningRunner" or name == "AlcoveCarpet" or name == "StairRunner" then
 		return "Carpet"
-	elseif name == "Trim" or name == "CarpetSeam" or name == "DoorFrame" or name == "Handrail" or name == "RugBorder" or name == "StairRod" or name == "Baluster" then
+	elseif name == "Trim" or name == "CarpetSeam" or name == "DoorFrame" or name == "Handrail" or name == "RugBorder" or name == "StairRod" or name == "Baluster" or name == "BaseboardCap" or name == "ChairRail" or name == "CorniceFillet" or name == "BeamBracket" or name == "PilasterCap" or name == "CasingRosette" or name == "PedimentBar" then
 		return "Trim"
-	elseif name == "Headboard" or name == "Bed" or name == "Nightstand" or name == "Desk" or name == "Leg" or name == "ConciergeDesk" or name == "CoffeeTable" or name == "Armrest" or name == "WardrobeSide" or name == "WardrobeShelf" or name == "WardrobeBack" or name == "Tread" or name == "Riser" or name == "Stringer" or name == "Newel" then
+	elseif name == "Headboard" or name == "Bed" or name == "Nightstand" or name == "Desk" or name == "Leg" or name == "ConciergeDesk" or name == "CoffeeTable" or name == "Armrest" or name == "WardrobeSide" or name == "WardrobeShelf" or name == "WardrobeBack" or name == "Tread" or name == "Riser" or name == "Stringer" or name == "Newel" or name == "Baseboard" or name == "Wainscot" or name == "WainscotStile" or name == "Cornice" or name == "CeilingBeam" or name == "Pilaster" or name == "PilasterBase" or name == "DoorCasing" or name == "PlinthBlock" then
 		return "Wood"
 	elseif name == "Panel" then
 		return "Door"
@@ -61,17 +62,22 @@ local function inferRole(part)
 	return nil
 end
 
-local function applySurface(part, surface)
-	if not surface then return end
-	local hasMap = surface.ColorMap ~= "" or surface.NormalMap ~= "" or surface.RoughnessMap ~= "" or surface.MetalnessMap ~= ""
-	if not hasMap then return end
-	local sa = part:FindFirstChildOfClass("SurfaceAppearance") or Instance.new("SurfaceAppearance")
-	sa.Name = "ThemePBR"
-	if surface.ColorMap ~= "" then sa.ColorMap = surface.ColorMap end
-	if surface.NormalMap ~= "" then sa.NormalMap = surface.NormalMap end
-	if surface.RoughnessMap ~= "" then sa.RoughnessMap = surface.RoughnessMap end
-	if surface.MetalnessMap ~= "" then sa.MetalnessMap = surface.MetalnessMap end
-	sa.Parent = part
+local function applySurface(part, spec)
+	if not spec then return end
+	materialVariants.Apply(part, spec.Variant)
+	if part:IsA("MeshPart") then
+		local surface = spec.Surface
+		if not surface then return end
+		local hasMap = surface.ColorMap ~= "" or surface.NormalMap ~= "" or surface.RoughnessMap ~= "" or surface.MetalnessMap ~= ""
+		if not hasMap then return end
+		local sa = part:FindFirstChildOfClass("SurfaceAppearance") or Instance.new("SurfaceAppearance")
+		sa.Name = "ThemePBR"
+		if surface.ColorMap ~= "" then sa.ColorMap = surface.ColorMap end
+		if surface.NormalMap ~= "" then sa.NormalMap = surface.NormalMap end
+		if surface.RoughnessMap ~= "" then sa.RoughnessMap = surface.RoughnessMap end
+		if surface.MetalnessMap ~= "" then sa.MetalnessMap = surface.MetalnessMap end
+		sa.Parent = part
+	end
 end
 
 local function tryCustomAsset(themeId, propType, parent, cf)
@@ -304,7 +310,7 @@ function ThemeApplier.Apply(roomModel, theme)
 			if spec then
 				desc.Material = spec.Material
 				desc.Color = Color3.fromHex(spec.Color)
-				applySurface(desc, spec.Surface)
+				applySurface(desc, spec)
 				if role == "Floor" and theme.Id == "Frost" then
 					desc.CustomPhysicalProperties = FROST_FLOOR_PHYSICS
 				end

@@ -3,6 +3,7 @@ local config = require(game:GetService("ReplicatedStorage").Shared.Configs.Upgra
 local dataManager = require(script.Parent.DataManager)
 local shift = require(script.Parent.ShiftManager)
 require(script.Parent.LightingSetup)()
+require(script.Parent.MaterialVariants).Init()
 local arrival = shift.Start()
 local joined = {}
 

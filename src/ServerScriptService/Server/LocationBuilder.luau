@@ -7,6 +7,7 @@ local themeApplier = require(script.Parent.ThemeApplier)
 local stairBuilder = require(script.Parent.StairBuilder)
 local corridorProps = require(script.Parent.CorridorProps)
 local interactiveProps = require(script.Parent.InteractiveProps)
+local archDetail = require(script.Parent.ArchDetail)
 local V, CF, angle = Vector3.new, CFrame.new, CFrame.Angles
 local brass = "BD9765"
 local neon = Enum.Material.Neon
@@ -85,20 +86,13 @@ local function addBoundaryLink(parent, frame, fromZ, toZ)
 	link.Parent = p
 end
 
--- Wall inner face is at local +Z = WALL_T / 2 (= 0.5). Trim is 0.08 thick, centered at d_inner - 0.02 (z_local = +0.52).
-local function wallTrim(model, wallFrame, width, segmentTag)
-	for _, y in { 0.6, 8.8 } do
-		block(model, "Trim", V(width, 0.2, TRIM_T), wallFrame * CF(0, y, WALL_T / 2 + TRIM_PROUD), brass, Enum.Material.Metal, "Trim", segmentTag)
-	end
-end
-
 local function buildWallOpening(model, wallFrame, wallWidth, openingWidth, wallColor, segmentTag)
 	local sideW = (wallWidth - openingWidth) / 2
 	if sideW > 0.05 then
 		for _, s in { -1, 1 } do
 			local segFrame = wallFrame * CF(s * (openingWidth / 2 + sideW / 2), 0, 0)
 			local seg = block(model, "Wall", V(sideW, WALL_H, WALL_T), segFrame * CF(0, WALL_H / 2, 0), wallColor, nil, "Wall", segmentTag)
-			wallTrim(model, segFrame, sideW, segmentTag)
+			archDetail.WallMillwork(model, segFrame, sideW, segmentTag, { SkipPilasters = true })
 			seg.CanCollide = true
 		end
 	end
@@ -156,7 +150,15 @@ local function buildExitWall(model, center, exitDir, wallColor, segmentTag)
 	-- Surrounding wall segments strictly fitted between corner pillars (±5.5) with zero overlap/Z-fighting.
 	for _, s in { -1, 1 } do
 		local flankW = 5.5 - 2.78
-		block(model, "Wall", V(flankW, WALL_H, WALL_T), ef * CF(s * (2.78 + flankW / 2), WALL_H / 2, doorCenterZ), wallColor, nil, "Wall", segmentTag)
+		local flankX = s * (2.78 + flankW / 2)
+		block(model, "Wall", V(flankW, WALL_H, WALL_T), ef * CF(flankX, WALL_H / 2, doorCenterZ), wallColor, nil, "Wall", segmentTag)
+		-- ef inner face is at z_local = 0 with corridor direction along -Z_local.
+		archDetail.WallMillwork(model, ef * CF(flankX, 0, 0), flankW, segmentTag, {
+			SkipPilasters = true,
+			SkipWainscot = true,
+			FaceZ = 0,
+			InwardSign = -1,
+		})
 	end
 	block(model, "Wall", V(5.56, WALL_H - 8.08, WALL_T), ef * CF(0, 8.08 + (WALL_H - 8.08) / 2, doorCenterZ), wallColor, nil, "Wall", segmentTag)
 	-- Upper brass trim on corridor face (d = 5.48, proud by 0.02, matching full 11.0 width).
@@ -198,6 +200,7 @@ local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarg
 		table.insert(frontWalls, fw)
 		block(model, "DoorFrame", V(0.25, 7.9, 1.1), fOut * CF(s * 2.35, 3.95, 0), brass, Enum.Material.Metal, "Trim", roomTag)
 	end
+	archDetail.DoorCasing(model, fOut, 4.7, 7.9, roomTag, isBiome)
 	local label = block(model, "BranchPlaque", V(5.2, 1.15, 0.22), fOut * CF(0, 8.85, -0.62), "231C31")
 	parts.Label(label, roomSpec.Label, "FFE8BB")
 	local door = doors.Build(model.Doors, fOut, roomSpec.Id, roomSpec.Label)
@@ -263,6 +266,7 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 		lamp:SetAttribute("SegmentTag", cellTag)
 		tagProp(lamp, "CeilingDecor")
 		parts.Light(lamp, if isLarge then 22 else 16, if isLarge then 0.95 else 0.65)
+		archDetail.CeilingBeams(model, center, innerW, innerW, cellTag)
 	end
 
 	-- Place compact wall-tucked corridor prop first so tall props skip overlapping wall paintings.
@@ -295,9 +299,9 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 				local armWallCenter = faceFrame(center, dirName, 9.25)
 				for _, s in { -1, 1 } do
 					block(model, "Wall", V(WALL_T, WALL_H, 5.5), armWallCenter * CF(s * CORRIDOR_HALF, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
-					for _, y in { 0.6, 8.8 } do
-						block(model, "Trim", V(TRIM_T, 0.2, 5.5), armWallCenter * CF(s * (CORRIDOR_HALF - WALL_T / 2 - TRIM_PROUD), y, 0), brass, Enum.Material.Metal, "Trim", cellTag)
-					end
+					-- Rotate so local +Z points inward (-s, 0, 0) toward arm centerline; inner face is at FaceZ = WALL_T / 2.
+					local armWallFrame = armWallCenter * CF(s * CORRIDOR_HALF, 0, 0) * angle(0, -s * math.pi / 2, 0)
+					archDetail.WallMillwork(model, armWallFrame, 5.5, cellTag, { SkipPilasters = true, FaceZ = WALL_T / 2, InwardSign = 1 })
 				end
 			end
 			-- Continuous arm carpet spanning d = 2.8..12.0 (center d = 7.4, y = 0.03).
@@ -318,7 +322,7 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 		else
 			-- Closed solid wall fitting strictly between corner pillars.
 			block(model, "Wall", V(innerW, WALL_H, WALL_T), fFace * CF(0, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
-			wallTrim(model, fFace, innerW, cellTag)
+			archDetail.WallMillwork(model, fFace, innerW, cellTag, { SkipPilasters = (dirName == tallPropDir) })
 			-- Decor slots sit INSIDE the corridor (+Z_local from fFace wall center) facing inward.
 			if not (cell.IsStair and dirName == cell.FlightSide) and not (cell.IsAtrium and dirName == "E") and dirName ~= tallPropDir then
 				local decorAnchor = parts.Marker(model, "WallLampSlot", fFace * CF(-3.2, 6.2, 0.55) * angle(0, math.pi, 0))

@@ -39,6 +39,27 @@ local SKIP_NAMES = {
 	CornerDecorSlot = true,
 	PaintingAnchor = true,
 }
+local MILLWORK_NAMES = {
+	Baseboard = true,
+	BaseboardCap = true,
+	Wainscot = true,
+	WainscotStile = true,
+	ChairRail = true,
+	Cornice = true,
+	CorniceFillet = true,
+	Pilaster = true,
+	PilasterBase = true,
+	PilasterCap = true,
+	CeilingBeam = true,
+	BeamBracket = true,
+	DoorCasing = true,
+	PlinthBlock = true,
+	CasingRosette = true,
+	PedimentBar = true,
+}
+for name in MILLWORK_NAMES do
+	SKIP_NAMES[name] = true
+end
 
 local pursuer, wanderingGhost
 for _, entry in require(configs.AnomaliesConfig) do
@@ -274,6 +295,7 @@ local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, see
 	local frontWallsByTag = {}
 	local stairParts = {}
 	local untaggedCount = 0
+	local millworkCount, millworkFails = 0, 0
 
 	for _, desc in model:GetDescendants() do
 		if not desc:IsA("BasePart") then continue end
@@ -286,6 +308,17 @@ local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, see
 				frontWallsByTag[tag] = list
 			end
 			table.insert(list, desc)
+		end
+
+		if MILLWORK_NAMES[desc.Name] then
+			millworkCount += 1
+			if desc.CanCollide or not explicit then
+				millworkFails += 1
+				warn(string.format(
+					"[HP35.1] MILLWORK HYGIENE %s seed=%d | %s (%s) CanCollide=%s explicitTag=%s",
+					loc.Id, seed, desc:GetFullName(), tostring(tag), tostring(desc.CanCollide), tostring(explicit)
+				))
+			end
 		end
 
 		if not isSkipped(model, desc) then
@@ -530,7 +563,7 @@ local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, see
 	end
 
 	model:Destroy()
-	return overlapFails, sealFails, stairFails, untaggedCount, variantFails, exitFails, corridorPropFails
+	return overlapFails, sealFails, stairFails, untaggedCount, variantFails, exitFails, corridorPropFails, millworkCount, millworkFails
 end
 
 local function sortedCountSummary(counts)
@@ -548,13 +581,14 @@ local function runGeometryAudit()
 	local totalModels = 0
 	local totalOverlaps, totalSeal, totalStairs, totalUntagged, totalVariants = 0, 0, 0, 0, 0
 	local totalExits, totalCorridorProps = 0, 0
+	local totalMillwork, totalMillworkFails = 0, 0
 	local seenVariants = { Backrooms = {}, Poolrooms = {} }
 	local seenRoomVariants = {}
 	local seenCorridorProps = {}
 	for _, locId in AUDIT_LOCATION_IDS do
 		local loc = assert(locationsById[locId], "Missing location " .. locId)
 		for _, seed in AUDIT_SEEDS do
-			local ov, sl, st, ut, vf, ex, cp = auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, seenCorridorProps)
+			local ov, sl, st, ut, vf, ex, cp, mw, mwf = auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, seenCorridorProps)
 			totalModels += 1
 			totalOverlaps += ov
 			totalSeal += sl
@@ -563,6 +597,8 @@ local function runGeometryAudit()
 			totalVariants += vf
 			totalExits += ex
 			totalCorridorProps += cp
+			totalMillwork += mw
+			totalMillworkFails += mwf
 			if totalModels % 4 == 0 then task.wait() end
 		end
 	end
@@ -576,8 +612,8 @@ local function runGeometryAudit()
 		table.insert(variantList, kind .. "=" .. table.concat(names, "/"))
 	end
 	print(string.format(
-		"[HP34.5] Geometry Audit: %d models | overlaps=%d frontWallGaps=%d stairClearance=%d variantFails=%d exitFails=%d corridorPropFails=%d untaggedParts=%d | wings: %s",
-		totalModels, totalOverlaps, totalSeal, totalStairs, totalVariants, totalExits, totalCorridorProps, totalUntagged, table.concat(variantList, "; ")
+		"[HP34.5] Geometry Audit: %d models | overlaps=%d frontWallGaps=%d stairClearance=%d variantFails=%d exitFails=%d corridorPropFails=%d millwork=%d millworkFails=%d untaggedParts=%d | wings: %s",
+		totalModels, totalOverlaps, totalSeal, totalStairs, totalVariants, totalExits, totalCorridorProps, totalMillwork, totalMillworkFails, totalUntagged, table.concat(variantList, "; ")
 	))
 	print("[HP34.5] Observed room variants: " .. sortedCountSummary(seenRoomVariants))
 	print("[HP34.5] Observed corridor props: " .. sortedCountSummary(seenCorridorProps))
@@ -588,6 +624,7 @@ local function runGeometryAudit()
 	assert(totalVariants == 0, "[HP34.5] Variant bounds/Poolrooms violations detected: " .. totalVariants)
 	assert(totalExits == 0, "[HP34.5] ExitElevator / legacy exit violations detected: " .. totalExits)
 	assert(totalCorridorProps == 0, "[HP34.5] CorridorProps bounds violations detected: " .. totalCorridorProps)
+	assert(totalMillworkFails == 0, "[HP35.1] Millwork hygiene violations detected: " .. totalMillworkFails)
 	print("[HP34.5] 3D Geometry Audit PASS (" .. totalModels .. " models)")
 end
 

@@ -1,5 +1,6 @@
 local parts = require(script.Parent.Parts)
 local doors = require(script.Parent.Doors)
+local archDetail = require(script.Parent.ArchDetail)
 local V, CF, angle = Vector3.new, CFrame.new, CFrame.Angles
 local wood, metal, neon, fabric, glass, tile =
 	Enum.Material.Wood, Enum.Material.Metal, Enum.Material.Neon,
@@ -325,6 +326,12 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag, varia
 	local zone = "номер " .. id .. " (" .. spec.Label .. ")"
 
 	roomShell(make, w, d, location.Wall, location.Carpet)
+	archDetail.WallMillwork(model, frame * CFrame.lookAt(V(-w * 0.5 + 0.5, 0, d * 0.5), V(-w * 0.5 - 0.5, 0, d * 0.5)), d - 1.0, segmentTag, { FaceZ = 0, InwardSign = 1, SkipPilasters = true })
+	archDetail.WallMillwork(model, frame * CFrame.lookAt(V(w * 0.5 - 0.5, 0, d * 0.5), V(w * 0.5 + 0.5, 0, d * 0.5)), d - 1.0, segmentTag, { FaceZ = 0, InwardSign = 1, SkipPilasters = true })
+	archDetail.WallMillwork(model, frame * CFrame.lookAt(V(0, 0, d - 0.5), V(0, 0, d + 0.5)), w - 1.0, segmentTag, { FaceZ = 0, InwardSign = 1, SkipPilasters = (w < 24) })
+	if chosen == "KingSuite" or chosen == "VIPLounge" then
+		archDetail.CeilingBeams(model, frame * CF(0, 0, d * 0.5), w - 1.0, d - 1.0, segmentTag)
+	end
 	lightSwitch(model, frame, CF(3.2, 4.5, 0.62), roomKey, segmentTag)
 
 	local drawerOffset, tvOffset, deskAnchorOffset, wardrobeAnchorOffset, centerAnchorOffset

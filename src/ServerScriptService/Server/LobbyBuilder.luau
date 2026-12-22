@@ -1,5 +1,7 @@
 local parts = require(script.Parent.Parts)
 local config = require(game:GetService("ReplicatedStorage").Shared.Configs.UpgradesConfig)
+local archDetail = require(script.Parent.ArchDetail)
+local materialVariants = require(script.Parent.MaterialVariants)
 local V, CF, metal = Vector3.new, CFrame.new, Enum.Material.Metal
 local facing = CFrame.Angles(0, math.pi, 0)
 local inward = CFrame.Angles(0, math.pi/2, 0)
@@ -28,13 +30,13 @@ return function(world, interact)
 		end)
 	end
 
-	block("Marble", V(76,1,66), CF(0,-0.5,0), "263148", Enum.Material.Marble)
-	block("Ceiling", V(76,1,66), CF(0,10.5,0), navy)
+	materialVariants.Apply(block("Marble", V(76,1,66), CF(0,-0.5,0), "263148", Enum.Material.Marble), "LobbyMarble")
+	materialVariants.Apply(block("Ceiling", V(76,1,66), CF(0,10.5,0), navy), "HotelPlaster")
 	for _, x in {-38,38} do
-		block("Wall", V(1,10,66), CF(x,5,0), "25203A")
+		materialVariants.Apply(block("Wall", V(1,10,66), CF(x,5,0), "25203A"), "HotelWallpaper")
 	end
 	for _, z in {-33,33} do
-		block("Wall", V(76,10,1), CF(0,5,z), "382339")
+		materialVariants.Apply(block("Wall", V(76,10,1), CF(0,5,z), "382339"), "HotelWallpaper")
 	end
 	for _, x in {-25,0,25} do
 		for _, z in {-20,0,20} do
@@ -42,7 +44,7 @@ return function(world, interact)
 			parts.Light(lamp, 28, 1.05)
 		end
 	end
-	block("Runner", V(13,0.08,54), CF(0,0, -4), "812741", Enum.Material.Fabric)
+	materialVariants.Apply(block("Runner", V(13,0.08,54), CF(0,0, -4), "812741", Enum.Material.Fabric), "HotelCarpet")
 	for _, x in {-6,6} do
 		block("Guide", V(0.13,0.12,53), CF(x,0,-4), "79928B", metal)
 	end
@@ -67,7 +69,7 @@ return function(world, interact)
 	arch(0, "MAIN SHIFT", "01\nENTER", mint, "Main")
 	arch(18, "HARD SHIFT", "🔒 Prestige 1\nMore rares\n+ modifiers", "D694FF", "Hard")
 	-- Reception and the brass key rack frame the left side of the lobby.
-	block("Desk", V(13,3,4), CF(-23,1.5,-23), "5E3141", Enum.Material.Wood)
+	materialVariants.Apply(block("Desk", V(13,3,4), CF(-23,1.5,-23), "5E3141", Enum.Material.Wood), "HotelWainscot")
 	block("Counter", V(14,0.4,4.5), CF(-23,3.2,-23), "EAB375", Enum.Material.Marble)
 	parts.Label(block("Reception", V(11,1.5,0.3), CF(-23,1.5,-20.9)*facing, navy), "R E C E P T I O N", gold)
 	for i = 0,6 do
@@ -121,6 +123,7 @@ return function(world, interact)
 	local group = display("Group", 20, 14, mint)
 	group.Sign.Title.Text = "JOIN GROUP\n+30% LUCK   •   +$500" .. (if config.GroupId <= 0 then "\nСкоро" else "")
 	prompt(group, "Проверить участие", "Group")
+	archDetail.LobbyMillwork(lobby, origin)
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Arrival"
 	spawn.Size = V(8,0.2,5)

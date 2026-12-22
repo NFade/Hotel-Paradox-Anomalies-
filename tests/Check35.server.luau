@@ -105,3 +105,122 @@ assert(boards.Rows("Index", rows, nil)[1].Id == 2 and boards.Rows("Best", rows, 
 local merged = boards.Rows("Index", rows, { { Id = 1, Index = 9 } })
 assert(#merged == 2 and merged[1].Index == 9)
 print("[HP35] BestFind, Index, quests, codes, daily, group and NoAccess PASS")
+
+-- Build 3.5.1 checks
+local lobbyBuilder = require(server.LobbyBuilder)
+local materialVariants = require(server.MaterialVariants)
+local locationBuilder = require(server.LocationBuilder)
+local locationsConfig = require(configs.LocationsConfig)
+
+-- 1. LobbyBuilder Group stand sign uses real newline, never literal "\n".
+local tempWorld = Instance.new("Folder")
+lobbyBuilder(tempWorld, function() end)
+local groupStand = assert(tempWorld:FindFirstChild("Group", true), "[HP35.1] Missing Lobby Group stand")
+local groupSign = assert(groupStand:FindFirstChild("Sign"), "[HP35.1] Missing Group.Sign")
+local groupTitle = assert(groupSign:FindFirstChild("Title"), "[HP35.1] Missing Group.Sign.Title")
+assert(string.find(groupTitle.Text, "\n", 1, true) ~= nil, "[HP35.1] Group sign missing real newline")
+assert(string.find(groupTitle.Text, "\\n", 1, true) == nil, "[HP35.1] Group sign contains literal \\n")
+tempWorld:Destroy()
+
+-- 2. MaterialVariants.Init() and Slots coverage (7 base + 8 themes x 7 roles >= 63).
+materialVariants.Init()
+local slots = materialVariants.Slots
+assert(typeof(slots) == "table" and #slots >= 63, "[HP35.1] Expected >= 63 MaterialVariant slots, got " .. tostring(slots and #slots))
+local seenSlotNames = {}
+local baseRoleCount = 0
+local ROLE_NAMES = { "Floor", "Wall", "Ceiling", "Carpet", "Trim", "Wood", "Door" }
+local themeIds = {}
+for _, theme in themes.List do
+	table.insert(themeIds, theme.Id)
+end
+assert(#themeIds == 8, "[HP35.1] Expected 8 hotel themes, got " .. #themeIds)
+local matchedThemeRole = {}
+for _, slot in slots do
+	assert(typeof(slot.Name) == "string" and slot.Name ~= "", "[HP35.1] MaterialVariant slot missing Name")
+	assert(not seenSlotNames[slot.Name], "[HP35.1] Duplicate MaterialVariant slot Name: " .. slot.Name)
+	seenSlotNames[slot.Name] = true
+	assert(typeof(slot.BaseMaterial) == "EnumItem", "[HP35.1] Slot missing BaseMaterial: " .. slot.Name)
+	assert(typeof(slot.StudsPerTile) == "number" and slot.StudsPerTile > 0, "[HP35.1] Slot invalid StudsPerTile: " .. slot.Name)
+	assert(typeof(slot.ColorMap) == "string", "[HP35.1] Slot missing ColorMap string: " .. slot.Name)
+	assert(typeof(slot.NormalMap) == "string", "[HP35.1] Slot missing NormalMap string: " .. slot.Name)
+	assert(typeof(slot.RoughnessMap) == "string", "[HP35.1] Slot missing RoughnessMap string: " .. slot.Name)
+	assert(typeof(slot.MetalnessMap) == "string", "[HP35.1] Slot missing MetalnessMap string: " .. slot.Name)
+	local matchedTheme
+	for _, tid in themeIds do
+		if string.find(slot.Name, tid, 1, true) then
+			matchedTheme = tid
+			break
+		end
+	end
+	if matchedTheme then
+		for _, role in ROLE_NAMES do
+			if string.find(slot.Name, role, 1, true) then
+				matchedThemeRole[matchedTheme .. ":" .. role] = true
+			end
+		end
+	else
+		baseRoleCount += 1
+	end
+end
+assert(baseRoleCount >= 7, "[HP35.1] Expected >= 7 base MaterialVariant slots, got " .. baseRoleCount)
+for _, tid in themeIds do
+	for _, role in ROLE_NAMES do
+		assert(matchedThemeRole[tid .. ":" .. role], "[HP35.1] Missing MaterialVariant slot for " .. tid .. " / " .. role)
+	end
+end
+
+-- 3. Hotel_Uncommon_Linen (seeds 1..10) millwork emission & hygiene.
+local MILLWORK_NAMES = {
+	Baseboard = true,
+	BaseboardCap = true,
+	Wainscot = true,
+	WainscotStile = true,
+	ChairRail = true,
+	Cornice = true,
+	CorniceFillet = true,
+	Pilaster = true,
+	PilasterBase = true,
+	PilasterCap = true,
+	CeilingBeam = true,
+	BeamBracket = true,
+	DoorCasing = true,
+	PlinthBlock = true,
+	CasingRosette = true,
+	PedimentBar = true,
+}
+local REQUIRED_MILLWORK = {
+	"Baseboard",
+	"Wainscot",
+	"ChairRail",
+	"Cornice",
+	"Pilaster",
+	"CeilingBeam",
+	"DoorCasing",
+}
+local linenLoc
+for _, entry in locationsConfig do
+	if entry.Id == "Hotel_Uncommon_Linen" then
+		linenLoc = entry
+		break
+	end
+end
+assert(linenLoc ~= nil, "[HP35.1] Missing Hotel_Uncommon_Linen in LocationsConfig")
+
+local emittedMillwork = {}
+local totalMillworkParts = 0
+for seed = 1, 10 do
+	local model = locationBuilder.Generate(linenLoc, seed)
+	for _, desc in model:GetDescendants() do
+		if not desc:IsA("BasePart") or not MILLWORK_NAMES[desc.Name] then continue end
+		totalMillworkParts += 1
+		emittedMillwork[desc.Name] = (emittedMillwork[desc.Name] or 0) + 1
+		assert(desc.CanCollide == false, string.format("[HP35.1] Millwork part %s (seed=%d) has CanCollide=true", desc:GetFullName(), seed))
+		local role = desc:GetAttribute("ThemeRole")
+		assert(role == "Wood" or role == "Trim", string.format("[HP35.1] Millwork part %s (seed=%d) has invalid ThemeRole=%s", desc:GetFullName(), seed, tostring(role)))
+	end
+	model:Destroy()
+end
+for _, name in REQUIRED_MILLWORK do
+	assert((emittedMillwork[name] or 0) > 0, "[HP35.1] Hotel_Uncommon_Linen seeds 1..10 never emitted millwork part: " .. name)
+end
+print(string.format("[HP35.1] Group sign, MaterialVariants (%d slots), and millwork (%d parts across 10 seeds) PASS", #slots, totalMillworkParts))
