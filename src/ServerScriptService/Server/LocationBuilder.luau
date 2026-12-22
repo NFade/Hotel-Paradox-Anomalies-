@@ -212,6 +212,7 @@ local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarg
 	}
 
 	local isBiome = BIOME_WINGS[roomSpec.Kind] == true
+	local isBathroom = roomSpec.Kind == "Bathroom"
 	local frontColor = if isBiome then WING_WALL_COLORS[roomSpec.Kind] else location.Wall
 	local frontWalls = {}
 	if isBiome then
@@ -225,6 +226,17 @@ local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarg
 				block(model, "CorridorFacade", V(seg.W, WALL_H, 0.5), fOut * CF(seg.X, WALL_H / 2, -0.25), location.Wall, nil, "Wall", roomTag)
 				local fw = block(model, "FrontWall", V(seg.W, WALL_H, 0.5), fOut * CF(seg.X, WALL_H / 2, 0.25), frontColor, nil, nil, roomTag)
 				table.insert(frontWalls, fw)
+			end
+		end
+	elseif isBathroom then
+		-- Corridor-side facade (0.5 thick at z = -0.25) follows the hotel theme; interior (z = +0.25) matches bathroom ceramic tiles.
+		local bathTileColor = if roomSpec.Variant == "VintageTile" then "4F6F6D" else "57777A"
+		block(model, "CorridorLintel", V(4.7, 2.1, 0.5), fOut * CF(0, 8.95, -0.25), location.Wall, nil, "Wall", roomTag)
+		block(model, "TileLintel", V(4.7, 2.1, 0.5), fOut * CF(0, 8.95, 0.25), bathTileColor, Enum.Material.CeramicTiles, "Tile", roomTag)
+		for _, seg in frontSegs do
+			if seg.W > 0.05 then
+				block(model, "CorridorFacade", V(seg.W, WALL_H, 0.5), fOut * CF(seg.X, WALL_H / 2, -0.25), location.Wall, nil, "Wall", roomTag)
+				block(model, "FrontWall", V(seg.W, WALL_H, 0.5), fOut * CF(seg.X, WALL_H / 2, 0.25), bathTileColor, Enum.Material.CeramicTiles, "Tile", roomTag)
 			end
 		end
 	else
@@ -306,6 +318,13 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 		if cell.IsAtrium then
 			archDetail.CeilingBeams(model, center, innerW, innerW, cellTag, { OffsetsZ = { -5.5, 5.5 } })
 		end
+	else
+		-- StairSegment L1 has a solid ceiling slab (SlabE) away from FlightSide; center a themed fixture there.
+		local away = if cell.FlightSide then -dirVec(cell.FlightSide) * 3.0 else V(0, 0, 0)
+		local lamp = parts.Block(model, "Pendant", V(4.2, 0.25, 1.5), center * CF(away.X, 9.55, away.Z), "CCB595", neon)
+		lamp:SetAttribute("SegmentTag", cellTag)
+		tagProp(lamp, "CeilingDecor")
+		parts.Light(lamp, 24, 1.0)
 	end
 
 	-- Place compact wall-tucked corridor prop first so tall props skip overlapping wall paintings.
