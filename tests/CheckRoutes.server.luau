@@ -2,6 +2,7 @@ if not game:GetService("RunService"):IsStudio() or game.PlaceId ~= 0 then return
 local pathfinding = game:GetService("PathfindingService")
 local server = game.ServerScriptService.Server
 local builder = require(server.LocationBuilder)
+local wings = require(server.WingBuilder)
 local spawnAnomaly = require(server.AnomalySpawner)
 local chase = require(server.Chase)
 local configs = game.ReplicatedStorage.Shared.Configs
@@ -416,6 +417,11 @@ local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, see
 		local cellCenter = origin * CFrame.new(rm.GX * plan.CellSize, (rm.Level - 1) * plan.Pitch, -rm.GZ * plan.CellSize)
 		local fOut = cellCenter * CFrame.lookAt(dv * 12, dv * 11)
 		local halfW = rm.Width * 0.5
+		local leftOuter, rightOuter = -halfW, halfW
+		if rm.Kind ~= "Bedroom" and rm.Kind ~= "Bathroom" and wings.EntrySpan then
+			local wingSeed = (model:GetAttribute("LayoutSeed") or seed) + rm.GX * 31 + rm.GZ * 17
+			leftOuter, rightOuter = wings.EntrySpan(rm.Kind, wingSeed)
+		end
 		local intervals = {}
 		local fwParts = frontWallsByTag[expectedTag]
 		if fwParts then
@@ -426,8 +432,8 @@ local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, see
 				end
 			end
 		end
-		local leftOk = coversInterval(intervals, -halfW, -2.35, EPS)
-		local rightOk = coversInterval(intervals, 2.35, halfW, EPS)
+		local leftOk = coversInterval(intervals, leftOuter, -2.35, EPS)
+		local rightOk = coversInterval(intervals, 2.35, rightOuter, EPS)
 		if not leftOk or not rightOk then
 			sealFails += 1
 			local ivText = {}
@@ -435,8 +441,8 @@ local function auditModelGeometry(loc, seed, seenVariants, seenRoomVariants, see
 				table.insert(ivText, string.format("[%.2f..%.2f]", iv[1], iv[2]))
 			end
 			warn(string.format(
-				"[HP34.2] FRONTWALL GAP %s seed=%d | %s (%s) halfW=%.2f left=%s right=%s found=%s",
-				loc.Id, seed, rm.Id, expectedTag, halfW, tostring(leftOk), tostring(rightOk), table.concat(ivText, ",")
+				"[HP34.2] FRONTWALL GAP %s seed=%d | %s (%s) span=[%.2f..%.2f] left=%s right=%s found=%s",
+				loc.Id, seed, rm.Id, expectedTag, leftOuter, rightOuter, tostring(leftOk), tostring(rightOk), table.concat(ivText, ",")
 			))
 		end
 	end
@@ -711,7 +717,19 @@ local function runConnectivityChecks()
 		end
 		-- Verify WanderingGhost spawns cleanly and can navigate L1 -> stairs -> L2 -> ExitElevator if available.
 		if wanderingGhost then
-			local ghostItem = { Anomaly = wanderingGhost, Modifier = normal }
+			local ghostAnchorName = nil
+			for _, candidateName in { "Near", "Far", "UpperLevel", "Corridor" } do
+				local a = model.AnomalyAnchor:FindFirstChild(candidateName)
+				if a and spawnAnomaly.SupportsAnchor(wanderingGhost, a) then
+					ghostAnchorName = candidateName
+					break
+				end
+			end
+			local ghostItem = {
+				Anomaly = wanderingGhost,
+				Modifier = normal,
+				AnchorName = ghostAnchorName,
+			}
 			local ghostRoom = { Model = model, Encounters = { ghostItem }, Triggered = os.clock() }
 			local spawnOk, spawnErr = pcall(spawnAnomaly.Spawn, ghostRoom, nil, Random.new(seed + 77))
 			if spawnOk and ghostItem.Target then

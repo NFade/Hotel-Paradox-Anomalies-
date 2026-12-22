@@ -288,6 +288,7 @@ end
 
 local function ceilingPendant(make, x, z, roomKey, sizeX, range, brightness)
 	local p = make("Pendant", V(sizeX or 3.0, 0.42, sizeX or 3.0), CF(x, 9.55, z), "D3B68E", neon)
+	p:SetAttribute("ThemeProp", "CeilingDecor")
 	if roomKey then p:SetAttribute("RoomKey", roomKey) end
 	parts.Light(p, range or 18, brightness or 0.72)
 	return p
@@ -473,7 +474,7 @@ function Interior.Bedroom(model, frame, id, location, anchors, segmentTag, varia
 	Interior.HiddenAnchor(anchors, id .. "_Wardrobe", frame * wardrobeAnchorOffset, zone .. ", Wardrobe", "Wardrobe", id)
 	Interior.HiddenAnchor(anchors, id .. "_UnderDesk", frame * deskAnchorOffset, zone .. ", UnderDesk", "UnderDesk", id)
 	Interior.HiddenAnchor(anchors, id .. "_BehindDoor", frame * behindDoorOffset, zone .. ", BehindDoor", "BehindDoor", id)
-	Interior.Anchor(anchors, id .. "_FloorCorner", frame * floorCornerOffset, zone .. ", FloorCorner", "FloorCorner", id, "Medium", false)
+	Interior.HiddenAnchor(anchors, id .. "_FloorCorner", frame * floorCornerOffset, zone .. ", FloorCorner", "FloorCorner", id)
 	Interior.WallAnchor(anchors, id .. "_CeilingCorner", frame * ceilingCornerOffset, zone .. ", CeilingCorner", "CeilingCorner", id)
 	Interior.TinyAnchor(anchors, id .. "_Drawer", frame * drawerOffset, zone .. ", Drawer", "Drawer", id)
 	Interior.WallAnchor(anchors, id .. "_WallTV", frame * (tvOffset * CF(-0.35, 0, 0)), zone .. ", WallTV", "WallTV", id)
@@ -559,49 +560,71 @@ end
 
 local function buildVanityWithSink(model, frame, vanityCF, roomKey, segmentTag, roomWidth, roomDepth)
 	local make = furniture(model, frame, segmentTag)
-	-- Cabinet body with front swinging doors (local -Z of vanityCF faces INTO the room).
-	make("VanitySideL", V(0.22, 2.4, 2.2), vanityCF * CF(-1.99, 1.2, 0), "474B46", wood)
-	make("VanitySideR", V(0.22, 2.4, 2.2), vanityCF * CF(1.99, 1.2, 0), "474B46", wood)
-	make("VanityBack", V(4.2, 2.4, 0.22), vanityCF * CF(0, 1.2, 0.99), "474B46", wood)
+	-- Cabinet body spanning y = 0..2.67 (local -Z of vanityCF faces INTO the room).
+	make("VanitySideL", V(0.22, 2.67, 2.2), vanityCF * CF(-1.99, 1.335, 0), "474B46", wood)
+	make("VanitySideR", V(0.22, 2.67, 2.2), vanityCF * CF(1.99, 1.335, 0), "474B46", wood)
+	make("VanityBack", V(4.2, 2.67, 0.22), vanityCF * CF(0, 1.335, 0.99), "474B46", wood)
 	make("VanityBottom", V(4.2, 0.22, 2.2), vanityCF * CF(0, 0.11, 0), "474B46", wood)
-	make("Basin", V(4.4, 0.42, 2.4), vanityCF * CF(0, 2.61, 0), "DDDCD5", tile)
-	make("Bowl", V(2.9, 0.04, 1.5), vanityCF * CF(0, 2.83, -0.15), "C8D2D0", tile)
-	local drain = make("SinkDrain", V(0.22, 0.02, 0.22), vanityCF * CF(0, 2.855, -0.12), "3E4547", metal)
+
+	-- Countertop with REAL rectangular cutout (y = 2.67..2.85, opening x in [-1.30, +1.30], z in [-0.88, +0.48]).
+	make("CounterLeft", V(0.90, 0.18, 2.40), vanityCF * CF(-1.75, 2.76, 0), "DDDCD5", tile)
+	make("CounterRight", V(0.90, 0.18, 2.40), vanityCF * CF(1.75, 2.76, 0), "DDDCD5", tile)
+	make("CounterBack", V(2.60, 0.18, 0.72), vanityCF * CF(0, 2.76, 0.84), "DDDCD5", tile)
+	make("CounterFront", V(2.60, 0.18, 0.32), vanityCF * CF(0, 2.76, -1.04), "DDDCD5", tile)
+
+	-- Real sunken smooth white porcelain bowl (y = 2.22..2.85, interior bottom at y = 2.32).
+	make("BowlBottom", V(2.76, 0.10, 1.52), vanityCF * CF(0, 2.27, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlWallL", V(0.10, 0.56, 1.36), vanityCF * CF(-1.35, 2.58, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlWallR", V(0.10, 0.56, 1.36), vanityCF * CF(1.35, 2.58, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlWallBack", V(2.60, 0.56, 0.10), vanityCF * CF(0, 2.58, 0.53), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlWallFront", V(2.60, 0.56, 0.10), vanityCF * CF(0, 2.58, -0.93), "ECECE8", Enum.Material.SmoothPlastic)
+
+	local drain = make("SinkDrain", V(0.24, 0.02, 0.24), vanityCF * CF(0, 2.33, -0.20), "2B3033", metal)
 	drain.CanCollide = false
 	drain.CanQuery = false
-	local basinWater = make("BasinWater", V(2.65, 0.04, 1.32), vanityCF * CF(0, 2.86, -0.15), "7FC8DF", glass)
+	local drainRing = make("DrainRing", V(0.03, 0.34, 0.34), vanityCF * CF(0, 2.325, -0.20) * angle(0, 0, math.pi / 2), "9AA3A8", metal)
+	drainRing.Shape = Enum.PartType.Cylinder
+	drainRing.CanCollide = false
+	drainRing.CanQuery = false
+	local drainPipe = make("DrainPipe", V(2.0, 0.26, 0.26), vanityCF * CF(0, 1.22, -0.20) * angle(0, 0, math.pi / 2), "8B9398", metal)
+	drainPipe.Shape = Enum.PartType.Cylinder
+
+	local basinWater = make("BasinWater", V(2.56, 0.04, 1.32), vanityCF * CF(0, 2.34, -0.20), "7FC8DF", glass)
 	basinWater.Transparency = 1
 	basinWater.CanCollide = false
 	basinWater.CanQuery = false
 	basinWater:SetAttribute("RoomKey", roomKey)
 	basinWater:SetAttribute("BaseCF", basinWater.CFrame)
 
-	-- Under-sink interactive cabinet doors.
+	-- Under-sink interactive cabinet doors (y = 0.22..2.18, cleanly below the recessed porcelain bowl at y = 2.22).
 	local under = Instance.new("Model")
 	under.Name = "UnderSinkCabinet"
 	under.Parent = model
 	tagInteractive(under, "UnderSink", roomKey, segmentTag)
 	local um = furniture(under, frame, segmentTag)
-	local leftDoor = um("DoorLeft", V(1.86, 2.05, 0.16), vanityCF * CF(-0.95, 1.2, -1.04), "525752", wood)
-	local rightDoor = um("DoorRight", V(1.86, 2.05, 0.16), vanityCF * CF(0.95, 1.2, -1.04), "525752", wood)
+	local leftDoor = um("DoorLeft", V(1.86, 1.96, 0.16), vanityCF * CF(-0.95, 1.20, -1.04), "525752", wood)
+	local rightDoor = um("DoorRight", V(1.86, 1.96, 0.16), vanityCF * CF(0.95, 1.20, -1.04), "525752", wood)
 	under.PrimaryPart = leftDoor
 	-- Tiny handles visually attached to static frame reference skipped so hinge stays clean.
 	leftDoor:SetAttribute("RoomKey", roomKey)
 	rightDoor:SetAttribute("RoomKey", roomKey)
 
 	-- Sink faucet part (exact SinkFlood anomaly attribute contract).
-	local faucet = make("SinkFaucet", V(0.3, 0.72, 0.3), vanityCF * CF(0, 3.18, 0.72), "BDCBCC", metal)
+	local faucet = make("SinkFaucet", V(0.3, 0.72, 0.3), vanityCF * CF(0, 3.21, 0.72), "BDCBCC", metal)
 	faucet:SetAttribute("InteractiveKind", "SinkFaucet")
 	faucet:SetAttribute("RoomKey", roomKey)
 	faucet:SetAttribute("FloodAnomaly", false)
 	faucet:SetAttribute("FloodTriggered", false)
 	faucet:SetAttribute("FloodActive", false)
+	faucet:SetAttribute("VanityCF", frame * vanityCF)
+	faucet:SetAttribute("BasinBottomY", 2.32)
+	faucet:SetAttribute("BasinRimY", 2.85)
 	faucet:SetAttribute("RoomOrigin", frame)
 	faucet:SetAttribute("RoomWidth", roomWidth or 12)
 	faucet:SetAttribute("RoomDepth", roomDepth or 13)
-	make("FaucetSpout", V(0.18, 0.14, 0.56), vanityCF * CF(0, 3.44, 0.42), "BDCBCC", metal)
+	make("FaucetSpout", V(0.18, 0.14, 0.56), vanityCF * CF(0, 3.44, 0.44), "BDCBCC", metal)
 
-	local stream = make("WaterStream", V(0.16, 0.62, 0.16), vanityCF * CF(0, 3.12, 0.18), "7FC8DF", glass)
+	local stream = make("WaterStream", V(0.14, 1.06, 0.14), vanityCF * CF(0, 2.88, 0.18), "7FC8DF", glass)
 	stream.Transparency = 1
 	stream.CanCollide = false
 	stream.CanQuery = false
@@ -735,9 +758,11 @@ function Interior.Corridor(model, location, frame, anchors, level)
 		"дальний коридор, правый угол у потолка", "CeilingCorner", if level == 1 then "Far" else "UpperFar")
 	for z = -31, -location.Length + 5, -12 do
 		local lamp = parts.Block(model, "Pendant", V(2.8, 0.22, 1.1), frame * CF(0, 9.55, z), "CCB595", neon)
+		lamp:SetAttribute("ThemeProp", "CeilingDecor")
 		parts.Light(lamp, 15, 0.62)
 	end
 	local lamp = parts.Block(model, "HallPendant", V(6, 0.3, 1.8), frame * CF(0, 9.55, -13), "CCB595", neon)
+	lamp:SetAttribute("ThemeProp", "CeilingDecor")
 	parts.Light(lamp, 22, 1.1)
 	for _, side in { -1, 1 } do
 		painting(model, frame * CF(side * (halfWidth - 0.65), 6.1, -31) * angle(0, side * math.pi / 2, 0), location.Carpet)

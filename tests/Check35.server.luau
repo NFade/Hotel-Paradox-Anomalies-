@@ -227,43 +227,108 @@ print(string.format("[HP35.1] Group sign, MaterialVariants (%d slots), and millw
 
 -- Build 3.5.2 checks
 do
-	-- 1. Medieval & Inferno ceiling decor: zero Pendant parts remain; themed fixtures exist.
-	local medievalModel = locationBuilder.Generate(linenLoc, 3, themes.ById.Medieval)
-	local infernoModel = locationBuilder.Generate(linenLoc, 3, themes.ById.Inferno)
-	for _, entry in { { "Medieval", medievalModel }, { "Inferno", infernoModel } } do
-		for _, desc in entry[2]:GetDescendants() do
+	-- 1. ALL 8 themes replace Pendant; verify themed fixtures for Medieval, Inferno, Overgrown & CyberNoir.
+	for _, theme in themes.List do
+		local tm = locationBuilder.Generate(linenLoc, 3, theme)
+		for _, desc in tm:GetDescendants() do
 			assert(not (desc:IsA("BasePart") and desc.Name == "Pendant"),
-				string.format("[HP35.2] %s model still contains Pendant part: %s", entry[1], desc:GetFullName()))
+				string.format("[HP35.2] %s model still contains Pendant part: %s", theme.Id, desc:GetFullName()))
 		end
+		if theme.Id == "Medieval" then
+			local decor = assert(tm:FindFirstChild("ThemeDecor"), "[HP35.2] Medieval missing ThemeDecor")
+			assert(decor:FindFirstChild("ChandelierRing", true), "[HP35.2] Medieval ThemeDecor missing ChandelierRing")
+			assert(decor:FindFirstChild("Candle", true), "[HP35.2] Medieval ThemeDecor missing Candle")
+		elseif theme.Id == "Inferno" then
+			local decor = assert(tm:FindFirstChild("ThemeDecor"), "[HP35.2] Inferno missing ThemeDecor")
+			assert(decor:FindFirstChild("BrazierRing", true), "[HP35.2] Inferno ThemeDecor missing BrazierRing")
+			assert(decor:FindFirstChild("EmberCore", true), "[HP35.2] Inferno ThemeDecor missing EmberCore")
+		elseif theme.Id == "Overgrown" then
+			local decor = assert(tm:FindFirstChild("ThemeDecor"), "[HP35.2] Overgrown missing ThemeDecor")
+			assert(decor:FindFirstChild("HangingVine", true), "[HP35.2] Overgrown ThemeDecor missing HangingVine")
+		elseif theme.Id == "CyberNoir" then
+			local decor = assert(tm:FindFirstChild("ThemeDecor"), "[HP35.2] CyberNoir missing ThemeDecor")
+			assert(decor:FindFirstChild("CyberFixtureBody", true), "[HP35.2] CyberNoir ThemeDecor missing CyberFixtureBody")
+			assert(decor:FindFirstChild("CyberDiffuser", true), "[HP35.2] CyberNoir ThemeDecor missing CyberDiffuser")
+		end
+		tm:Destroy()
 	end
-	local medDecor = assert(medievalModel:FindFirstChild("ThemeDecor"), "[HP35.2] Medieval missing ThemeDecor")
-	assert(medDecor:FindFirstChild("ChandelierRing", true), "[HP35.2] Medieval ThemeDecor missing ChandelierRing")
-	assert(medDecor:FindFirstChild("Candle", true), "[HP35.2] Medieval ThemeDecor missing Candle")
-	local infDecor = assert(infernoModel:FindFirstChild("ThemeDecor"), "[HP35.2] Inferno missing ThemeDecor")
-	assert(infDecor:FindFirstChild("BrazierRing", true), "[HP35.2] Inferno ThemeDecor missing BrazierRing")
-	assert(infDecor:FindFirstChild("EmberCore", true), "[HP35.2] Inferno ThemeDecor missing EmberCore")
-	medievalModel:Destroy()
-	infernoModel:Destroy()
 
-	-- 2. FireCabinet open perimeter frame + bright red Extinguisher.
+	-- 2. Corridor corners: standard corridor walls (Cell:* and NOT Atrium) have ZERO Pilaster parts.
+	local checkedCorridorModel = false
+	for seed = 1, 5 do
+		local plan = locationBuilder.Plan(linenLoc, seed)
+		local atriumTags = {}
+		for level = 1, 2 do
+			for _, cell in plan.Cells[level] do
+				if cell.IsAtrium then
+					atriumTags["Cell:" .. level .. ":" .. cell.Key] = true
+				end
+			end
+		end
+		local m = locationBuilder.Generate(linenLoc, seed)
+		for _, desc in m:GetDescendants() do
+			if desc:IsA("BasePart") and desc.Name == "Pilaster" then
+				local tag = desc:GetAttribute("SegmentTag")
+				if typeof(tag) == "string" and string.sub(tag, 1, 5) == "Cell:" and not atriumTags[tag] then
+					error(string.format("[HP35.2] Non-Atrium corridor cell %s (seed=%d) must not have Pilaster: %s", tag, seed, desc:GetFullName()))
+				end
+			end
+		end
+		checkedCorridorModel = true
+		m:Destroy()
+	end
+	assert(checkedCorridorModel, "[HP35.2] Failed corridor Pilaster check")
+
+	-- 3. Alcove millwork: Hotel_Uncommon_Linen rooms with AlcoveWall emit Baseboard, Wainscot, ChairRail, and WainscotRail.
+	local checkedAlcoveMillwork = false
+	for seed = 1, 10 do
+		local m = locationBuilder.Generate(linenLoc, seed)
+		local alcoveTags = {}
+		for _, desc in m:GetDescendants() do
+			if desc:IsA("BasePart") and desc.Name == "AlcoveWall" then
+				local tag = desc:GetAttribute("SegmentTag")
+				if typeof(tag) == "string" then
+					alcoveTags[tag] = true
+				end
+			end
+		end
+		if next(alcoveTags) ~= nil then
+			local found = {}
+			for _, desc in m:GetDescendants() do
+				if desc:IsA("BasePart") and alcoveTags[desc:GetAttribute("SegmentTag")] then
+					found[desc.Name] = true
+				end
+			end
+			for _, reqName in { "Baseboard", "Wainscot", "ChairRail", "WainscotRail" } do
+				assert(found[reqName], string.format("[HP35.2] AlcoveWall cell missing %s (seed=%d)", reqName, seed))
+			end
+			checkedAlcoveMillwork = true
+			m:Destroy()
+			break
+		end
+		m:Destroy()
+	end
+	assert(checkedAlcoveMillwork, "[HP35.2] Could not find AlcoveWall across Hotel_Uncommon_Linen seeds 1..10")
+
+	-- 4. CyberNoir FireCabinet open perimeter frame + bright red Extinguisher.
 	local checkedFireCabinet = false
 	for seed = 1, 30 do
-		local m = locationBuilder.Generate(linenLoc, seed)
+		local m = locationBuilder.Generate(linenLoc, seed, themes.ById.CyberNoir)
 		local cab = m:FindFirstChild("CorridorProp_FireCabinet", true)
 		if cab then
-			assert(not cab:FindFirstChild("CabinetFrame", true), "[HP35.2] FireCabinet still has solid CabinetFrame slab")
+			assert(not cab:FindFirstChild("CabinetFrame", true), "[HP35.2] CyberNoir FireCabinet still has solid CabinetFrame slab")
 			for _, strip in { "CabinetFrameTop", "CabinetFrameBottom", "CabinetFrameLeft", "CabinetFrameRight" } do
-				assert(cab:FindFirstChild(strip, true), "[HP35.2] FireCabinet missing " .. strip)
+				assert(cab:FindFirstChild(strip, true), "[HP35.2] CyberNoir FireCabinet missing " .. strip)
 			end
-			local ext = assert(cab:FindFirstChild("Extinguisher", true), "[HP35.2] FireCabinet missing Extinguisher")
-			assert(ext.Color.R > ext.Color.G * 2, "[HP35.2] Extinguisher must be bright red, got " .. tostring(ext.Color))
+			local ext = assert(cab:FindFirstChild("Extinguisher", true), "[HP35.2] CyberNoir FireCabinet missing Extinguisher")
+			assert(ext.Color.R > ext.Color.G * 2, "[HP35.2] CyberNoir Extinguisher must be bright red, got " .. tostring(ext.Color))
 			checkedFireCabinet = true
 			m:Destroy()
 			break
 		end
 		m:Destroy()
 	end
-	assert(checkedFireCabinet, "[HP35.2] Could not find CorridorProp_FireCabinet across Hotel_Uncommon_Linen seeds 1..30")
+	assert(checkedFireCabinet, "[HP35.2] Could not find CorridorProp_FireCabinet across Hotel_Uncommon_Linen seeds 1..30 (CyberNoir)")
 
 	-- 3. Disguised biome FrontWalls & themed CorridorFacade.
 	local biomeLoc
@@ -331,5 +396,5 @@ do
 	end
 	assert(shadeCount > 0, "[HP35.2] Expected at least one TableLamp/FloorLamp Shade across seeds 1..10")
 
-	print("[HP35.2] Medieval/Inferno chandeliers, FireCabinet, disguised facades, and opaque lamp shades PASS")
+	print("[HP35.2] All 8 themes Pendant replacement, corridor corners, alcove millwork, CyberNoir FireCabinet, facades, and opaque lamp shades PASS")
 end

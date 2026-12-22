@@ -37,46 +37,43 @@ function ArchDetail.WallMillwork(parent, wallFrame, width, segmentTag, opts)
 	local inward = (opts and opts.InwardSign) or 1
 	local h = (opts and opts.Height) or 10.0
 	local skipWainscot = (opts and opts.SkipWainscot) == true
-	local skipPilasters = (opts and opts.SkipPilasters) == true
-	local hasPilasters = (not skipPilasters) and width >= 8.5
+	local includePilasters = (opts and opts.IncludePilasters) == true
+	local hasPilasters = includePilasters and width >= 18
 
 	local function at(x, y, d)
 		return wallFrame * CF(x, y, faceZ + inward * d)
 	end
 
-	-- Baseboard (0.00..0.56, depth 0.14) + brass cap (0.54..0.62, depth 0.17).
-	trimPart(parent, "Baseboard", V(width, 0.56, 0.14), at(0, 0.28, 0.07), WALNUT, WOOD, "Wood", segmentTag)
-	trimPart(parent, "BaseboardCap", V(width, 0.08, 0.17), at(0, 0.58, 0.085), BRASS, METAL, "Trim", segmentTag)
+	-- Stepped baseboard (0.00..0.52, depth 0.14) + brass cap (0.52..0.60, depth 0.18).
+	trimPart(parent, "Baseboard", V(width, 0.52, 0.14), at(0, 0.26, 0.07), WALNUT, WOOD, "Wood", segmentTag)
+	trimPart(parent, "BaseboardCap", V(width, 0.08, 0.18), at(0, 0.56, 0.09), BRASS, METAL, "Trim", segmentTag)
 
-	-- Wainscot backing + vertical stiles + proud chair rail.
+	-- Framed European hotel wainscot paneling (100% symmetric left & right) + chair rail.
 	if not skipWainscot and width >= 0.2 then
-		trimPart(parent, "Wainscot", V(width, 2.66, 0.05), at(0, 1.96, 0.025), WALNUT, WOOD, "Wood", segmentTag)
-		if hasPilasters then
-			local usable = width - 1.84
-			local bays = math.max(1, math.floor(usable / 3.4 + 0.5))
-			for i = 1, bays - 1 do
-				local x = -usable * 0.5 + i * (usable / bays)
-				trimPart(parent, "WainscotStile", V(0.14, 2.54, 0.09), at(x, 1.96, 0.045), WALNUT, WOOD, "Wood", segmentTag)
-			end
-		elseif width >= 0.3 then
-			local span = width - 0.14
-			local bays = math.max(1, math.floor(span / 3.4 + 0.5))
+		trimPart(parent, "Wainscot", V(width, 2.66, 0.05), at(0, 1.93, 0.025), WALNUT, WOOD, "Wood", segmentTag)
+		trimPart(parent, "WainscotRail", V(width, 0.14, 0.10), at(0, 0.78, 0.05), WALNUT, WOOD, "Wood", segmentTag)
+		trimPart(parent, "WainscotRail", V(width, 0.14, 0.10), at(0, 3.08, 0.05), WALNUT, WOOD, "Wood", segmentTag)
+		if width >= 1.2 then
+			local usable = width - 0.80
+			local bays = math.max(1, math.floor(usable / 3.2 + 0.5))
 			for i = 0, bays do
-				local x = -span * 0.5 + i * (span / bays)
-				trimPart(parent, "WainscotStile", V(0.14, 2.54, 0.09), at(x, 1.96, 0.045), WALNUT, WOOD, "Wood", segmentTag)
+				local x = -usable * 0.5 + i * (usable / bays)
+				trimPart(parent, "WainscotStile", V(0.16, 2.44, 0.10), at(x, 1.93, 0.05), WALNUT, WOOD, "Wood", segmentTag)
 			end
+		elseif width >= 0.4 then
+			trimPart(parent, "WainscotStile", V(0.16, 2.44, 0.10), at(0, 1.93, 0.05), WALNUT, WOOD, "Wood", segmentTag)
 		end
-		trimPart(parent, "ChairRail", V(width, 0.16, 0.14), at(0, 3.35, 0.07), BRASS, METAL, "Trim", segmentTag)
+		trimPart(parent, "ChairRail", V(width, 0.16, 0.16), at(0, 3.34, 0.08), BRASS, METAL, "Trim", segmentTag)
 	end
 
-	-- Crown cornice (max 0.22 inward protrusion) + fillet.
-	trimPart(parent, "Cornice", V(width, 0.32, 0.22), at(0, h - 0.26, 0.11), WALNUT, WOOD, "Wood", segmentTag)
-	trimPart(parent, "CorniceFillet", V(width, 0.09, 0.14), at(0, h - 0.48, 0.07), BRASS, METAL, "Trim", segmentTag)
+	-- Stepped crown cornice (max 0.22 inward protrusion) + fillet.
+	trimPart(parent, "Cornice", V(width, 0.30, 0.22), at(0, h - 0.25, 0.11), WALNUT, WOOD, "Wood", segmentTag)
+	trimPart(parent, "CorniceFillet", V(width, 0.10, 0.14), at(0, h - 0.45, 0.07), BRASS, METAL, "Trim", segmentTag)
 
-	-- End pilasters (kept strictly within [-width/2, +width/2] and clear of 90° corner neighbors).
+	-- Balanced bay pilasters inset well away from corners (only on wide opt-in walls).
 	if hasPilasters then
 		for _, sx in { -1, 1 } do
-			emitPilaster(parent, at, sx * (width * 0.5 - 0.65), h, segmentTag)
+			emitPilaster(parent, at, sx * (width * 0.5 - 3.6), h, segmentTag)
 		end
 	end
 end
@@ -91,26 +88,6 @@ function ArchDetail.CeilingBeams(parent, center, spanX, spanZ, segmentTag, opts)
 	local hasCustomOffsets = opts and (opts.OffsetsX ~= nil or opts.OffsetsZ ~= nil)
 
 	if not hasCustomOffsets then
-		local rx = spanX * 0.5 - 1.4
-		local rz = spanZ * 0.5 - 1.4
-		if rx > 0.6 and rz > 0.6 then
-			local beamY = h - beamH * 0.5
-			local crossY = h - crossH * 0.5
-			local bossY = h - 0.21
-			local xBeamLen = 2 * rz + beamW
-			local zBeamLen = math.max(0.2, 2 * rx - beamW)
-			for _, sx in { -1, 1 } do
-				trimPart(parent, "CeilingBeam", V(beamW, beamH, xBeamLen), center * CF(sx * rx, beamY, 0), WALNUT, WOOD, "Wood", segmentTag)
-			end
-			for _, sz in { -1, 1 } do
-				trimPart(parent, "CeilingBeam", V(zBeamLen, crossH, beamW), center * CF(0, crossY, sz * rz), WALNUT, WOOD, "Wood", segmentTag)
-			end
-			for _, sx in { -1, 1 } do
-				for _, sz in { -1, 1 } do
-					trimPart(parent, "BeamBracket", V(0.56, 0.42, 0.56), center * CF(sx * rx, bossY, sz * rz), BRASS, METAL, "Trim", segmentTag)
-				end
-			end
-		end
 		return
 	end
 

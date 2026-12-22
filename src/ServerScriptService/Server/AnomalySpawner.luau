@@ -123,7 +123,7 @@ function Spawner.SupportsAnchor(anomalyCfg, anchor, modifierId, ignoreRequiredKi
 		end
 	end
 
-	if isHidden and not anomalyCfg.HiddenAnchors and not (allowed and listContains(allowed, "Hidden")) then
+	if isHidden and not anomalyCfg.HiddenAnchors and not (allowed and listContains(allowed, anchorClass)) then
 		return false
 	end
 

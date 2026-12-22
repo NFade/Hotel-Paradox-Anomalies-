@@ -192,13 +192,35 @@ end
 
 local function buildCeilingDecor(parent, cf, theme)
 	local id = theme.Id
-	if id == "Golden" then
-		decorPart(parent, "ChandelierStem", V(0.24, 1.7, 0.24), cf * CF(0, -0.85, 0), "E3B857", Enum.Material.Metal)
-		decorPart(parent, "ChandelierRing", V(3.6, 0.22, 3.6), cf * CF(0, -1.55, 0), "E3B857", Enum.Material.Metal)
+	if id == "Classic" then
+		-- Vintage hotel brass & frosted milk-glass ceiling drum (ceiling bottom at y_local = +0.45).
+		decorPart(parent, "BrassCanopy", V(0.85, 0.10, 0.85), cf * CF(0, 0.40, 0), "BD9765", Enum.Material.Metal)
+		decorPart(parent, "BrassStem", V(0.18, 0.35, 0.18), cf * CF(0, 0.20, 0), "BD9765", Enum.Material.Metal)
+		decorPart(parent, "ClassicLampRim", V(2.2, 0.20, 0.14), cf * CF(0, -0.05, 1.03), "C9A15A", Enum.Material.Metal)
+		decorPart(parent, "ClassicLampBand", V(2.2, 0.20, 0.14), cf * CF(0, -0.05, -1.03), "C9A15A", Enum.Material.Metal)
+		decorPart(parent, "ClassicLampBand", V(0.14, 0.20, 1.92), cf * CF(1.03, -0.05, 0), "C9A15A", Enum.Material.Metal)
+		decorPart(parent, "ClassicLampBand", V(0.14, 0.20, 1.92), cf * CF(-1.03, -0.05, 0), "C9A15A", Enum.Material.Metal)
+		local drum = decorPart(parent, "GlassDrum", V(0.42, 1.9, 1.9), cf * CF(0, -0.05, 0) * angle(0, 0, math.pi / 2), "F2DFBA", Enum.Material.Glass, 0.12)
+		drum.Shape = Enum.PartType.Cylinder
+		local light = parts.Light(drum, 18, 0.85)
+		light.Color = Color3.fromHex("FFE0B2")
+	elseif id == "Golden" then
+		-- Hollow gleaming gold chandelier ring reaching flush from ceiling bottom (y_local = +0.45).
+		decorPart(parent, "ChandelierCanopy", V(0.65, 0.10, 0.65), cf * CF(0, 0.40, 0), "E3B857", Enum.Material.Metal)
+		decorPart(parent, "ChandelierStem", V(0.20, 1.90, 0.20), cf * CF(0, -0.50, 0), "E3B857", Enum.Material.Metal)
+		decorPart(parent, "ChandelierRing", V(3.4, 0.24, 0.22), cf * CF(0, -1.45, 1.59), "E3B857", Enum.Material.Metal)
+		decorPart(parent, "ChandelierBand", V(3.4, 0.24, 0.22), cf * CF(0, -1.45, -1.59), "E3B857", Enum.Material.Metal)
+		decorPart(parent, "ChandelierBand", V(0.22, 0.24, 2.96), cf * CF(1.59, -1.45, 0), "E3B857", Enum.Material.Metal)
+		decorPart(parent, "ChandelierBand", V(0.22, 0.24, 2.96), cf * CF(-1.59, -1.45, 0), "E3B857", Enum.Material.Metal)
+		decorPart(parent, "ChandelierCrossbar", V(2.96, 0.14, 0.14), cf * CF(0, -1.45, 0), "E3B857", Enum.Material.Metal)
+		decorPart(parent, "ChandelierCrossbar", V(0.14, 0.14, 2.96), cf * CF(0, -1.45, 0), "E3B857", Enum.Material.Metal)
 		for i = 0, 3 do
-			local arm = cf * CF(0, -1.45, 0) * angle(0, i * math.pi / 2, 0) * CF(1.65, 0, 0)
+			local arm = cf * CF(0, -1.62, 0) * angle(0, i * math.pi / 2, 0) * CF(1.59, 0, 0)
 			local crystal = decorPart(parent, "CrystalDrop", V(0.35, 0.72, 0.35), arm, "FFE8B8", Enum.Material.Glass, 0.2)
-			if i == 0 then parts.Light(crystal, 16, 0.9) end
+			if i == 0 then
+				local light = parts.Light(crystal, 20, 0.92)
+				light.Color = Color3.fromHex("FFE4A8")
+			end
 		end
 	elseif id == "Medieval" then
 		-- Hanging iron rod reaching flush from ceiling slab bottom (y_local = +0.45) to ring (-1.35).
@@ -243,18 +265,185 @@ local function buildCeilingDecor(parent, cf, theme)
 		local light = parts.Light(core, 19, 0.9)
 		light.Color = Color3.fromHex("FF7B3D")
 	elseif id == "Frost" then
-		for i, dx in { -1.2, -0.35, 0.55, 1.35 } do
-			local h = 1.2 + (i % 3) * 0.65
-			decorPart(parent, "Icicle", V(0.28, h, 0.28), cf * CF(dx, -h / 2, (i % 2 == 0 and 0.4 or -0.4)) * angle(0, i * 0.5, 0), "CBEBFF", Enum.Material.Ice, 0.22)
+		-- Frozen silver-iron & crystal ceiling lantern with asymmetric icicle cluster.
+		decorPart(parent, "FrostCanopy", V(0.65, 0.10, 0.65), cf * CF(0, 0.40, 0), "8FB6CC", Enum.Material.Metal)
+		decorPart(parent, "FrostRod", V(0.14, 0.65, 0.14), cf * CF(0, 0.08, 0), "8FB6CC", Enum.Material.Metal)
+		local lf = cf * CF(0, -0.58, 0)
+		decorPart(parent, "FrostLanternCap", V(1.15, 0.14, 1.15), lf * CF(0, 0.50, 0), "7D9FB5", Enum.Material.Metal)
+		decorPart(parent, "FrostLanternBase", V(1.05, 0.12, 1.05), lf * CF(0, -0.50, 0), "7D9FB5", Enum.Material.Metal)
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				decorPart(parent, "FrostLanternBar", V(0.10, 0.96, 0.10), lf * CF(sx * 0.44, 0, sz * 0.44), "8FB6CC", Enum.Material.Metal)
+			end
+		end
+		local core = decorPart(parent, "FrostLanternCore", V(0.72, 0.82, 0.72), lf, "BFEAFF", Enum.Material.Glass, 0.20)
+		local light = parts.Light(core, 18, 0.82)
+		light.Color = Color3.fromHex("B5E6FF")
+		local icicles = {
+			{ x = -0.50, z = 0.42, h = 1.15, rx = 0.05, ry = 0.4, rz = -0.06 },
+			{ x = 0.48, z = -0.38, h = 1.65, rx = -0.04, ry = 1.1, rz = 0.05 },
+			{ x = 0.25, z = 0.50, h = 0.85, rx = 0.06, ry = 0.8, rz = 0.04 },
+			{ x = -0.32, z = -0.48, h = 1.38, rx = -0.05, ry = 0.2, rz = -0.04 },
+		}
+		for _, ic in icicles do
+			decorPart(parent, "Icicle", V(0.22, ic.h, 0.22), lf * CF(ic.x, -0.46, ic.z) * angle(ic.rx, ic.ry, ic.rz) * CF(0, -ic.h / 2, 0), "CBEBFF", Enum.Material.Ice, 0.22)
 		end
 	elseif id == "Overgrown" then
-		for i, dx in { -1.4, 0, 1.4 } do
-			local h = 2.0 + (i % 2) * 1.1
-			decorPart(parent, "HangingVine", V(0.22, h, 0.22), cf * CF(dx, -h / 2, 0.3 * ((i % 2) * 2 - 1)), "3A6B39", Enum.Material.Grass)
+		-- Abandoned rusted iron lantern tangled in hanging vines.
+		decorPart(parent, "LanternCanopy", V(0.65, 0.10, 0.65), cf * CF(0, 0.40, 0), "3D352B", Enum.Material.Metal)
+		decorPart(parent, "LanternChain", V(0.14, 0.65, 0.14), cf * CF(0, 0.08, 0), "3D352B", Enum.Material.Metal)
+		local lf = cf * CF(0, -0.58, 0) * angle(0.07, 0.25, -0.05)
+		decorPart(parent, "LanternCap", V(1.15, 0.14, 1.15), lf * CF(0, 0.50, 0), "463E31", Enum.Material.Metal)
+		decorPart(parent, "LanternBase", V(1.05, 0.12, 1.05), lf * CF(0, -0.50, 0), "463E31", Enum.Material.Metal)
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				decorPart(parent, "LanternBar", V(0.10, 0.96, 0.10), lf * CF(sx * 0.44, 0, sz * 0.44), "463E31", Enum.Material.Metal)
+			end
 		end
+		local core = decorPart(parent, "LanternCore", V(0.70, 0.80, 0.70), lf, "CBD49B", Enum.Material.Glass, 0.18)
+		local light = parts.Light(core, 17, 0.78)
+		light.Color = Color3.fromHex("C8D99B")
+		local vines = {
+			{ anchor = cf * CF(0.30, 0.38, 0.24), h = 2.8, rx = 0.06, rz = -0.08, color = "3A6B39" },
+			{ anchor = lf * CF(-0.48, 0.45, -0.46), h = 2.2, rx = -0.05, rz = 0.06, color = "2F5A30" },
+			{ anchor = lf * CF(0.46, 0.42, -0.45), h = 1.6, rx = 0.04, rz = 0.07, color = "3A6B39" },
+			{ anchor = lf * CF(-0.45, 0.40, 0.48), h = 3.05, rx = -0.07, rz = -0.05, color = "2F5A30" },
+		}
+		for _, v in vines do
+			decorPart(parent, "HangingVine", V(0.20, v.h, 0.20), v.anchor * angle(v.rx, 0, v.rz) * CF(0, -v.h / 2, 0), v.color, Enum.Material.Grass)
+		end
+	elseif id == "CyberNoir" then
+		-- Sleek matte dark-gunmetal suspended linear industrial fixture.
+		for _, sx in { -1, 1 } do
+			decorPart(parent, "CyberRod", V(0.10, 0.56, 0.10), cf * CF(sx * 1.45, 0.17, 0), "3A4A5C", Enum.Material.Metal)
+			decorPart(parent, "CyberEndCap", V(0.16, 0.26, 0.74), cf * CF(sx * 1.92, -0.10, 0), "3A4A5C", Enum.Material.Metal)
+		end
+		decorPart(parent, "CyberFixtureBody", V(3.8, 0.22, 0.68), cf * CF(0, -0.10, 0), "1C232E", Enum.Material.Metal)
+		decorPart(parent, "CyberLouver", V(3.6, 0.06, 0.74), cf * CF(0, -0.02, 0), "3A4A5C", Enum.Material.Metal)
+		decorPart(parent, "CyberLouver", V(3.6, 0.04, 0.72), cf * CF(0, -0.18, 0), "3A4A5C", Enum.Material.Metal)
+		local diffuser = decorPart(parent, "CyberDiffuser", V(3.4, 0.08, 0.42), cf * CF(0, -0.22, 0), "78D6E3", Enum.Material.Glass, 0.14)
+		local light = parts.Light(diffuser, 19, 0.86)
+		light.Color = Color3.fromHex("8BE4F0")
 	elseif id == "Void" then
-		-- Static matte ceiling-corner cracks/tendrils: NO eyes, NO TargetAnomalyPart.
-		decorPart(parent, "VoidDecor", V(0.7, 1.9, 0.7), cf * CF(0, -0.95, 0) * angle(0.25, 0.4, 0.15), "6C499E", Enum.Material.Glass, 0.28)
+		-- Fractured floating obsidian halo + hovering violet crystal (NO eyes, NO TargetAnomalyPart).
+		decorPart(parent, "VoidCanopy", V(0.65, 0.10, 0.65), cf * CF(0, 0.40, 0), "20182E", Enum.Material.Basalt)
+		local hf = cf * CF(0, -0.75, 0) * angle(0.12, 0.2, -0.1)
+		decorPart(parent, "VoidHalo", V(2.4, 0.18, 0.18), hf * CF(0, 0.06, 1.11) * angle(0, 0.08, 0.06), "20182E", Enum.Material.Basalt)
+		decorPart(parent, "VoidHalo", V(2.4, 0.18, 0.18), hf * CF(0, -0.06, -1.11) * angle(0, -0.06, -0.08), "20182E", Enum.Material.Basalt)
+		decorPart(parent, "VoidHalo", V(0.18, 0.18, 2.04), hf * CF(1.11, -0.04, 0) * angle(0.09, 0, 0.05), "20182E", Enum.Material.Basalt)
+		decorPart(parent, "VoidHalo", V(0.18, 0.18, 2.04), hf * CF(-1.11, 0.05, 0) * angle(-0.07, 0, -0.06), "20182E", Enum.Material.Basalt)
+		local crystal = decorPart(parent, "VoidDecor", V(0.65, 1.35, 0.65), cf * CF(0, -0.75, 0) * angle(0.35, 0.55, 0.25), "7E54C2", Enum.Material.Glass, 0.22)
+		local light = parts.Light(crystal, 17, 0.72)
+		light.Color = Color3.fromHex("9A70E8")
+	end
+end
+
+local FIRE_CABINET_PALETTES = {
+	CyberNoir = { Casing = "1E2633", Frame = "587082", Gauge = "6CE0EE", Glass = "8AB8C4", Extinguisher = "B0222A" },
+	Medieval = { Casing = "5E201E", Frame = "453D35", Extinguisher = "B82424" },
+	Inferno = { Casing = "3B1F1C", Frame = "261E1D", Extinguisher = "B82424" },
+	Frost = { Casing = "436678", Frame = "7A9DB0", Extinguisher = "B82424" },
+	Overgrown = { Casing = "4E3A2B", Frame = "4B563E", Extinguisher = "B82424" },
+	Void = { Casing = "2B1E3B", Frame = "493463", Extinguisher = "B82424" },
+}
+
+local CABINET_CASING_PARTS = {
+	CabinetSideL = true,
+	CabinetSideR = true,
+	CabinetTop = true,
+	CabinetBottom = true,
+}
+
+local CABINET_FRAME_PARTS = {
+	CabinetFrameTop = true,
+	CabinetFrameBottom = true,
+	CabinetFrameLeft = true,
+	CabinetFrameRight = true,
+}
+
+local LAMP_METAL_PARTS = {
+	LampBase = true,
+	Stem = true,
+	FloorLampPole = true,
+	LampCollar = true,
+	LampFinial = true,
+}
+
+local function restyleRoomProps(roomModel, theme, decorFolder)
+	local id = theme.Id
+	local cabPalette = FIRE_CABINET_PALETTES[id]
+	local restyleCyberLamps = (id == "CyberNoir")
+	local restyleWarmVanity = (id == "Medieval" or id == "Inferno")
+	if not cabPalette and not restyleCyberLamps and not restyleWarmVanity then
+		return
+	end
+
+	for _, desc in roomModel:GetDescendants() do
+		if desc:IsDescendantOf(decorFolder) or isInsideBiomeWing(desc, roomModel) then
+			continue
+		end
+		if isExitElevatorSemantic(desc, roomModel) then
+			continue
+		end
+		if cabPalette and desc:IsA("Model") and desc.Name == "CorridorProp_FireCabinet" then
+			local casingColor = Color3.fromHex(cabPalette.Casing)
+			local frameColor = Color3.fromHex(cabPalette.Frame)
+			local extColor = Color3.fromHex(cabPalette.Extinguisher)
+			local gaugeColor = cabPalette.Gauge and Color3.fromHex(cabPalette.Gauge)
+			local glassColor = cabPalette.Glass and Color3.fromHex(cabPalette.Glass)
+			for _, p in desc:GetDescendants() do
+				if p:IsA("BasePart") then
+					if CABINET_CASING_PARTS[p.Name] then
+						p.Color = casingColor
+					elseif CABINET_FRAME_PARTS[p.Name] then
+						p.Color = frameColor
+					elseif p.Name == "Extinguisher" then
+						p.Color = extColor
+					elseif gaugeColor and p.Name == "Gauge" then
+						p.Color = gaugeColor
+					elseif glassColor and p.Name == "CabinetGlass" then
+						p.Color = glassColor
+					end
+				end
+			end
+		elseif restyleCyberLamps and desc:IsA("Model") and (desc.Name == "TableLamp" or desc.Name == "FloorLamp") then
+			for _, p in desc:GetDescendants() do
+				if p:IsA("BasePart") then
+					if p.Name == "Shade" then
+						p.Color = Color3.fromHex("202A36")
+						p.Material = Enum.Material.Metal
+					elseif LAMP_METAL_PARTS[p.Name] then
+						p.Color = Color3.fromHex("5E6F7E")
+						p.Material = Enum.Material.Metal
+					elseif p.Name == "Bulb" then
+						p.Color = Color3.fromHex("8BE6F2")
+						p.Material = Enum.Material.Glass
+					end
+				elseif p:IsA("PointLight") or p:IsA("SpotLight") then
+					p.Color = Color3.fromHex("95E4F0")
+				end
+			end
+		elseif desc:IsA("BasePart") and desc.Name == "VanityLamp" then
+			if restyleCyberLamps then
+				desc.Color = Color3.fromHex("7EDCE8")
+				desc.Material = Enum.Material.Glass
+				desc.Transparency = 0.14
+				for _, l in desc:GetDescendants() do
+					if l:IsA("PointLight") or l:IsA("SpotLight") then
+						l.Color = Color3.fromHex("90E2EE")
+					end
+				end
+			elseif restyleWarmVanity then
+				desc.Color = Color3.fromHex("D9A35F")
+				desc.Material = Enum.Material.Glass
+				desc.Transparency = 0.18
+				for _, l in desc:GetDescendants() do
+					if l:IsA("PointLight") or l:IsA("SpotLight") then
+						l.Color = Color3.fromHex("FFB96B")
+					end
+				end
+			end
+		end
 	end
 end
 
@@ -370,6 +559,8 @@ function ThemeApplier.Apply(roomModel, theme)
 		end
 	end
 
+	restyleRoomProps(roomModel, theme, decorFolder)
+
 	-- Layer 2: replace/augment tagged props (using Assets/Themes/<Id>/<PropType> when present).
 	local function removeOriginal(part)
 		if part:GetAttribute("ReplaceContainer") and part.Parent and part.Parent.Name == "DefaultPainting" then
@@ -393,8 +584,21 @@ function ThemeApplier.Apply(roomModel, theme)
 			removeOriginal(p)
 			buildPaintingReplacement(decorFolder, cf, theme)
 		elseif propType == "CeilingDecor" then
-			if theme.Id == "Golden" or theme.Id == "Medieval" or theme.Id == "Inferno" then removeOriginal(p) end
+			local roomKey = p:GetAttribute("RoomKey")
+			local segTag = p:GetAttribute("SegmentTag")
+			local beforeCount = #decorFolder:GetChildren()
+			removeOriginal(p)
 			buildCeilingDecor(decorFolder, cf, theme)
+			if roomKey or segTag then
+				local children = decorFolder:GetChildren()
+				for i = beforeCount + 1, #children do
+					local part = children[i]
+					if part:FindFirstChildOfClass("PointLight") then
+						if roomKey then part:SetAttribute("RoomKey", roomKey) end
+						if segTag then part:SetAttribute("SegmentTag", segTag) end
+					end
+				end
+			end
 		elseif propType == "CornerDecor" then
 			buildCornerDecor(decorFolder, cf, theme)
 		end

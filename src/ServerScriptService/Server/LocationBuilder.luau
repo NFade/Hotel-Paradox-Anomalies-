@@ -174,10 +174,14 @@ local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarg
 	if not isLarge then
 		local alcCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, 9.0)
 		local alcWallCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, 9.25)
+		local alcTrimCenter = outwardRoomFrame(cellCenter, roomSpec.Dir, 8.75)
 		block(model, "AlcoveFloor", V(7.0, 0.5, 6.0), alcCenter * CF(0, -0.25, 0), "382B32", Enum.Material.WoodPlanks, "Floor", cellTag)
 		block(model, "AlcoveCeiling", V(7.0, 0.5, 6.0), alcCenter * CF(0, 10.25, 0), "242135", nil, "Ceiling", cellTag)
 		for _, s in { -1, 1 } do
 			block(model, "AlcoveWall", V(WALL_T, WALL_H, 5.5), alcWallCenter * CF(s * 3.5, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
+			-- Inward-facing alcove millwork spanning d = 5.5..12.0 (width = 6.5) seamlessly matching corridor walls.
+			local alcWallFrame = alcTrimCenter * CF(s * 3.5, 0, 0) * angle(0, -s * math.pi / 2, 0)
+			archDetail.WallMillwork(model, alcWallFrame, 6.5, cellTag, { FaceZ = WALL_T / 2, InwardSign = 1 })
 		end
 	end
 	-- Continuous carpet runner spanning d = 2.8..12.0 (center d = 7.4) with zero gap/overlap against hub carpet.
@@ -295,7 +299,9 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 		lamp:SetAttribute("SegmentTag", cellTag)
 		tagProp(lamp, "CeilingDecor")
 		parts.Light(lamp, if isLarge then 22 else 16, if isLarge then 0.95 else 0.65)
-		archDetail.CeilingBeams(model, center, innerW, innerW, cellTag)
+		if cell.IsAtrium then
+			archDetail.CeilingBeams(model, center, innerW, innerW, cellTag, { OffsetsZ = { -5.5, 5.5 } })
+		end
 	end
 
 	-- Place compact wall-tucked corridor prop first so tall props skip overlapping wall paintings.
@@ -353,7 +359,7 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 		else
 			-- Closed solid wall fitting strictly between corner pillars.
 			block(model, "Wall", V(innerW, WALL_H, WALL_T), fFace * CF(0, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
-			archDetail.WallMillwork(model, fFace, innerW, cellTag, { SkipPilasters = (dirName == tallPropDir) })
+			archDetail.WallMillwork(model, fFace, innerW, cellTag, { IncludePilasters = (cell.IsAtrium and innerW >= 18) })
 			-- Decor slots sit INSIDE the corridor (+Z_local from fFace wall center) facing inward.
 			if not (cell.IsStair and dirName == cell.FlightSide) and not (cell.IsAtrium and dirName == "E") and dirName ~= tallPropDir then
 				local decorAnchor = parts.Marker(model, "WallLampSlot", fFace * CF(-3.2, 6.2, 0.55) * angle(0, math.pi, 0))

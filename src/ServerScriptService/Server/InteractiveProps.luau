@@ -582,8 +582,8 @@ local function bindSinkFaucet(inst, ownerUserId)
 			if running then
 				basinTween = tweenService:Create(basinWater, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 					Transparency = 0.38,
-					Size = Vector3.new(2.65, 0.18, 1.32),
-					CFrame = baseBasinCF * CFrame.new(0, 0.07, 0),
+					Size = Vector3.new(2.56, 0.40, 1.32),
+					CFrame = baseBasinCF * CFrame.new(0, 0.18, 0),
 				})
 			else
 				basinTween = tweenService:Create(basinWater, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
