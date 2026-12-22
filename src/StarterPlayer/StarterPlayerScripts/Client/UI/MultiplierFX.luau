@@ -6,7 +6,7 @@ local soundService = game:GetService("SoundService")
 local tweenService = game:GetService("TweenService")
 local userInput = game:GetService("UserInputService")
 
-local PING_SOUND = "rbxasset://sounds/electronicpingshort.wav"
+local PING_SOUND = "rbxasset://sounds/volume_slider.ogg"
 local INK = Color3.fromHex("11192C")
 local CARD_BG = Color3.fromHex("0E1526")
 local WHITE = Color3.fromHex("FFFFFF")
@@ -246,7 +246,7 @@ local function getRemote(remotesMod, name)
 	return remotesMod:WaitForChild(name)
 end
 
-return function(_hud)
+return function(hud)
 	local player = players.LocalPlayer
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "HotelMultiplierFX"

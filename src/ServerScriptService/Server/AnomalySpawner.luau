@@ -111,7 +111,8 @@ function Spawner.SupportsAnchor(anomalyCfg, anchor, modifierId, ignoreRequiredKi
 	end
 
 	if anomalyCfg.IsLarge then
-		if isHidden or SMALL_CLASSES[anchorClass] or allowGiant == false then
+		local ambush = anomalyCfg.Id == "Pursuer" and getAttr(anchor, "AllowPursuer") == true
+		if isHidden or SMALL_CLASSES[anchorClass] or (allowGiant == false and not ambush) then
 			return false
 		end
 	end

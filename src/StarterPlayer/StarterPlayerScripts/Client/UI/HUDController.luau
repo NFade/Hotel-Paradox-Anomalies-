@@ -2,10 +2,7 @@ local input = game:GetService("UserInputService")
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local remote = require(shared:WaitForChild("Remotes"))
 local config = require(shared.Configs.UpgradesConfig)
-local anomalies = require(shared.Configs.AnomaliesConfig)
-local locations = require(shared.Configs.LocationsConfig)
-local themes = require(shared.Configs.HotelThemesConfig).List
-local modifiers = require(shared.Configs.RarityConfig).Modifiers
+local IndexUI = require(script.Parent.IndexUI)
 local player = game:GetService("Players").LocalPlayer
 local HUD = { State = {} }
 local ink, white, mint, gold = "11192C", "FFFFFF", "72FEDD", "FFCA76"
@@ -31,30 +28,6 @@ local function box(parent, name, size, pos, bg, fg, maxSize, button)
 	return item
 end
 
-local function indexText(state)
-	local lines, seen = {}, {}
-	for _, item in anomalies do
-		local record = state.Index.Anomalies[item.Id]
-		if record then
-			for id in record.Modifiers do seen[id] = true end
-		end
-		table.insert(lines, item.Tier.."   /   "..(if record then item.Name.."  ×"..record.Count else "???   🔒 Scan"))
-	end
-	local rooms, mods = {}, {}
-	for _, room in locations do
-		table.insert(rooms, if state.Index.Locations[room.Id] then room.Name else "???")
-	end
-	for _, mod in modifiers do
-		table.insert(mods, if seen[mod.Id] then mod.Id else "???")
-	end
-	local themeList = {}
-	local discoveredThemes = state.Index.Themes or {}
-	for _, theme in themes do
-		table.insert(themeList, if discoveredThemes[theme.Id] then theme.Name else "???")
-	end
-	return table.concat(lines,"\n").."\n\nCLEAR  /  "..table.concat(rooms," • ").."\nTHEMES  /  "..table.concat(themeList," • ").."\nMODS  /  "..table.concat(mods," • ")
-end
-
 local function prestigeText(state)
 	local p = state.Prestige
 	return string.format("P%d   →   P%d      •      CASH ×%g    LUCK ×%g\nNeed $%g   +   Luck Lv.%d\nResets cash & levels   /   Start with $%g\nKeep Index, XP and Vault\n\nP1   Hard Shift + Vault 04\nP2   Double mods + speed  (planned)\nP3   Vault 05 + Rift  (Rift planned)\nP4+   Faster decoding  (planned)",
@@ -66,6 +39,7 @@ function HUD.Start()
 	gui.ResetOnSpawn, gui.Name, gui.DisplayOrder = false, "HotelHUD", 5
 	gui.Parent = player:WaitForChild("PlayerGui")
 	HUD.Gui = gui
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	local bar = Instance.new("Frame")
 	bar.AnchorPoint, bar.Position = Vector2.new(0.5,0), UDim2.new(0.5,0,0,5)
 	bar.Size, bar.BackgroundTransparency = UDim2.new(0.97,0,0,38), 1
@@ -84,6 +58,8 @@ function HUD.Start()
 	local index = tile("Index",0.82,0.09,"34446A",white,true)
 	local leave = tile("Leave",0.91,0.09,"99294C",white,true)
 	index.Text, leave.Text, leave.Visible = "Index", "Lobby", false
+	local goals = box(bar,"Goals",UDim2.new(0.25,0,0,38),UDim2.fromOffset(0,44),"34446A",white,15,true)
+	goals.Text = "Цели и награды"
 	local hint = box(bar,"Hint",UDim2.new(0.47,0,0,38),UDim2.new(0.51,0,0,44),ink,white,15)
 	hint.AnchorPoint, hint.BackgroundTransparency = Vector2.new(0.5,0), 0.18
 	local keyBadge = box(bar,"KeyBadge",UDim2.fromOffset(78,28),UDim2.new(0.51,0,0,86),gold,ink,14)
@@ -98,6 +74,7 @@ function HUD.Start()
 	panel.Name, panel.BackgroundColor3 = "Menu", Color3.fromHex(ink)
 	panel.Size, panel.Position = UDim2.new(0.92,0,1,-62), UDim2.new(0.5,0,0.5,24)
 	panel.AnchorPoint, panel.Visible, panel.Active = Vector2.new(0.5,0.5), false, true
+	panel.ZIndex = 3
 	panel.Parent = gui
 	-- Transparent Modal button unlocks the mouse cursor automatically when LockFirstPerson is active.
 	local panelModal = Instance.new("TextButton")
@@ -128,16 +105,23 @@ function HUD.Start()
 	local body = box(panel,"Details",UDim2.new(1,-12,1,-94),UDim2.fromOffset(6,43),"1E2942",white,17)
 	local confirm = box(panel,"Confirm",UDim2.new(1,-12,0,38),UDim2.new(0,6,1,-44),mint,ink,16,true)
 	confirm.Modal = true
+	local journal = IndexUI.new(panel, function(...) remote.Action:FireServer(...) end)
 	local mode
 	local function renderMenu()
 		local state = HUD.State
 		if not state.Index then return end
-		title.Text = if mode == "Index" then "FIELD INDEX    /    "..state.XP.." XP" else "PRESTIGE"
-		body.Text = if mode == "Index" then indexText(state) else prestigeText(state)
-		confirm.Text = if mode == "Index" then "Close" elseif state.Location then "Return to lobby first" else "Confirm Prestige"
+		local small = mode == "Prestige"
+		body.Visible, confirm.Visible = small, small
+		max.MaxSize = if small then Vector2.new(440,360) elseif mode == "Index" then Vector2.new(836,735) else Vector2.new(555,515)
+		title.Text = if small then "PRESTIGE" elseif mode == "Goals" then "ЦЕЛИ  /  НАГРАДЫ" else "INDEX    •    "..state.XP.." XP    /    3.5"
+		if small then
+			body.Text = prestigeText(state)
+			confirm.Text = if state.Location then "Return to lobby first" else "Confirm Prestige"
+		end
+		journal(mode, state)
 	end
 	local function toggle(which)
-		if not HUD.State.Index then return end
+		if not HUD.State.Index or HUD.State.AwaitingChoice or HUD.RetryOffer.Visible or HUD.PayoutOpen then return end
 		panel.Visible = not panel.Visible or mode ~= which
 		if panel.Visible then cursorUnlock.Visible = false end
 		mode = which
@@ -147,10 +131,13 @@ function HUD.Start()
 		if processed then return end
 		if event.KeyCode == Enum.KeyCode.I then
 			toggle("Index")
+		elseif event.KeyCode == Enum.KeyCode.G then
+			toggle("Goals")
 		elseif event.KeyCode == Enum.KeyCode.Tab and HUD.State.Location ~= nil and not panel.Visible and not (HUD.RetryOffer and HUD.RetryOffer.Visible) then
 			cursorUnlock.Visible = not cursorUnlock.Visible
 		end
 	end)
+	goals.Activated:Connect(function() toggle("Goals") end)
 	index.Activated:Connect(function() toggle("Index") end)
 	prestige.Activated:Connect(function() toggle("Prestige") end)
 	close.Activated:Connect(function() panel.Visible = false end)
@@ -162,15 +149,27 @@ function HUD.Start()
 	film.Activated:Connect(function() remote.Action:FireServer("Film") end)
 	leave.Activated:Connect(function() remote.Action:FireServer("Leave") end)
 	local token = 0
-	remote.Toast.OnClientEvent:Connect(function(text, hex)
+	local function showToast(text, hex)
 		token += 1
 		local current = token
 		toast.Text, toast.BackgroundColor3, toast.Visible = text, Color3.fromHex(hex), true
 		task.delay(2.4,function() if current == token then toast.Visible = false end end)
+	end
+	remote.Toast.OnClientEvent:Connect(showToast)
+	remote.JoinGroup.OnClientEvent:Connect(function()
+		if config.GroupId <= 0 then return end
+		local ok = pcall(function() game:GetService("GroupService"):PromptJoinAsync(config.GroupId) end)
+		showToast(if ok then "После вступления повторите проверку на стенде" else "Группа недоступна", gold)
 	end)
 	remote.Update.OnClientEvent:Connect(function(state)
 		local old = HUD.State
 		HUD.State = state
+		local ready = state.Daily.Available
+		for _, q in state.Quests do
+			if q.Progress == q.Goal then ready = true end
+		end
+		goals.Text = if ready then "Цели  •  🎁" else "Цели и награды"
+		goals.TextColor3 = Color3.fromHex(if ready then gold else white)
 		if old.Location ~= state.Location or old.Serial ~= state.Serial then
 			panel.Visible = false
 			cursorUnlock.Visible = false

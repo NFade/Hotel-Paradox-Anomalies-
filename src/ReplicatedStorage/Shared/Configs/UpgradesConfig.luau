@@ -83,9 +83,9 @@ function Config.MultiScanMult(count: number): number
 	return 3.0
 end
 
-function Config.TotalLuck(level: number, prestige: number, member: boolean, found: number, streak: number): number
+function Config.TotalLuck(level: number, prestige: number, member: boolean, found: number, streak: number, setBonus: number?): number
 	local base = 1 + level * Config.LuckPerLevel + (if member then Config.GroupBonus else 0)
-		+ math.floor(found / 5) * 0.1 + math.min(streak, Config.MaxStreakBonusSteps) * Config.StreakLuck
+		+ (setBonus or 0) + math.floor(found / 5) * 0.1 + math.min(streak, Config.MaxStreakBonusSteps) * Config.StreakLuck
 	return base * 2 ^ prestige
 end
 

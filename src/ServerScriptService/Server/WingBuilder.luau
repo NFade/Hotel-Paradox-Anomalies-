@@ -746,7 +746,7 @@ local function rift(make)
 		local tilt = CF(6.7*side,7,z)*angle(0,z*0.14,math.pi+side*0.2)
 		make("InvertedTable", V(5,0.5,4), tilt, "A6749A", Enum.Material.Wood)
 		for _, x in {-1.9,1.9} do
-			make("CeilingLeg", V(0.45,3.2,0.45), tilt*CF(x,-1.7,-1.4), "603963", Enum.Material.Wood)
+			make("CeilingLeg", V(0.45,2.5,0.45), tilt*CF(x,-1.35,-1.4), "603963", Enum.Material.Wood)
 		end
 		make("ObliqueFrame", V(0.5,5,4), CF(side*9.7,5,z)*angle(0,0,side*0.23), "AB567F", neon)
 	end
@@ -812,6 +812,10 @@ function Wing.Build(model, frame, kind, anchors, door, level, seed)
 		local marker = interior.Anchor(anchors, name, frame * CF(x, y + 0.1, z) * angle(0, math.pi, 0),
 			zone, customKind or kind, kind, anchorClass or "Medium", allowGiant == true)
 		marker:SetAttribute("Level", level)
+		-- Ambush corners fit a standard pursuer but not a scaled-up model.
+		if name == "Dining_Screen" or name == "Dining_Bar" or name == "Poolrooms_Deep" then
+			marker:SetAttribute("AllowPursuer", true)
+		end
 		if isHidden then
 			marker:SetAttribute("Hidden", true)
 		end

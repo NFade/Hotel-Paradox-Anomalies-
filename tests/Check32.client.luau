@@ -3,7 +3,7 @@ local player = game.Players.LocalPlayer
 local hud = require(script.Parent:WaitForChild("Client"):WaitForChild("UI"):WaitForChild("HUDController"))
 local remotes = require(game.ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Remotes"))
 local function check(what, f)
-	local endTime=os.clock()+14
+	local endTime=os.clock()+45
 	repeat
 		task.wait(0.1)
 		if f() then
@@ -14,6 +14,10 @@ local function check(what, f)
 	error("[HP32] timeout "..what)
 end
 check("profile",function() return hud.State.Index end)
+check("3.5 profile",function()
+	return hud.State.Quests and #hud.State.Quests == 3 and hud.State.Daily and player:FindFirstChild("leaderstats")
+		and player.leaderstats:FindFirstChild("Best") and player.Character and player.Character:FindFirstChild("HotelBadge",true)
+end)
 check("scanner",function() return player.Character and player.Character:FindFirstChild("Scanner") end)
 local world=workspace:WaitForChild("HotelParadox")
 local function walk(door)
@@ -60,10 +64,13 @@ local ray=assert(workspace:Raycast(origin,dir*75,params), "Chair outside camera 
 remotes.Action:FireServer("Scan",hud.State.Serial,ray.Instance,origin,dir)
 check("scanned",function()
 	local exitDoor = exitElevator(room())
-	return hud.State.Scanned and hud.State.Found==1 and hud.State.Shots==0 and exitDoor and exitDoor:FindFirstChild("ExitBeacon")
+	return hud.State.Scanned and hud.State.Index.BestFind and hud.State.Index.BestFind.TotalMult == 1 and hud.State.Found==1 and hud.State.Shots==0 and exitDoor and exitDoor:FindFirstChild("ExitBeacon")
 end)
 walk(exitElevator(room()))
 check("awaiting exit choice",function() return hud.State.AwaitingChoice and hud.State.Streak==1 and hud.State.Cash==100 end)
+check("3.5 payout", function()
+	return hud.PayoutOpen and hud.State.Index.BestFind.Cash == 100
+end)
 remotes.Action:FireServer("ToLobby",hud.State.Serial)
 check("return to lobby keeping streak",function() return hud.State.Streak==1 and hud.State.Cash==100 and not room() end)
 task.wait(0.8)

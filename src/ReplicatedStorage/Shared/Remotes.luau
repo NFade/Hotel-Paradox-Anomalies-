@@ -12,6 +12,6 @@ end
 
 return {
 	Action = event("Action"), Update = event("Update"),
-	Toast = event("Toast"), Scare = event("Scare"),
+	JoinGroup = event("JoinGroup"), Toast = event("Toast"), Scare = event("Scare"),
 	Banner = event("Banner"), Payout = event("Payout"),
 }

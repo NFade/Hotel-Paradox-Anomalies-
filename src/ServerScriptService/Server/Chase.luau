@@ -4,6 +4,7 @@ local shared = game:GetService("ReplicatedStorage").Shared
 local config = require(shared.Configs.UpgradesConfig)
 local remotes = require(shared.Remotes)
 local doors = require(script.Parent.Doors)
+local stairRoute = require(script.Parent.StairRoute)
 local Chase = {}
 
 local function horizontal(offset)
@@ -39,9 +40,9 @@ function Chase.Start(player, room, caught)
 				AgentCanJump = false,
 				WaypointSpacing = 4,
 			})
-			local ok = pcall(function() path:ComputeAsync(from+lift,goal+lift) end)
+			local ok, points = pcall(stairRoute, room.Model, path, from+lift, goal+lift)
 			if not closed then
-				route = if ok and path.Status == Enum.PathStatus.Success then path:GetWaypoints() else {}
+				route = if ok and points then points else {}
 				index = 2
 			end
 			path:Destroy()

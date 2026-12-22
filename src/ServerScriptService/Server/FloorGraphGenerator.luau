@@ -500,21 +500,21 @@ end
 
 local function tryAttach(lists, occupied, level, spec, rng)
 	local w, d = roomSize(spec.Kind, spec.Variant)
-	local isUpperPool = (level == 2 and spec.Kind == "Poolrooms")
+	local needsClearanceBelow = level == 2 and (spec.Kind == "Poolrooms" or spec.Kind == "Void")
 	local candidates = {}
 	for _, cell in lists[level] do
 		-- Never attach any room to Atrium, StairSegment, or ExitHall.
 		if cell.IsAtrium or cell.IsExit or cell.IsStair then continue end
 		for _, dirName in freeFaces(cell) do
 			local fp = footprintCells(cell.GX, cell.GZ, dirName, w, d)
-			if canPlaceFootprint(occupied, level, fp, isUpperPool) then
+			if canPlaceFootprint(occupied, level, fp, needsClearanceBelow) then
 				table.insert(candidates, { Cell = cell, Dir = dirName, Footprint = fp })
 			end
 		end
 	end
 	if #candidates == 0 then return false end
 	local chosen = candidates[rng:NextInteger(1, #candidates)]
-	reserveFootprint(occupied, level, chosen.Footprint, spec.Id or spec.Kind, isUpperPool)
+	reserveFootprint(occupied, level, chosen.Footprint, spec.Id or spec.Kind, needsClearanceBelow)
 	local room = {
 		Id = spec.Id,
 		Kind = spec.Kind,

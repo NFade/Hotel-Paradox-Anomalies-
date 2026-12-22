@@ -119,7 +119,7 @@ function anomaly.Spawn(ctx)
 	snapSound.RollOffMaxDistance = 24
 	snapSound.Parent = lid
 	pcall(function()
-		snapSound.SoundId = "rbxasset://sounds/impact_wood.mp3"
+		snapSound.SoundId = "rbxasset://sounds/action_jump_land.mp3"
 	end)
 
 	model.Parent = ctx.RoomModel

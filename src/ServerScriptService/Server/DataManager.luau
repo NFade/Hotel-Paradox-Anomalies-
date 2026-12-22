@@ -3,11 +3,14 @@ local studio = game:GetService("RunService"):IsStudio()
 local ProfileStore = require(game:GetService("ServerScriptService").ServerPackages.ProfileStore)
 local config = require(game:GetService("ReplicatedStorage").Shared.Configs.UpgradesConfig)
 local progression = require(script.Parent.Progression)
+local quests = require(script.Parent.QuestsManager)
+local rewards = require(script.Parent.Rewards)
 local store = ProfileStore.New(if studio then "HotelParadox_Studio_v1" else "HotelParadox_v1", {
 	Cash = 0, XP = 0, Prestige = 0, BestStreak = 0,
 	Upgrades = { LuckLevel = 0, FilmLevel = 0, DroneUnlocked = false, DroneSpeedLevel = 0, DroneLuckLevel = 0 },
-	Index = { Anomalies = {}, Locations = {}, Themes = {}, EquippedTitle = "", EquippedShowcaseId = "" },
+	Index = { Anomalies = {}, Locations = {}, Themes = {}, Rooms = {}, Modifiers = {}, EquippedTitle = "", EquippedShowcaseId = "" },
 	Vault = { MaxSlots = 3, Doors = {}, FirstStarted = false },
+	RedeemedCodes = {}, LastDailyDay = -1, DailyStep = 0, GroupPaid = false,
 	LastLogoutUnix = 0, MockExtraScan = false, CompletedFirstOnboarding = false, CleanRooms = 0, SeenCleanIntro = false,
 })
 local sessions = {}
@@ -17,6 +20,20 @@ function DataManager.Get(player)
 	local session = sessions[player]
 	if session and session.Profile:IsActive() then return session end
 	return nil
+end
+
+function DataManager.HasAccess()
+	return ProfileStore.DataStoreState == "Access"
+end
+
+function DataManager.CheckGroup(player, session)
+	if config.GroupId <= 0 or session.CheckingGroup then return nil end
+	session.CheckingGroup = true
+	local ok, member = pcall(function() return player:IsInGroupAsync(config.GroupId) end)
+	session.CheckingGroup = false
+	if not ok or DataManager.Get(player) ~= session then return nil end
+	session.Member = member
+	return rewards.Group(session.Data, member)
 end
 
 function DataManager.Load(player, onLoaded)
@@ -41,6 +58,8 @@ function DataManager.Load(player, onLoaded)
 	end
 	profile:Reconcile()
 	local data = profile.Data
+	progression.Reconcile(data.Index)
+	quests.Init(data)
 	data.Vault.MaxSlots = progression.Slots(data.Prestige)
 	-- Old MVP doors were complimentary samples, never real drone finds.
 	if not data.Upgrades.DroneUnlocked then
@@ -56,13 +75,7 @@ function DataManager.Load(player, onLoaded)
 	end)
 	print("[Hotel Paradox] Profile loaded", player.Name, ProfileStore.DataStoreState)
 	onLoaded(player)
-	if config.GroupId > 0 then
-		local success, member = pcall(function() return player:IsInGroup(config.GroupId) end)
-		if success and member and DataManager.Get(player) == session then
-			session.Member = true
-			onLoaded(player)
-		end
-	end
+	if DataManager.CheckGroup(player, session) then onLoaded(player) end
 end
 
 function DataManager.Close(player)

@@ -8,6 +8,10 @@ local themes = require(shared.Configs.HotelThemesConfig)
 local roll = require(shared.Utils.WeightedRoll)
 local dataManager = require(script.Parent.DataManager)
 local progression = require(script.Parent.Progression)
+local catalog = require(shared.Configs.IndexCatalog)
+local boards = require(script.Parent.LeaderboardManager)
+local quests = require(script.Parent.QuestsManager)
+local rewards = require(script.Parent.Rewards)
 local builder = require(script.Parent.LocationBuilder)
 local spawner = require(script.Parent.AnomalySpawner)
 local vault = require(script.Parent.OfflineVaultManager)
@@ -36,9 +40,12 @@ function Shift.Update(player)
 	local session = dataManager.Get(player)
 	if not session then return end
 	local data, room = session.Data, runs[player]
+	boards.Update(player, data, room == nil)
+	local daily = rewards.Daily(data, os.time())
+	session.DailyDate = daily.Date
 	remotes.Update:FireClient(player, {
 		Cash = data.Cash, XP = data.XP, Level = data.Upgrades.LuckLevel, FilmLevel = data.Upgrades.FilmLevel or 0,
-		Prestige = data.Prestige,
+		Prestige = data.Prestige, Quests = data.Quests.Slots, Daily = daily, Member = session.Member,
 		Streak = session.Streak, Luck = luck(session), Index = data.Index, Timers = vault.Timers(data),
 		Location = room and room.Location.Name, Scanned = room and room.Found > 0,
 		Found = room and room.Found, TotalAnomalies = room and #room.Encounters or 0,
@@ -70,7 +77,7 @@ function Shift.Loaded(player)
 		task.spawn(function()
 			while task.wait(1) and dataManager.Get(player) == session do
 				local finds,earned = vault.Tick(session.Data,rng,os.time(),false)
-				if finds > 0 or earned > 0 then
+				if finds > 0 or earned > 0 or session.DailyDate ~= math.floor(os.time() / 86400) then
 					Shift.Update(player)
 					if finds > 0 and not runs[player] then toast(player,"Дрон доставил находку в Vault") end
 				end
@@ -238,6 +245,10 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 	spawner.Spawn(room, player, rng)
 	goldenKey.Spawn(room, player, rng, luck(session), forceKey, function()
 		if runs[player] ~= room then return end
+		if mode ~= "Preview" then
+			quests.Advance(data, "Key")
+			progression.RecordBest(data, room)
+		end
 		Shift.Update(player)
 		remotes.Banner:FireClient(player, {
 			Kind = "Key",
@@ -285,12 +296,19 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 				end
 			end
 			local awaitChoice = (not vaultSlot and mode ~= "Preview")
-			if awaitChoice then
-				root.AssemblyLinearVelocity = Vector3.zero
-				root.AssemblyAngularVelocity = Vector3.zero
-				root.Anchored = true
+			local okReward, cash, breakdown = pcall(progression.Reward, data, room, session.Streak)
+			if not okReward or type(breakdown) ~= "table" then
+				warn("progression.Reward failed on exit: " .. tostring(cash))
+				Shift.Reset(player, true, true)
+				if player.Parent then
+					toast(player, "Ошибка расчёта награды — возврат в лобби", "FFD66E")
+				end
+				return
 			end
-			local cash, breakdown = progression.Reward(data, room, session.Streak)
+			if not vaultSlot then
+				local okQ, errQ = pcall(quests.Advance, data, "Floor")
+				if not okQ then warn("quests.Advance failed on exit: " .. tostring(errQ)) end
+			end
 			if vaultSlot then
 				remotes.Payout:FireClient(player, breakdown)
 				data.Vault.Doors[tostring(vaultSlot)] = nil
@@ -300,7 +318,11 @@ local function nextRoom(player, session, mode, vaultSlot, location, encounters, 
 				if onboarding == 1 or data.BestStreak >= 2 then
 					data.CompletedFirstOnboarding = true
 				end
-				vault.Advance(data, os.time())
+				local okV, errV = pcall(vault.Advance, data, os.time())
+				if not okV then warn("vault.Advance failed on exit: " .. tostring(errV)) end
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+				root.Anchored = true
 				room.AwaitingChoice = true
 				breakdown.AwaitChoice = true
 				breakdown.Serial = room.Serial
@@ -391,7 +413,22 @@ local function interact(player, part, id)
 	if not session or not root or runs[player] or (session.EnteringUntil and os.clock() < session.EnteringUntil) or (root.Position-part.Position).Magnitude > 12 then return end
 	if os.clock() < (session.InteractAt or 0) then return end
 	session.InteractAt = os.clock()+0.55
-	if id == "Luck" then
+	if id == "Group" then
+		if config.GroupId <= 0 then
+			toast(player, "Группа пока не подключена")
+			return
+		end
+		local cash = dataManager.CheckGroup(player, session)
+		if not dataManager.Get(player) then return end
+		if cash == nil then
+			toast(player, "Проверка недоступна. Попробуйте позже")
+		elseif session.Member then
+			Shift.Update(player)
+			toast(player, "+30% Luck" .. (if cash > 0 then "   +$500" else "   •   Бонус получен"))
+		else
+			remotes.JoinGroup:FireClient(player)
+		end
+	elseif id == "Luck" then
 		upgrade(player, session)
 	elseif id == "Film" then
 		upgradeFilm(player, session)
@@ -498,8 +535,8 @@ local function scan(player, session, serial, hit, origin, direction)
 	room.FirstFound = room.FirstFound or item
 	-- Capture actual room/wing multiplier at scan time (so roaming Pursuer/WanderingGhost outside Backrooms = x1.0).
 	local actualPos = (item.Target and item.Target:IsA("PVInstance") and item.Target:GetPivot().Position) or (living(player) and living(player).Position)
-	local roomMult, roomName = progression.RoomMult(item, room.Model, actualPos)
-	item.CapturedRoomMult, item.CapturedRoomName = roomMult, roomName
+	local roomMult, roomName, roomId = progression.RoomMult(item, room.Model, actualPos)
+	item.CapturedRoomMult, item.CapturedRoomName, item.CapturedRoomId = roomMult, roomName, roomId
 	if room.HintTarget == item then room.Hint, room.HintTarget = nil, nil end
 	if item.Anomaly.Hazard then chase.Stun(room) end
 	openExitElevator(room.Model, room.Model:FindFirstChild("ExitElevator", true))
@@ -507,12 +544,15 @@ local function scan(player, session, serial, hit, origin, direction)
 	local sample = room.Vault and session.Data.Vault.Doors[tostring(room.Vault)]
 	local fresh, bonus = false, ""
 	if room.Mode ~= "Preview" and (not sample or not sample.Logged) then
-		fresh = progression.Log(session.Data, anomaly, modifier)
+		fresh = progression.Log(session.Data, anomaly, modifier, roomId)
+		if roomMult > 1 then quests.Advance(session.Data, "Special") end
+		if room.Found == 2 then quests.Advance(session.Data, "Combo") end
 		if sample then sample.Logged = true end
 		if room.Found > 1 then
 			local cash, xp = progression.Bonus(session.Data,room,session.Streak,item)
 			bonus = "  +$"..cash.."  +"..xp.." XP"
 		end
+		progression.RecordBest(session.Data, room)
 	end
 	local prefix = if modifier.Id == "Normal" then "" else modifier.Id.." "
 	local remaining = #room.Encounters - room.Found
@@ -603,6 +643,7 @@ function Shift.Start()
 	arrival = require(script.Parent.LobbyBuilder)(world, interact)
 	world.Lobby.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	world.Parent = workspace
+	boards.Start(world.Lobby, dataManager.HasAccess)
 	if studio then
 		local preview = Instance.new("BindableFunction")
 		preview.Name = "HotelFloorPreview"
@@ -660,7 +701,24 @@ function Shift.Start()
 		if now < (session.ActionAt or 0) then return end
 		session.ActionAt = now+0.12
 		local room = runs[player]
-		if action == "NextFloor" and room and room.AwaitingChoice and not room.ChoiceHandled and room.Serial == (...) then
+		if action == "EquipBadge" then
+			local key = ...
+			if type(key) == "string" and #key <= 64 and catalog.Badge(session.Data.Index, key) then
+				session.Data.Index.EquippedShowcaseId = key
+				Shift.Update(player)
+				toast(player, "Бейдж обновлён • виден в лобби", "72FEDD")
+			end
+		elseif action == "ClaimQuest" or action == "ClaimDaily" or action == "Code" then
+			local cash = if action == "ClaimQuest" then quests.Claim(session.Data, ...)
+				elseif action == "ClaimDaily" then rewards.ClaimDaily(session.Data, os.time())
+				else rewards.Code(session.Data, ...)
+			Shift.Update(player)
+			if cash > 0 then
+				toast(player, "Награда   +$" .. cash, "72FEDD")
+			else
+				toast(player, if action == "Code" then "Код неверный или уже использован" else "Награда пока недоступна")
+			end
+		elseif action == "NextFloor" and room and room.AwaitingChoice and not room.ChoiceHandled and room.Serial == (...) then
 			room.ChoiceHandled = true
 			room.AwaitingChoice = false
 			local root = living(player)

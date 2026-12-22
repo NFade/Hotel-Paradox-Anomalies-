@@ -172,8 +172,8 @@ for _, location in locationsConfig do
 				assert(not cellSet[rm.Level][k], "Room overlaps corridor at " .. k)
 				assert(not roomOcc[rm.Level][k], "Rooms overlap at " .. k)
 				roomOcc[rm.Level][k] = true
-				if rm.Level == 2 and rm.Kind == "Poolrooms" then
-					assert(not cellSet[1][k] and not roomOcc[1][k], "Space under upper Poolrooms occupied at " .. k)
+				if rm.Level == 2 and (rm.Kind == "Poolrooms" or rm.Kind == "Void") then
+					assert(not cellSet[1][k] and not roomOcc[1][k], "Space under upper pool or shaft occupied at " .. k)
 				end
 			end
 		end
@@ -242,7 +242,7 @@ local payRoom = { FirstFound = { Anomaly = hazard, Modifier = normal }, Location
 local expectedPay = math.round(config.BaseCash * rarity.Locations[loc.Tier].Pay * 20 * 1.5 * config.CashMult(d.Prestige) * hazard.Pay * config.HazardMult)
 local breakdown = prog.Breakdown(d, payRoom, 0, payRoom.FirstFound)
 local rewarded, rewardBreakdown = prog.Reward(d, payRoom, 0)
-assert(rewarded == expectedPay and breakdown.Total == rewarded and rewardBreakdown.Total == rewarded and d.Index.Themes.Inferno == true)
+assert(rewarded == expectedPay and breakdown.Total == rewarded and rewardBreakdown.Total == rewarded and d.Index.Themes.Inferno.Count == 1)
 
 -- Room multiplier contract checks (all 8 room kinds)
 local expectedRoomMults = {
@@ -285,7 +285,7 @@ do
 		return true
 	end
 	for s = 1, 32 do
-		local m = builder.Generate(loc, s, themesConfig.ById.Classic)
+		local m = builder.Generate(locationsById.Hotel_Expanded_Promenade, s, themesConfig.ById.Classic)
 		local br = assert(m:FindFirstChild("Backrooms"), "Missing Backrooms wing")
 		local pr = assert(m:FindFirstChild("Poolrooms"), "Missing Poolrooms wing")
 		local bv = br:GetAttribute("Variant")
@@ -315,6 +315,7 @@ end
 do
 	local specs = assert(interior.Specs, "Missing Interior.Specs table")
 	local function getSpec(kind, name)
+		if kind == "Wing" then return require(server.WingBuilder).Sizes[name] end
 		return specs[name] or (specs[kind] and specs[kind][name])
 	end
 	local expectedSpecs = {
@@ -388,6 +389,7 @@ do
 	-- Build 3.4.6: FloorLamp / TableLamp real light sources & CorridorProps inward wall check.
 	local checkedFloorLamp, checkedTableLamp, checkedCorridorProp = 0, 0, 0
 	for seed = 1, 20 do
+		if seed % 4 == 0 then task.wait() end
 		local m = builder.Generate(locationsById["Hotel_Uncommon_Linen"] or loc, seed, themesConfig.ById.Classic)
 		for _, desc in m:GetDescendants() do
 			if desc:IsA("Model") and (desc.Name == "FloorLamp" or desc.Name == "TableLamp") then
@@ -503,6 +505,7 @@ local spawnTestLocs = {
 local spawnedCombos = 0
 for _, an in catalog do
 	for _, m in rarity.Modifiers do
+		task.wait()
 		local spawned = false
 		for _, candLoc in spawnTestLocs do
 			local model = builder.Generate(candLoc, 7, themesConfig.ById.Classic)
@@ -635,6 +638,7 @@ do
 	local seenAnims = {}
 	local sawWallBand = false
 	for seed = 1, 20 do
+		if seed % 4 == 0 then task.wait() end
 		local m = builder.Generate(locationsById["Hotel_Uncommon_Linen"] or loc, seed, themesConfig.ById.Classic)
 		builder.Place(m, 5, false)
 		local stairs = m:FindFirstChild("Stairs")
@@ -685,12 +689,12 @@ end
 do
 	local expectedCombo = { [1] = 1.0, [2] = 1.25, [3] = 1.5, [4] = 2.0, [5] = 2.5, [6] = 3.0, [7] = 3.0 }
 	for count, mult in expectedCombo do
-		assert(progression.ComboMult(count) == mult,
-			string.format("ComboMult(%d) expected %g, got %g", count, mult, progression.ComboMult(count)))
+		assert(prog.ComboMult(count) == mult,
+			string.format("ComboMult(%d) expected %g, got %g", count, mult, prog.ComboMult(count)))
 		local testData = { Cash = 0, XP = 0, Prestige = 0, BestStreak = 0, Index = { Anomalies = {}, Locations = {}, Themes = {} }, Upgrades = { LuckLevel = 0 } }
 		local testRoom = { Location = loc, Theme = themesConfig.ById.Classic, Found = count, HasKey = false }
 		local testItem = { Anomaly = chair, Modifier = normal, CapturedRoomMult = 1.0, CapturedRoomName = nil }
-		local bd = progression.Breakdown(testData, testRoom, 0, testItem)
+		local bd = prog.Breakdown(testData, testRoom, 0, testItem)
 		local foundComboChip = nil
 		local product = bd.Base
 		for _, step in bd.Steps do
@@ -719,7 +723,7 @@ do
 	for _, marker in brModel.AnomalyAnchor:GetChildren() do
 		local k = marker:GetAttribute("Kind")
 		if specialKinds[k] then
-			local posMult = progression.RoomAtPosition(brModel, marker.Position)
+			local posMult = prog.RoomAtPosition(brModel, marker.Position)
 			assert(posMult >= 2.5, "Special-wing anchor " .. marker.Name .. " (Kind=" .. tostring(k) .. ") lies outside its wing bounds!")
 		end
 	end
@@ -740,11 +744,11 @@ do
 			dummy.PrimaryPart = p
 			dummy.Parent = brModel
 			local mItem = { Anomaly = mobileCfg, Modifier = normal, Anchor = brAnchor, Target = p }
-			local inMult, inName = progression.RoomMult(mItem, brModel)
+			local inMult, inName = prog.RoomMult(mItem, brModel)
 			assert(inMult == 2.5 and inName == "BACKROOMS",
 				mobileCfg.Id .. " inside Backrooms must yield 2.5 BACKROOMS, got " .. tostring(inMult))
 			p.CFrame = CFrame.new(corrPos)
-			local outMult, outName = progression.RoomMult(mItem, brModel)
+			local outMult, outName = prog.RoomMult(mItem, brModel)
 			assert(outMult == 1.0 and outName == nil,
 				mobileCfg.Id .. " in ordinary corridor must yield 1.0 (no false Backrooms bonus), got " .. tostring(outMult))
 			dummy:Destroy()

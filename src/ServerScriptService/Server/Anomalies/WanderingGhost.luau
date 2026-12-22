@@ -1,3 +1,4 @@
+local stairRoute = require(script.Parent.Parent.StairRoute)
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -278,12 +279,11 @@ function anomaly.Spawn(ctx)
 			AgentCanJump = false,
 			CanClimb = false,
 		})
-		local ok = pcall(function()
-			path:ComputeAsync(currentPos + V(0, 0.5, 0), goalPos + V(0, 0.5, 0))
-		end)
-		if ok and path.Status == Enum.PathStatus.Success then
+		local ok, points = pcall(stairRoute, roomRoot, path, currentPos + V(0, 0.5, 0), goalPos + V(0, 0.5, 0))
+		path:Destroy()
+		if ok and points then
 			local pts = {}
-			for _, wp in path:GetWaypoints() do
+			for _, wp in points do
 				table.insert(pts, wp.Position)
 			end
 			if #pts > 0 then

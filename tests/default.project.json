@@ -12,13 +12,15 @@
       "$path": "../src/ServerScriptService",
       "ServerPackages": { "$path": "../ServerPackages" },
       "Check32": { "$path": "Check32.server.luau" },
+      "Check35": { "$path": "Check35.server.luau" },
       "CheckRoutes": { "$path": "CheckRoutes.server.luau" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "$path": "../src/StarterPlayer/StarterPlayerScripts",
-        "Check32": { "$path": "Check32.client.luau" }
+        "Check32": { "$path": "Check32.client.luau" },
+        "Check35": { "$path": "Check35.client.luau" }
       }
     }
   }

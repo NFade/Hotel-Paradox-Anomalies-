@@ -591,7 +591,8 @@ local function runGeometryAudit()
 	print("[HP34.5] 3D Geometry Audit PASS (" .. totalModels .. " models)")
 end
 
-local function findPath(from, goal)
+local stairRoute = require(game.ServerScriptService.Server.StairRoute)
+local function findPath(model, from, goal)
 	local lastStatus = "Error"
 	for attempt = 1, 4 do
 		local path = pathfinding:CreatePath({
@@ -600,14 +601,12 @@ local function findPath(from, goal)
 			AgentCanJump = false,
 			WaypointSpacing = 4,
 		})
-		local ok, err = pcall(function()
-			path:ComputeAsync(from, goal)
-		end)
-		if ok and path.Status == Enum.PathStatus.Success then
+		local ok, points = pcall(stairRoute, model, path, from, goal)
+		if ok and points and #points > 0 then
 			path:Destroy()
 			return true, "Success"
 		end
-		lastStatus = if ok then tostring(path.Status) else tostring(err)
+		lastStatus = if ok then tostring(path.Status) else tostring(points)
 		path:Destroy()
 		if attempt < 4 then task.wait(0.5) end
 	end
@@ -663,13 +662,13 @@ local function runConnectivityChecks()
 
 		local failures = {}
 		for _, tgt in targets do
-			local ok, status = findPath(start, tgt.pos)
+			local ok, status = findPath(model, start, tgt.pos)
 			if not ok then
 				table.insert(failures, tgt.name .. " (" .. status .. ")")
 			end
 		end
 		-- Verify return route across L2 -> stairs -> L1 -> ExitElevator (mirrors WanderingGhost patrol).
-		local ghostOk, ghostStatus = findPath(upperPos, exitPos)
+		local ghostOk, ghostStatus = findPath(model, upperPos, exitPos)
 		if not ghostOk then
 			table.insert(failures, "UpperLevel->ExitElevator (" .. ghostStatus .. ")")
 		end
@@ -680,8 +679,8 @@ local function runConnectivityChecks()
 			local spawnOk, spawnErr = pcall(spawnAnomaly.Spawn, ghostRoom, nil, Random.new(seed + 77))
 			if spawnOk and ghostItem.Target then
 				local gStart = ghostItem.Target:GetPivot().Position
-				local gOk1, gSt1 = findPath(gStart, upperPos)
-				local gOk2, gSt2 = findPath(gStart, exitPos)
+				local gOk1, gSt1 = findPath(model, gStart, upperPos)
+				local gOk2, gSt2 = findPath(model, gStart, exitPos)
 				if not gOk1 then table.insert(failures, "WanderingGhost->UpperLevel (" .. gSt1 .. ")") end
 				if not gOk2 then table.insert(failures, "WanderingGhost->ExitElevator (" .. gSt2 .. ")") end
 				if ghostItem.Cleanup then ghostItem.Cleanup() end

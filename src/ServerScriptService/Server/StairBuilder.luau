@@ -92,8 +92,9 @@ function StairBuilder.Build(model, cellCenter, flightSide, location, segmentTag)
 	ramp.CanCollide = true
 
 	-- Bidirectional PathfindingLink connecting lower and upper landings.
-	local lower = parts.Marker(stair, "Lower", rot * CF(-8.5, 0.3, 9.0))
-	local upper = parts.Marker(stair, "Upper", rot * CF(-8.5, pitch + 0.3, -9.0))
+	-- Put link endpoints on full-width navmesh, outside the narrow railings.
+	local lower = parts.Marker(stair, "Lower", rot * CF(-2.5, 0.3, 7.5))
+	local upper = parts.Marker(stair, "Upper", rot * CF(-2.5, pitch + 0.3, -7.5))
 	lower:SetAttribute("SegmentTag", segTag)
 	upper:SetAttribute("SegmentTag", segTag)
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
@@ -101,6 +102,7 @@ function StairBuilder.Build(model, cellCenter, flightSide, location, segmentTag)
 	local link = Instance.new("PathfindingLink")
 	link.Attachment0, link.Attachment1 = a0, a1
 	link.IsBidirectional = true
+	link.Label = "HotelStair"
 	link.Parent = ramp
 
 	-- Landing runner extensions flush inside X in [-11.0, -6.0].
@@ -132,7 +134,9 @@ function StairBuilder.Build(model, cellCenter, flightSide, location, segmentTag)
 
 	-- Twin sloped side stringers (open underneath).
 	for _, x in { -10.82, -6.18 } do
-		make(stair, "Stringer", V(0.26, 0.95, len), CF(x, pitch / 2 - 0.35, 0) * angle(slope, 0, 0), darkWalnut, wood, "Wood")
+		local trim = (0.35 + 0.475 * math.cos(slope)) / math.sin(slope)
+		local axis = CF(x, pitch / 2 - 0.35, 0) * angle(slope, 0, 0)
+		make(stair, "Stringer", V(0.26, 0.95, len-trim), axis * CF(0,0,-trim/2), darkWalnut, wood, "Wood")
 	end
 
 	-- Support columns under the upper edge of the opening (strictly inside X in [-11.0, -6.0]).

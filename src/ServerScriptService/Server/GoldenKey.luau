@@ -4,7 +4,7 @@ local parts = require(script.Parent.Parts)
 local V, CF, angle = Vector3.new, CFrame.new, CFrame.Angles
 local GoldenKey = {}
 
-GoldenKey.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+GoldenKey.SoundId = "rbxasset://sounds/volume_slider.ogg"
 
 function GoldenKey.Chance(luck, theme)
 	local base = config.KeyBaseChance or 0.22

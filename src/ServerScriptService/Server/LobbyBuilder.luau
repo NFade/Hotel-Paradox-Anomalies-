@@ -109,6 +109,18 @@ return function(world, interact)
 		parts.Light(strip, 9, 0.35)
 		prompt(p, "Проверить", slot)
 	end
+	local function display(name, z, width, color)
+		local cf = CF(-37.1, 5, z) * CFrame.Angles(0, -math.pi / 2, 0)
+		block("DisplayTrim", V(width + 0.35, 7.7, 0.24), cf, color, metal)
+		local panel = block(name, V(width, 7.35, 0.32), cf * CF(0, 0, -0.13), navy)
+		parts.Label(panel, "", color)
+		return panel
+	end
+	display("IndexBoard", -20, 17, mint)
+	display("BestBoard", 0, 17, gold)
+	local group = display("Group", 20, 14, mint)
+	group.Sign.Title.Text = "JOIN GROUP\n+30% LUCK   •   +$500" .. (if config.GroupId <= 0 then "\nСкоро" else "")
+	prompt(group, "Проверить участие", "Group")
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Arrival"
 	spawn.Size = V(8,0.2,5)

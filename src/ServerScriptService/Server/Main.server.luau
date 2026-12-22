@@ -41,6 +41,7 @@ local function equip(player, character)
 	if not root or not hum or player.Character ~= character or not character.Parent then return end
 	hum.WalkSpeed = config.WalkSpeed
 	character:PivotTo(arrival.CFrame + Vector3.new(0,3.5,0))
+	shift.Update(player)
 	hum.Died:Connect(function()
 		if player.Character == character then shift.Reset(player, false) end
 	end)
