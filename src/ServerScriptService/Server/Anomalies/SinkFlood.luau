@@ -142,22 +142,15 @@ function anomaly.Spawn(ctx)
 		-- Interior.luau builds vanity with local -Z facing INTO the bathroom.
 		faucet:SetAttribute("FloodAnomaly", true)
 		local floorY = findFloorY(roomRoot, model, faucet.Position, anchorCF.Position.Y)
-		local attrOrigin = faucet:GetAttribute("RoomOrigin")
-		if typeof(attrOrigin) == "CFrame" then
-			roomOrigin = attrOrigin
-			floorY = attrOrigin.Position.Y
+		-- SinkFaucet sits at vanityCF * CF(0, 3.21, 0.72).
+		vanityCF = faucet.CFrame * CF(0, -3.21, -0.72)
+		local relOrigin = faucet:GetAttribute("RoomOriginRel")
+		if typeof(relOrigin) == "CFrame" then
+			roomOrigin = vanityCF * relOrigin
 		else
 			local look = faucet.CFrame.LookVector * V(1, 0, 1)
 			local dir = if look.Magnitude > 0.01 then look.Unit else V(0, 0, 1)
 			roomOrigin = CFrame.lookAt(V(faucet.Position.X, floorY, faucet.Position.Z), V(faucet.Position.X, floorY, faucet.Position.Z) + dir)
-		end
-
-		local attrVanityCF = faucet:GetAttribute("VanityCF")
-		if typeof(attrVanityCF) == "CFrame" then
-			vanityCF = attrVanityCF
-		else
-			-- SinkFaucet sits at vanityCF * CF(0, 3.21, 0.72).
-			vanityCF = faucet.CFrame * CF(0, -3.21, -0.72)
 		end
 		basinBottomY = tonumber(faucet:GetAttribute("BasinBottomY")) or 2.32
 		basinRimY = tonumber(faucet:GetAttribute("BasinRimY")) or 2.85
@@ -186,6 +179,8 @@ function anomaly.Spawn(ctx)
 		spout.Reflectance = 0.22
 	end
 
+	model:SetAttribute("WorldRoomOrigin", roomOrigin)
+
 	local bathroomDoor = findNearestDoor(roomRoot, roomOrigin.Position)
 	local function isDoorOpen()
 		if not bathroomDoor or not bathroomDoor.Parent then
@@ -208,11 +203,11 @@ function anomaly.Spawn(ctx)
 	bloodStream.Reflectance = 0.25
 	local dripEmitter = makeBloodEmitter(bloodStream, 0, 0.6, 1.7, 0.11, 0.04, 22)
 
-	local basinBlood = addPart(model, "BasinBlood", V(2.58, 0.04, 1.34), vanityCF * CF(0, basinBottomY + 0.02, basinLocalZ), BLOOD_MAIN, Enum.Material.Glass, 1)
+	local basinBlood = addPart(model, "BasinBlood", V(2.46, 0.04, 1.22), vanityCF * CF(0, basinBottomY + 0.02, basinLocalZ), BLOOD_MAIN, Enum.Material.Glass, 1)
 	basinBlood.Reflectance = 0.26
 
 	-- Stage 2: Countertop flood pool + flush multi-side weeping drips + edge droplet emitters.
-	local counterPool = addPart(model, "CounterBloodPool", V(2.60, 0.04, 1.36), vanityCF * CF(0, basinRimY + 0.015, basinLocalZ), BLOOD_MAIN, Enum.Material.Glass, 1)
+	local counterPool = addPart(model, "CounterBloodPool", V(2.60, 0.04, 1.36), vanityCF * CF(0, basinRimY + 0.035, basinLocalZ), BLOOD_MAIN, Enum.Material.Glass, 1)
 	counterPool.Reflectance = 0.28
 
 	local frontDefs = {
@@ -305,7 +300,7 @@ function anomaly.Spawn(ctx)
 
 	model.Parent = ctx.RoomModel
 
-	local triggered = faucet ~= nil and faucet:GetAttribute("FloodTriggered") == true
+	local triggered = faucet ~= nil and (faucet:GetAttribute("FloodTriggered") == true or faucet:GetAttribute("FloodActive") == true)
 	local progress = 0.0
 	local corridorProgress = 0.0
 	local elapsed = 0
@@ -339,6 +334,11 @@ function anomaly.Spawn(ctx)
 	if faucet then
 		table.insert(conns, faucet:GetAttributeChangedSignal("FloodTriggered"):Connect(function()
 			if faucet:GetAttribute("FloodTriggered") then
+				triggered = true
+			end
+		end))
+		table.insert(conns, faucet:GetAttributeChangedSignal("FloodActive"):Connect(function()
+			if faucet:GetAttribute("FloodActive") then
 				triggered = true
 			end
 		end))
@@ -376,6 +376,9 @@ function anomaly.Spawn(ctx)
 			cleanup()
 			return
 		end
+		if not triggered and faucet and (faucet:GetAttribute("FloodTriggered") == true or faucet:GetAttribute("FloodActive") == true) then
+			triggered = true
+		end
 		if not triggered then
 			progress = 0
 			corridorProgress = 0
@@ -393,7 +396,7 @@ function anomaly.Spawn(ctx)
 		local phase1 = math.clamp(progress / 0.28, 0, 1)
 		local bh = 0.04 + phase1 * (maxBasinH - 0.04)
 		local basinCenterY = basinBottomY + bh * 0.5 + (if phase1 > 0.9 then wobble * 0.25 else 0)
-		basinBlood.Size = V(2.58, bh, 1.34)
+		basinBlood.Size = V(2.46, bh, 1.22)
 		basinBlood.CFrame = vanityCF * CF(0, basinCenterY, basinLocalZ)
 		basinBlood.Transparency = 0.30 - phase1 * 0.14
 
@@ -414,7 +417,7 @@ function anomaly.Spawn(ctx)
 			local cd = 1.36 + (2.46 - 1.36) * spillAlpha
 			local cz = basinLocalZ * (1 - spillAlpha)
 			counterPool.Size = V(cw, 0.04, cd)
-			counterPool.CFrame = vanityCF * CF(0, basinRimY + 0.015 + wobble * 0.15, cz)
+			counterPool.CFrame = vanityCF * CF(0, basinRimY + 0.035 + wobble * 0.15, cz)
 			counterPool.Transparency = 0.30 - spillAlpha * 0.14
 			dripEmitter.Rate = 18 + spillAlpha * 16
 		else

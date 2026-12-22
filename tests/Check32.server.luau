@@ -644,8 +644,15 @@ do
 
 	local faucet = sinkModel:FindFirstChild("SinkFaucet", true)
 	assert(faucet, "Missing SinkFaucet in bathroom")
-	local roomOrigin = faucet:GetAttribute("RoomOrigin")
-	assert(typeof(roomOrigin) == "CFrame", "SinkFaucet must carry RoomOrigin attribute")
+	local roomOrigin = target:GetAttribute("WorldRoomOrigin")
+	if typeof(roomOrigin) ~= "CFrame" then
+		local relOrigin = faucet:GetAttribute("RoomOriginRel")
+		assert(typeof(relOrigin) == "CFrame", "SinkFaucet must carry RoomOriginRel attribute")
+		roomOrigin = (faucet.CFrame * CFrame.new(0, -3.21, -0.72)) * relOrigin
+	end
+	assert(typeof(roomOrigin) == "CFrame", "SinkFlood must expose WorldRoomOrigin CFrame")
+	assert((basinBlood.Position - faucet.Position).Magnitude < 3.0,
+		string.format("BasinBlood (%.2f studs from faucet) drifted after PivotTo!", (basinBlood.Position - faucet.Position).Magnitude))
 
 	local doorsFolder = sinkModel:FindFirstChild("Doors")
 	local bathDoor = nil

@@ -14,6 +14,130 @@ local skipWings = {
 
 local FROST_FLOOR_PHYSICS = PhysicalProperties.new(0.7, 0.14, 0.0, 1.0, 0.0)
 
+local THEME_REMOVED_PROPS = {
+	Classic = {},
+	Golden = {
+		CorridorProp_WaterCooler = true,
+		CorridorProp_VendingMachine = true,
+	},
+	Overgrown = {
+		CorridorProp_WaterCooler = true,
+		CorridorProp_VendingMachine = true,
+		CorridorProp_FireCabinet = true,
+		TV = true,
+		Screen = true,
+		ExhaustVent = true,
+	},
+	Frost = {
+		CorridorProp_PottedPlant = true,
+		CorridorProp_WaterCooler = true,
+		CorridorProp_VendingMachine = true,
+		CorridorProp_FireCabinet = true,
+		CorridorProp_MaidCart = true,
+		Planter = true,
+		Leaves = true,
+		TV = true,
+		Screen = true,
+	},
+	Medieval = {
+		TableLamp = true,
+		FloorLamp = true,
+		Clock = true,
+		MinuteHand = true,
+		HourHand = true,
+		TV = true,
+		Screen = true,
+		LightSwitch = true,
+		ExhaustVent = true,
+		GramophoneBox = true,
+		GramophoneHorn = true,
+		Planter = true,
+		Leaves = true,
+		CorridorProp_PottedPlant = true,
+		CorridorProp_GrandfatherClock = true,
+		CorridorProp_VendingMachine = true,
+		CorridorProp_WaterCooler = true,
+		CorridorProp_FireCabinet = true,
+		CorridorProp_MaidCart = true,
+		CorridorProp_LuggageCart = true,
+	},
+	CyberNoir = {
+		CorridorProp_GrandfatherClock = true,
+		CorridorProp_PottedPlant = true,
+		GramophoneBox = true,
+		GramophoneHorn = true,
+		Planter = true,
+		Leaves = true,
+		Clock = true,
+		MinuteHand = true,
+		HourHand = true,
+	},
+	Void = {
+		TableLamp = true,
+		FloorLamp = true,
+		Clock = true,
+		MinuteHand = true,
+		HourHand = true,
+		TV = true,
+		Screen = true,
+		LightSwitch = true,
+		ExhaustVent = true,
+		GramophoneBox = true,
+		GramophoneHorn = true,
+		Planter = true,
+		Leaves = true,
+		CorridorProp_PottedPlant = true,
+		CorridorProp_GrandfatherClock = true,
+		CorridorProp_VendingMachine = true,
+		CorridorProp_WaterCooler = true,
+		CorridorProp_FireCabinet = true,
+		CorridorProp_MaidCart = true,
+		CorridorProp_LuggageCart = true,
+	},
+	Inferno = {
+		TableLamp = true,
+		FloorLamp = true,
+		Clock = true,
+		MinuteHand = true,
+		HourHand = true,
+		TV = true,
+		Screen = true,
+		LightSwitch = true,
+		ExhaustVent = true,
+		GramophoneBox = true,
+		GramophoneHorn = true,
+		Planter = true,
+		Leaves = true,
+		CorridorProp_PottedPlant = true,
+		CorridorProp_GrandfatherClock = true,
+		CorridorProp_VendingMachine = true,
+		CorridorProp_WaterCooler = true,
+		CorridorProp_FireCabinet = true,
+		CorridorProp_MaidCart = true,
+		CorridorProp_LuggageCart = true,
+	},
+}
+
+local PROTECTED_PROPS = {
+	Wardrobe = true,
+	UnderSinkCabinet = true,
+	Nightstand = true,
+	SinkFaucet = true,
+	Doors = true,
+	WallTV = true,
+}
+
+local function isInsideWallTV(instance, roomModel)
+	local node = instance.Parent
+	while node and node ~= roomModel do
+		if node.Name == "WallTV" then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
 local function isInsideBiomeWing(instance, roomModel)
 	local node = instance.Parent
 	while node and node ~= roomModel do
@@ -512,6 +636,45 @@ local function attachParticles(parent, cf, theme)
 	emitter.Parent = anchor
 end
 
+local function stripMismatchedProps(roomModel, theme, decorFolder)
+	local removedSet = THEME_REMOVED_PROPS[theme.Id]
+	if not removedSet or next(removedSet) == nil then
+		return
+	end
+
+	local anchors = roomModel:FindFirstChild("AnomalyAnchor")
+	local toDestroy = {}
+
+	for _, desc in roomModel:GetDescendants() do
+		if desc:IsDescendantOf(decorFolder) or isInsideBiomeWing(desc, roomModel) then
+			continue
+		end
+		if isExitElevatorSemantic(desc, roomModel) then
+			continue
+		end
+		if anchors and (desc == anchors or desc:IsDescendantOf(anchors)) then
+			continue
+		end
+		if (desc:IsA("Model") or desc:IsA("BasePart")) and removedSet[desc.Name] and not PROTECTED_PROPS[desc.Name] and not isInsideWallTV(desc, roomModel) then
+			table.insert(toDestroy, desc)
+		end
+	end
+
+	if removedSet.CorridorProp_VendingMachine and anchors then
+		for _, anchor in anchors:GetChildren() do
+			if anchor:GetAttribute("Kind") == "Vending" then
+				table.insert(toDestroy, anchor)
+			end
+		end
+	end
+
+	for _, inst in toDestroy do
+		if inst.Parent then
+			inst:Destroy()
+		end
+	end
+end
+
 function ThemeApplier.Apply(roomModel, theme)
 	if not theme then return end
 	roomModel:SetAttribute("ThemeId", theme.Id)
@@ -519,6 +682,8 @@ function ThemeApplier.Apply(roomModel, theme)
 	local decorFolder = Instance.new("Folder")
 	decorFolder.Name = "ThemeDecor"
 	decorFolder.Parent = roomModel
+
+	stripMismatchedProps(roomModel, theme, decorFolder)
 
 	local lightColor = Color3.fromHex(theme.Lighting.LightColor)
 	local lightScale = theme.Lighting.LightBrightness or 1.0

@@ -565,6 +565,7 @@ local function buildVanityWithSink(model, frame, vanityCF, roomKey, segmentTag, 
 	make("VanitySideR", V(0.22, 2.67, 2.2), vanityCF * CF(1.99, 1.335, 0), "474B46", wood)
 	make("VanityBack", V(4.2, 2.67, 0.22), vanityCF * CF(0, 1.335, 0.99), "474B46", wood)
 	make("VanityBottom", V(4.2, 0.22, 2.2), vanityCF * CF(0, 0.11, 0), "474B46", wood)
+	make("VanityApron", V(4.2, 0.49, 0.18), vanityCF * CF(0, 2.425, -1.03), "474B46", wood)
 
 	-- Countertop with REAL rectangular cutout (y = 2.67..2.85, opening x in [-1.30, +1.30], z in [-0.88, +0.48]).
 	make("CounterLeft", V(0.90, 0.18, 2.40), vanityCF * CF(-1.75, 2.76, 0), "DDDCD5", tile)
@@ -572,29 +573,35 @@ local function buildVanityWithSink(model, frame, vanityCF, roomKey, segmentTag, 
 	make("CounterBack", V(2.60, 0.18, 0.72), vanityCF * CF(0, 2.76, 0.84), "DDDCD5", tile)
 	make("CounterFront", V(2.60, 0.18, 0.32), vanityCF * CF(0, 2.76, -1.04), "DDDCD5", tile)
 
-	-- Real sunken smooth white porcelain bowl (y = 2.22..2.85, interior bottom at y = 2.32).
-	make("BowlBottom", V(2.76, 0.10, 1.52), vanityCF * CF(0, 2.27, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
-	make("BowlWallL", V(0.10, 0.56, 1.36), vanityCF * CF(-1.35, 2.58, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
-	make("BowlWallR", V(0.10, 0.56, 1.36), vanityCF * CF(1.35, 2.58, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
-	make("BowlWallBack", V(2.60, 0.56, 0.10), vanityCF * CF(0, 2.58, 0.53), "ECECE8", Enum.Material.SmoothPlastic)
-	make("BowlWallFront", V(2.60, 0.56, 0.10), vanityCF * CF(0, 2.58, -0.93), "ECECE8", Enum.Material.SmoothPlastic)
+	-- Zero-overlap inset smooth white porcelain bowl strictly inside the cutout (interior bottom at y = 2.32).
+	make("BowlBottom", V(2.60, 0.10, 1.36), vanityCF * CF(0, 2.27, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlWallL", V(0.06, 0.53, 1.36), vanityCF * CF(-1.27, 2.585, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlWallR", V(0.06, 0.53, 1.36), vanityCF * CF(1.27, 2.585, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlWallBack", V(2.48, 0.53, 0.06), vanityCF * CF(0, 2.585, 0.45), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlWallFront", V(2.48, 0.53, 0.06), vanityCF * CF(0, 2.585, -0.85), "ECECE8", Enum.Material.SmoothPlastic)
 
-	local drain = make("SinkDrain", V(0.24, 0.02, 0.24), vanityCF * CF(0, 2.33, -0.20), "2B3033", metal)
-	drain.CanCollide = false
-	drain.CanQuery = false
-	local drainRing = make("DrainRing", V(0.03, 0.34, 0.34), vanityCF * CF(0, 2.325, -0.20) * angle(0, 0, math.pi / 2), "9AA3A8", metal)
+	-- Clean raised drop-in porcelain rim strictly above y = 2.85 (y in [2.85, 2.88]).
+	make("BowlRimL", V(0.14, 0.03, 1.52), vanityCF * CF(-1.31, 2.865, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlRimR", V(0.14, 0.03, 1.52), vanityCF * CF(1.31, 2.865, -0.20), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlRimBack", V(2.48, 0.03, 0.14), vanityCF * CF(0, 2.865, 0.49), "ECECE8", Enum.Material.SmoothPlastic)
+	make("BowlRimFront", V(2.48, 0.03, 0.14), vanityCF * CF(0, 2.865, -0.89), "ECECE8", Enum.Material.SmoothPlastic)
+
+	local drainRing = make("DrainRing", V(0.02, 0.34, 0.34), vanityCF * CF(0, 2.33, -0.20) * angle(0, 0, math.pi / 2), "9AA3A8", metal)
 	drainRing.Shape = Enum.PartType.Cylinder
 	drainRing.CanCollide = false
 	drainRing.CanQuery = false
+	local drain = make("SinkDrain", V(0.02, 0.22, 0.22), vanityCF * CF(0, 2.336, -0.20) * angle(0, 0, math.pi / 2), "1F2326", metal)
+	drain.Shape = Enum.PartType.Cylinder
+	drain.CanCollide = false
+	drain.CanQuery = false
 	local drainPipe = make("DrainPipe", V(2.0, 0.26, 0.26), vanityCF * CF(0, 1.22, -0.20) * angle(0, 0, math.pi / 2), "8B9398", metal)
 	drainPipe.Shape = Enum.PartType.Cylinder
 
-	local basinWater = make("BasinWater", V(2.56, 0.04, 1.32), vanityCF * CF(0, 2.34, -0.20), "7FC8DF", glass)
+	local basinWater = make("BasinWater", V(2.46, 0.04, 1.22), vanityCF * CF(0, 2.34, -0.20), "7FC8DF", glass)
 	basinWater.Transparency = 1
 	basinWater.CanCollide = false
 	basinWater.CanQuery = false
 	basinWater:SetAttribute("RoomKey", roomKey)
-	basinWater:SetAttribute("BaseCF", basinWater.CFrame)
 
 	-- Under-sink interactive cabinet doors (y = 0.22..2.18, cleanly below the recessed porcelain bowl at y = 2.22).
 	local under = Instance.new("Model")
@@ -616,10 +623,9 @@ local function buildVanityWithSink(model, frame, vanityCF, roomKey, segmentTag, 
 	faucet:SetAttribute("FloodAnomaly", false)
 	faucet:SetAttribute("FloodTriggered", false)
 	faucet:SetAttribute("FloodActive", false)
-	faucet:SetAttribute("VanityCF", frame * vanityCF)
+	faucet:SetAttribute("RoomOriginRel", vanityCF:Inverse())
 	faucet:SetAttribute("BasinBottomY", 2.32)
 	faucet:SetAttribute("BasinRimY", 2.85)
-	faucet:SetAttribute("RoomOrigin", frame)
 	faucet:SetAttribute("RoomWidth", roomWidth or 12)
 	faucet:SetAttribute("RoomDepth", roomDepth or 13)
 	make("FaucetSpout", V(0.18, 0.14, 0.56), vanityCF * CF(0, 3.44, 0.44), "BDCBCC", metal)
