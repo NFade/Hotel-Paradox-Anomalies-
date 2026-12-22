@@ -495,6 +495,20 @@ local function findSiblingStream(faucet)
 	return nil
 end
 
+local function findSiblingBasinWater(faucet)
+	local parent = faucet.Parent
+	if not parent then return nil end
+	local roomKey = faucet:GetAttribute("RoomKey")
+	for _, sibling in parent:GetChildren() do
+		if sibling:IsA("BasePart") and sibling.Name == "BasinWater" then
+			if not roomKey or sibling:GetAttribute("RoomKey") == roomKey then
+				return sibling
+			end
+		end
+	end
+	return nil
+end
+
 local function bindSinkFaucet(inst, ownerUserId)
 	local faucet = promptPart(inst)
 	if not faucet then return end
@@ -508,12 +522,25 @@ local function bindSinkFaucet(inst, ownerUserId)
 		faucet:SetAttribute("FloodActive", false)
 	end
 	local stream = findSiblingStream(faucet)
+	local basinWater = findSiblingBasinWater(faucet)
+	local baseBasinCF = basinWater and basinWater.CFrame
+	local baseBasinSize = basinWater and basinWater.Size
+	local basinTween = nil
+	if basinWater then
+		basinWater.Transparency = 1
+	end
 	local waterSound = nil
 	local running = false
 	inst.AncestryChanged:Connect(function()
-		if not inst:IsDescendantOf(game) and waterSound then
-			pcall(function() waterSound:Destroy() end)
-			waterSound = nil
+		if not inst:IsDescendantOf(game) then
+			if basinTween then
+				pcall(function() basinTween:Cancel() end)
+				basinTween = nil
+			end
+			if waterSound then
+				pcall(function() waterSound:Destroy() end)
+				waterSound = nil
+			end
 		end
 	end)
 	local prompt = makePrompt(faucet, "Кран", "Открыть воду", 6.5, "SinkFaucet")
@@ -525,9 +552,16 @@ local function bindSinkFaucet(inst, ownerUserId)
 			faucet:SetAttribute("FloodActive", true)
 			running = true
 			prompt.ActionText = "Перекрыть"
-			-- Keep the blue normal water stream hidden so it doesn't overlay SinkFlood's crimson blood stream.
+			-- Keep normal clear water stream and basin water hidden so SinkFlood takes over with crimson blood.
 			if stream and stream.Parent then
 				stream.Transparency = 1
+			end
+			if basinTween then
+				pcall(function() basinTween:Cancel() end)
+				basinTween = nil
+			end
+			if basinWater and basinWater.Parent then
+				basinWater.Transparency = 1
 			end
 			if not waterSound then
 				waterSound = playSound(faucet, "Water", 0.5, 0.85, true)
@@ -539,6 +573,26 @@ local function bindSinkFaucet(inst, ownerUserId)
 		prompt.ActionText = if running then "Закрыть воду" else "Открыть воду"
 		if stream and stream.Parent then
 			stream.Transparency = if running then 0.35 else 1
+		end
+		if basinWater and basinWater.Parent and baseBasinCF and baseBasinSize then
+			if basinTween then
+				pcall(function() basinTween:Cancel() end)
+				basinTween = nil
+			end
+			if running then
+				basinTween = tweenService:Create(basinWater, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Transparency = 0.38,
+					Size = Vector3.new(2.65, 0.18, 1.32),
+					CFrame = baseBasinCF * CFrame.new(0, 0.07, 0),
+				})
+			else
+				basinTween = tweenService:Create(basinWater, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Transparency = 1,
+					Size = baseBasinSize,
+					CFrame = baseBasinCF,
+				})
+			end
+			basinTween:Play()
 		end
 		if running then
 			waterSound = playSound(faucet, "Water", 0.22, 1.25, true)

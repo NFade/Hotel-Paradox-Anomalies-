@@ -188,16 +188,46 @@ local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarg
 	block(model, "ThresholdCeiling", V(4.7, 0.5, 0.5), fOut * CF(0, 10.25, -0.25), "242135", nil, "Ceiling", roomTag)
 
 	-- Full-width sealed front wall & doorway at d = 12.0..13.0 (center d = 12.5).
-	block(model, "Lintel", V(4.7, 2.1, WALL_T), fOut * CF(0, 8.95, 0), location.Wall, nil, "Wall", roomTag)
+	local wingSeed = (model:GetAttribute("LayoutSeed") or 1) + roomSpec.GX * 31 + roomSpec.GZ * 17
+	local leftOuter = -(roomSpec.Width / 2 + 0.5)
+	local rightOuter = roomSpec.Width / 2 + 0.5
+	if isWing and wings.EntrySpan then
+		leftOuter, rightOuter = wings.EntrySpan(roomSpec.Kind, wingSeed)
+	end
+	local leftW = -2.35 - leftOuter
+	local leftX = leftOuter + leftW / 2
+	local rightW = rightOuter - 2.35
+	local rightX = 2.35 + rightW / 2
+	local frontSegs = {
+		{ W = leftW, X = leftX },
+		{ W = rightW, X = rightX },
+	}
+
 	local isBiome = BIOME_WINGS[roomSpec.Kind] == true
 	local frontColor = if isBiome then WING_WALL_COLORS[roomSpec.Kind] else location.Wall
-	local frontRole = if isBiome then nil else "Wall"
-	local outerEdge = roomSpec.Width / 2 + 0.5
-	local frontSideW = outerEdge - 2.35
 	local frontWalls = {}
+	if isBiome then
+		-- Corridor-side disguised facade (0.5 thick at z = -0.25) themed by ThemeApplier.
+		block(model, "CorridorLintel", V(4.7, 2.1, 0.5), fOut * CF(0, 8.95, -0.25), location.Wall, nil, "Wall", roomTag)
+		-- Interior biome wall (0.5 thick at z = +0.25) reparented into wingModel after wings.Build.
+		local biomeLintel = block(model, "BiomeLintel", V(4.7, 2.1, 0.5), fOut * CF(0, 8.95, 0.25), frontColor, nil, nil, roomTag)
+		table.insert(frontWalls, biomeLintel)
+		for _, seg in frontSegs do
+			if seg.W > 0.05 then
+				block(model, "CorridorFacade", V(seg.W, WALL_H, 0.5), fOut * CF(seg.X, WALL_H / 2, -0.25), location.Wall, nil, "Wall", roomTag)
+				local fw = block(model, "FrontWall", V(seg.W, WALL_H, 0.5), fOut * CF(seg.X, WALL_H / 2, 0.25), frontColor, nil, nil, roomTag)
+				table.insert(frontWalls, fw)
+			end
+		end
+	else
+		block(model, "Lintel", V(4.7, 2.1, WALL_T), fOut * CF(0, 8.95, 0), location.Wall, nil, "Wall", roomTag)
+		for _, seg in frontSegs do
+			if seg.W > 0.05 then
+				block(model, "FrontWall", V(seg.W, WALL_H, WALL_T), fOut * CF(seg.X, WALL_H / 2, 0), location.Wall, nil, "Wall", roomTag)
+			end
+		end
+	end
 	for _, s in { -1, 1 } do
-		local fw = block(model, "FrontWall", V(frontSideW, WALL_H, WALL_T), fOut * CF(s * (2.35 + frontSideW / 2), WALL_H / 2, 0), frontColor, nil, frontRole, roomTag)
-		table.insert(frontWalls, fw)
 		block(model, "DoorFrame", V(0.25, 7.9, 1.1), fOut * CF(s * 2.35, 3.95, 0), brass, Enum.Material.Metal, "Trim", roomTag)
 	end
 	archDetail.DoorCasing(model, fOut, 4.7, 7.9, roomTag, isBiome)
@@ -216,7 +246,6 @@ local function attachRoom(model, anchors, location, cellCenter, roomSpec, isLarg
 	elseif roomSpec.Kind == "Bathroom" then
 		interior.Bathroom(model, fOut, anchors, roomSpec.Id, roomTag, roomSpec.Variant)
 	else
-		local wingSeed = (model:GetAttribute("LayoutSeed") or 1) + roomSpec.GX * 31 + roomSpec.GZ * 17
 		wings.Build(model, fOut, roomSpec.Kind, anchors, door, roomSpec.Level, wingSeed)
 		if isBiome then
 			local wingModel = model:FindFirstChild(roomSpec.Kind)
@@ -297,11 +326,13 @@ local function buildCell(model, anchors, location, cell, plan, corridorCount)
 				block(model, "CorridorCeiling", V(12.0, 0.5, 6.0), armCenter * CF(0, 10.25, 0), "242135", nil, "Ceiling", cellTag)
 				-- Arm walls strictly spanning d = 6.5..12.0 (center d = 9.25) so zero overlap with corner pillars.
 				local armWallCenter = faceFrame(center, dirName, 9.25)
+				-- Millwork spans d = 5.5..12.0 (center d = 8.75) to bridge the CornerPillar inner face seamlessly.
+				local armTrimCenter = faceFrame(center, dirName, 8.75)
 				for _, s in { -1, 1 } do
 					block(model, "Wall", V(WALL_T, WALL_H, 5.5), armWallCenter * CF(s * CORRIDOR_HALF, WALL_H / 2, 0), location.Wall, nil, "Wall", cellTag)
 					-- Rotate so local +Z points inward (-s, 0, 0) toward arm centerline; inner face is at FaceZ = WALL_T / 2.
-					local armWallFrame = armWallCenter * CF(s * CORRIDOR_HALF, 0, 0) * angle(0, -s * math.pi / 2, 0)
-					archDetail.WallMillwork(model, armWallFrame, 5.5, cellTag, { SkipPilasters = true, FaceZ = WALL_T / 2, InwardSign = 1 })
+					local armWallFrame = armTrimCenter * CF(s * CORRIDOR_HALF, 0, 0) * angle(0, -s * math.pi / 2, 0)
+					archDetail.WallMillwork(model, armWallFrame, 6.5, cellTag, { SkipPilasters = true, FaceZ = WALL_T / 2, InwardSign = 1 })
 				end
 			end
 			-- Continuous arm carpet spanning d = 2.8..12.0 (center d = 7.4, y = 0.03).

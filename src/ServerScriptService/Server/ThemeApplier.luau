@@ -44,7 +44,7 @@ local function inferRole(part)
 	local explicit = part:GetAttribute("ThemeRole")
 	if explicit then return explicit end
 	local name = part.Name
-	if name == "Wall" or name == "BackWall" or name == "ExitWall" or name == "HallReturn" or name == "Fascia" or name == "Lintel" or name == "Wallpaper" or name == "AlcoveWall" or name == "FrontWall" then
+	if name == "Wall" or name == "BackWall" or name == "ExitWall" or name == "HallReturn" or name == "Fascia" or name == "Lintel" or name == "Wallpaper" or name == "AlcoveWall" or name == "FrontWall" or name == "CornerPillar" or name == "CorridorFacade" or name == "CorridorLintel" then
 		return "Wall"
 	elseif name == "Floor" or name == "CorridorFloor" or name == "HallFloor" or name == "Parquet" or name == "Landing" or name == "AlcoveFloor" or name == "ThresholdFloor" then
 		return "Floor"
@@ -200,6 +200,48 @@ local function buildCeilingDecor(parent, cf, theme)
 			local crystal = decorPart(parent, "CrystalDrop", V(0.35, 0.72, 0.35), arm, "FFE8B8", Enum.Material.Glass, 0.2)
 			if i == 0 then parts.Light(crystal, 16, 0.9) end
 		end
+	elseif id == "Medieval" then
+		-- Hanging iron rod reaching flush from ceiling slab bottom (y_local = +0.45) to ring (-1.35).
+		decorPart(parent, "ChandelierCanopy", V(0.55, 0.1, 0.55), cf * CF(0, 0.4, 0), "3A3430", Enum.Material.Metal)
+		decorPart(parent, "ChandelierChain", V(0.18, 1.8, 0.18), cf * CF(0, -0.45, 0), "3A3430", Enum.Material.Metal)
+		-- Hollow 3.2 x 3.2 wrought-iron perimeter ring + center crossbars (no solid slab).
+		decorPart(parent, "ChandelierRing", V(3.2, 0.24, 0.22), cf * CF(0, -1.35, 1.49), "3A3430", Enum.Material.Metal)
+		decorPart(parent, "ChandelierBand", V(3.2, 0.24, 0.22), cf * CF(0, -1.35, -1.49), "3A3430", Enum.Material.Metal)
+		decorPart(parent, "ChandelierBand", V(0.22, 0.24, 2.76), cf * CF(1.49, -1.35, 0), "3A3430", Enum.Material.Metal)
+		decorPart(parent, "ChandelierBand", V(0.22, 0.24, 2.76), cf * CF(-1.49, -1.35, 0), "3A3430", Enum.Material.Metal)
+		decorPart(parent, "ChandelierCrossbar", V(2.76, 0.14, 0.14), cf * CF(0, -1.35, 0), "3A3430", Enum.Material.Metal)
+		decorPart(parent, "ChandelierCrossbar", V(0.14, 0.14, 1.31), cf * CF(0, -1.35, 0.725), "3A3430", Enum.Material.Metal)
+		decorPart(parent, "ChandelierCrossbar", V(0.14, 0.14, 1.31), cf * CF(0, -1.35, -0.725), "3A3430", Enum.Material.Metal)
+		for i, pos in { V(0, 0, 1.49), V(0, 0, -1.49), V(1.49, 0, 0), V(-1.49, 0, 0) } do
+			decorPart(parent, "Candle", V(0.24, 0.72, 0.24), cf * CF(pos.X, -0.92, pos.Z), "EFE4C8", Enum.Material.SmoothPlastic)
+			local flame = decorPart(parent, "Flame", V(0.18, 0.3, 0.18), cf * CF(pos.X, -0.45, pos.Z), "FFB95E", Enum.Material.Glass, 0.15)
+			if i == 1 then
+				local light = parts.Light(flame, 20, 0.95)
+				light.Color = Color3.fromHex("FFB96B")
+				local emitter = Instance.new("ParticleEmitter")
+				emitter.Color = ColorSequence.new(Color3.fromHex("FFD280"), Color3.fromHex("FF7B33"))
+				emitter.LightEmission = 0.65
+				emitter.Rate = 3
+				emitter.Speed = NumberRange.new(0.8, 1.6)
+				emitter.Lifetime = NumberRange.new(0.5, 1.1)
+				emitter.Size = NumberSequence.new(0.12, 0.03)
+				emitter.EmissionDirection = Enum.NormalId.Top
+				emitter.Parent = flame
+			end
+		end
+	elseif id == "Inferno" then
+		-- Forged iron chain reaching flush from ceiling slab bottom (y_local = +0.45) to basket (-1.35).
+		decorPart(parent, "BrazierCanopy", V(0.55, 0.1, 0.55), cf * CF(0, 0.4, 0), "241C1B", Enum.Material.Metal)
+		decorPart(parent, "BrazierChain", V(0.2, 1.8, 0.2), cf * CF(0, -0.45, 0), "241C1B", Enum.Material.Metal)
+		-- Hollow 2.4 x 2.4 forged iron brazier basket.
+		decorPart(parent, "BrazierRing", V(2.4, 0.28, 0.2), cf * CF(0, -1.35, 1.1), "241C1B", Enum.Material.Metal)
+		decorPart(parent, "BrazierBar", V(2.4, 0.28, 0.2), cf * CF(0, -1.35, -1.1), "241C1B", Enum.Material.Metal)
+		decorPart(parent, "BrazierBar", V(0.2, 0.28, 2.0), cf * CF(1.1, -1.35, 0), "241C1B", Enum.Material.Metal)
+		decorPart(parent, "BrazierBar", V(0.2, 0.28, 2.0), cf * CF(-1.1, -1.35, 0), "241C1B", Enum.Material.Metal)
+		decorPart(parent, "BrazierBase", V(2.0, 0.14, 2.0), cf * CF(0, -1.42, 0), "241C1B", Enum.Material.Metal)
+		local core = decorPart(parent, "EmberCore", V(1.6, 0.45, 1.6), cf * CF(0, -1.25, 0), "D96B32", Enum.Material.Glass, 0.18)
+		local light = parts.Light(core, 19, 0.9)
+		light.Color = Color3.fromHex("FF7B3D")
 	elseif id == "Frost" then
 		for i, dx in { -1.2, -0.35, 0.55, 1.35 } do
 			local h = 1.2 + (i % 3) * 0.65
@@ -351,7 +393,7 @@ function ThemeApplier.Apply(roomModel, theme)
 			removeOriginal(p)
 			buildPaintingReplacement(decorFolder, cf, theme)
 		elseif propType == "CeilingDecor" then
-			if theme.Id == "Golden" then removeOriginal(p) end
+			if theme.Id == "Golden" or theme.Id == "Medieval" or theme.Id == "Inferno" then removeOriginal(p) end
 			buildCeilingDecor(decorFolder, cf, theme)
 		elseif propType == "CornerDecor" then
 			buildCornerDecor(decorFolder, cf, theme)

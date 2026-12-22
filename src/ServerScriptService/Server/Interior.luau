@@ -89,14 +89,14 @@ local function tableLamp(model, frame, x, y, z, roomKey, segmentTag, shadeHex, i
 	local shade = make("Shade", V(1.25, 1.65, 1.65), CF(x, y + 1.58, z) * angle(0, 0, math.pi / 2), hex, fabric)
 	shade.Shape = Enum.PartType.Cylinder
 	shade.CastShadow = false
-	shade.Transparency = 0.18
+	shade.Transparency = 0
 	if roomKey then shade:SetAttribute("RoomKey", roomKey) end
 	-- Cylinder is rotated +pi/2 around Z, so local -X points downward beneath the shade lip.
 	local switchGrip = Instance.new("Attachment")
 	switchGrip.Name = "LampSwitchGrip"
 	switchGrip.Position = V(-0.75, 0, 0)
 	switchGrip.Parent = shade
-	local bulb = make("Bulb", V(0.48, 0.48, 0.48), CF(x, y + 1.38, z), "FFE6B8", neon)
+	local bulb = make("Bulb", V(0.34, 0.34, 0.34), CF(x, y + 1.44, z), "FFE6B8", neon)
 	bulb.Shape = Enum.PartType.Ball
 	bulb.CastShadow = false
 	bulb.CanCollide = false
@@ -132,14 +132,14 @@ local function floorLamp(model, frame, x, z, roomKey, segmentTag, shadeHex)
 	local shade = make("Shade", V(1.65, 2.25, 2.25), CF(x, 6.35, z) * angle(0, 0, math.pi / 2), hex, fabric)
 	shade.Shape = Enum.PartType.Cylinder
 	shade.CastShadow = false
-	shade.Transparency = 0.22
+	shade.Transparency = 0
 	if roomKey then shade:SetAttribute("RoomKey", roomKey) end
 	local switchGrip = Instance.new("Attachment")
 	switchGrip.Name = "LampSwitchGrip"
 	switchGrip.Position = V(-0.92, 0, 0)
 	switchGrip.Parent = shade
 
-	local bulb = make("Bulb", V(0.65, 0.65, 0.65), CF(x, 6.08, z), "FFE6B8", neon)
+	local bulb = make("Bulb", V(0.48, 0.48, 0.48), CF(x, 6.22, z), "FFE6B8", neon)
 	bulb.Shape = Enum.PartType.Ball
 	bulb.CastShadow = false
 	bulb.CanCollide = false
@@ -565,7 +565,16 @@ local function buildVanityWithSink(model, frame, vanityCF, roomKey, segmentTag, 
 	make("VanityBack", V(4.2, 2.4, 0.22), vanityCF * CF(0, 1.2, 0.99), "474B46", wood)
 	make("VanityBottom", V(4.2, 0.22, 2.2), vanityCF * CF(0, 0.11, 0), "474B46", wood)
 	make("Basin", V(4.4, 0.42, 2.4), vanityCF * CF(0, 2.61, 0), "DDDCD5", tile)
-	make("Bowl", V(2.9, 0.08, 1.5), vanityCF * CF(0, 2.84, -0.15), "829797", tile)
+	make("Bowl", V(2.9, 0.04, 1.5), vanityCF * CF(0, 2.83, -0.15), "C8D2D0", tile)
+	local drain = make("SinkDrain", V(0.22, 0.02, 0.22), vanityCF * CF(0, 2.855, -0.12), "3E4547", metal)
+	drain.CanCollide = false
+	drain.CanQuery = false
+	local basinWater = make("BasinWater", V(2.65, 0.04, 1.32), vanityCF * CF(0, 2.86, -0.15), "7FC8DF", glass)
+	basinWater.Transparency = 1
+	basinWater.CanCollide = false
+	basinWater.CanQuery = false
+	basinWater:SetAttribute("RoomKey", roomKey)
+	basinWater:SetAttribute("BaseCF", basinWater.CFrame)
 
 	-- Under-sink interactive cabinet doors.
 	local under = Instance.new("Model")

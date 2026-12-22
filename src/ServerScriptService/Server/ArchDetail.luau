@@ -38,7 +38,7 @@ function ArchDetail.WallMillwork(parent, wallFrame, width, segmentTag, opts)
 	local h = (opts and opts.Height) or 10.0
 	local skipWainscot = (opts and opts.SkipWainscot) == true
 	local skipPilasters = (opts and opts.SkipPilasters) == true
-	local hasPilasters = (not skipPilasters) and width >= 7.5
+	local hasPilasters = (not skipPilasters) and width >= 8.5
 
 	local function at(x, y, d)
 		return wallFrame * CF(x, y, faceZ + inward * d)
@@ -52,7 +52,7 @@ function ArchDetail.WallMillwork(parent, wallFrame, width, segmentTag, opts)
 	if not skipWainscot and width >= 0.2 then
 		trimPart(parent, "Wainscot", V(width, 2.66, 0.05), at(0, 1.96, 0.025), WALNUT, WOOD, "Wood", segmentTag)
 		if hasPilasters then
-			local usable = width - 1.24
+			local usable = width - 1.84
 			local bays = math.max(1, math.floor(usable / 3.4 + 0.5))
 			for i = 1, bays - 1 do
 				local x = -usable * 0.5 + i * (usable / bays)
@@ -73,10 +73,10 @@ function ArchDetail.WallMillwork(parent, wallFrame, width, segmentTag, opts)
 	trimPart(parent, "Cornice", V(width, 0.32, 0.22), at(0, h - 0.26, 0.11), WALNUT, WOOD, "Wood", segmentTag)
 	trimPart(parent, "CorniceFillet", V(width, 0.09, 0.14), at(0, h - 0.48, 0.07), BRASS, METAL, "Trim", segmentTag)
 
-	-- End pilasters (kept strictly within [-width/2, +width/2]).
+	-- End pilasters (kept strictly within [-width/2, +width/2] and clear of 90° corner neighbors).
 	if hasPilasters then
 		for _, sx in { -1, 1 } do
-			emitPilaster(parent, at, sx * (width * 0.5 - 0.35), h, segmentTag)
+			emitPilaster(parent, at, sx * (width * 0.5 - 0.65), h, segmentTag)
 		end
 	end
 end
@@ -88,14 +88,34 @@ function ArchDetail.CeilingBeams(parent, center, spanX, spanZ, segmentTag, opts)
 	local beamH = 0.38
 	local crossH = 0.36 -- 0.02 shallower than primary beams to eliminate intersection Z-fighting.
 	local bracketLen = 0.28
-	local offsetsX = (opts and opts.OffsetsX)
-	if not offsetsX and spanX >= 3.2 then
-		offsetsX = { -(spanX * 0.5 - 1.4), spanX * 0.5 - 1.4 }
+	local hasCustomOffsets = opts and (opts.OffsetsX ~= nil or opts.OffsetsZ ~= nil)
+
+	if not hasCustomOffsets then
+		local rx = spanX * 0.5 - 1.4
+		local rz = spanZ * 0.5 - 1.4
+		if rx > 0.6 and rz > 0.6 then
+			local beamY = h - beamH * 0.5
+			local crossY = h - crossH * 0.5
+			local bossY = h - 0.21
+			local xBeamLen = 2 * rz + beamW
+			local zBeamLen = math.max(0.2, 2 * rx - beamW)
+			for _, sx in { -1, 1 } do
+				trimPart(parent, "CeilingBeam", V(beamW, beamH, xBeamLen), center * CF(sx * rx, beamY, 0), WALNUT, WOOD, "Wood", segmentTag)
+			end
+			for _, sz in { -1, 1 } do
+				trimPart(parent, "CeilingBeam", V(zBeamLen, crossH, beamW), center * CF(0, crossY, sz * rz), WALNUT, WOOD, "Wood", segmentTag)
+			end
+			for _, sx in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					trimPart(parent, "BeamBracket", V(0.56, 0.42, 0.56), center * CF(sx * rx, bossY, sz * rz), BRASS, METAL, "Trim", segmentTag)
+				end
+			end
+		end
+		return
 	end
-	local offsetsZ = (opts and opts.OffsetsZ)
-	if not offsetsZ and spanZ >= 3.2 then
-		offsetsZ = { -(spanZ * 0.5 - 1.4), spanZ * 0.5 - 1.4 }
-	end
+
+	local offsetsX = opts.OffsetsX
+	local offsetsZ = opts.OffsetsZ
 
 	if offsetsX then
 		local beamY = h - beamH * 0.5 -- 9.81 when h = 10.0

@@ -249,27 +249,38 @@ local BACKROOMS_VARIANTS = {
 	{
 		Name = "L_Maze",
 		Rects = {
-			{ -10, 14, 0.5, 24 },
-			{ 14, 24.5, 8, 22 },
+			{ -13, 13, 0.5, 24 },
+			{ 13, 24.5, 8, 22 },
 			{ -24.5, 24.5, 24, 42 },
 			{ -24.5, 6, 42, 61.5 },
 			{ 6, 18, 42, 54 },
 		},
 		Partitions = {
-			-- Entry S-bend breaking immediate sightlines (all passages >= 7.0 studs).
-			{ 2, 9.5, 10, 0.8 },
-			{ -3, 17.5, 14, 0.8 },
-			-- Mid labyrinth weaving corridors.
-			{ -14, 29.5, 0.8, 11 },
-			{ -6, 36.5, 0.8, 11 },
-			{ 4, 29.5, 0.8, 11 },
-			{ 12, 33, 8, 0.8 },
-			{ 16, 37.5, 0.8, 9 },
+			-- Entrance baffle blocking doorway LOS (side passages = 7.0 studs each).
+			{ 0, 9.2, 12.0, 2.0 },
+			{ -9.0, 17.8, 8.0, 1.8 },
+			-- Mid labyrinth weaving corridors (varied 1.6-2.6 stud structural walls).
+			{ -14.0, 29.5, 2.2, 11.0 },
+			{ -5.5, 36.5, 1.6, 11.0 },
+			{ 4.2, 29.5, 2.6, 11.0 },
+			{ 13.0, 36.5, 1.8, 11.0 },
 			-- Far labyrinth split + north office nook.
-			{ -16.5, 48, 0.8, 12 },
-			{ -8.0, 55.5, 0.8, 12 },
+			{ -16.5, 48.0, 2.0, 12.0 },
+			{ -7.8, 55.5, 2.4, 12.0 },
 		},
-		Pillars = {},
+		Pillars = {
+			{ -23.3, 25.2, 2.4 },
+			{ 23.3, 40.8, 2.4 },
+			{ -23.5, 43.0, 2.0 },
+		},
+		-- Overhead archway lintels spanning y = 8..10 (8.0 headroom preserved).
+		ArchHeaders = {
+			{ -9.5, 9.2, 7.0, 1.4 },
+			{ 9.5, 9.2, 7.0, 1.4 },
+			{ 13.0, 15.0, 1.4, 14.0 },
+			{ 0.65, 42.0, 10.7, 1.4 },
+			{ 6.0, 48.0, 1.4, 12.0 },
+		},
 		-- { x, z, rotY }: local +Z faces the wall/partition, local -Z faces open room (chair side).
 		Desks = {
 			{ 19.2, 20.7, 0 },
@@ -279,62 +290,68 @@ local BACKROOMS_VARIANTS = {
 			{ -12.2, 60.2, 0 },
 		},
 		Fixtures = {
-			{ -6.5, 6 }, { 8, 6 }, { 8.5, 14 }, { 19, 14.5 }, { 8, 22 },
-			{ -19.5, 27 }, { -19.5, 37.5 }, { -10, 32 }, { -1, 31 }, { -1, 39 },
-			{ 11, 28.5 }, { 11, 38 }, { 20, 31 },
-			{ -20.5, 48 }, { -12.2, 48 }, { -12.2, 55 }, { 0, 48 }, { 0, 56 }, { 11.5, 48 },
+			{ -9.0, 5.0 }, { 9.0, 5.0 }, { 8.5, 15.0 }, { 19.0, 14.5 }, { 4.0, 20.5 },
+			{ -19.5, 29.0 }, { -19.5, 38.0 }, { -9.8, 32.0 }, { -0.9, 31.0 }, { -0.9, 39.0 },
+			{ 9.2, 28.5 }, { 9.2, 38.0 }, { 18.5, 31.0 },
+			{ -20.5, 48.0 }, { -12.2, 48.0 }, { -12.2, 55.0 }, { 0, 48.0 }, { 0, 56.0 }, { 11.5, 48.0 },
 		},
 		Anchors = {
 			{ "Backrooms", 0, 0, 54.0, "Backrooms, дальний офис" },
-			{ "Backrooms_Elbow", -6.5, 0, 14.0, "Backrooms, за первым поворотом" },
-			{ "Backrooms_Junction", -20.5, 0, 34.0, "Backrooms, за Т-образной стеной" },
-			{ "Backrooms_Cubicles", 10.0, 0, 28.0, "Backrooms, у офисных столов" },
+			{ "Backrooms_Elbow", -5.0, 0, 14.2, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Junction", -19.5, 0, 34.0, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", 9.5, 0, 29.5, "Backrooms, у офисных столов" },
 		},
 	},
 	{
 		Name = "T_Cross",
 		Rects = {
-			{ -9, 9, 0.5, 24 },
-			{ -20, -9, 10, 22 },
+			{ -12.5, 12.5, 0.5, 24 },
+			{ -20.5, -12.5, 10, 22 },
 			{ -24.5, 24.5, 24, 48 },
 			{ -16, 16, 48, 61.5 },
 		},
 		Partitions = {
-			-- Entry split + baffle directing into the cross-hall.
-			{ 0, 11.5, 0.8, 9 },
-			{ 3.5, 21, 11, 0.8 },
-			-- Cross-hall alternating labyrinth lanes (all passages >= 7.0 studs).
-			{ -16.5, 31.5, 0.8, 15 },
-			{ -8.5, 40.5, 0.8, 15 },
-			{ 0, 36, 0.8, 10 },
-			{ 8.5, 31.5, 0.8, 15 },
-			{ 16.5, 40.5, 0.8, 15 },
+			-- Entrance baffle blocking doorway LOS (side passages = 7.0 studs each).
+			{ 0, 9.0, 11.0, 2.0 },
+			{ 8.0, 17.5, 9.0, 1.8 },
+			-- Cross-hall alternating labyrinth lanes (passages >= 6.5 studs).
+			{ -16.5, 31.8, 2.2, 15.6 },
+			{ -8.0, 40.2, 1.4, 15.6 },
+			{ 0.0, 36.0, 2.8, 10.0 },
+			{ 8.8, 31.8, 1.4, 15.6 },
+			{ 16.9, 40.2, 1.8, 15.6 },
 			-- Far north twin office split.
-			{ 0, 56.5, 0.8, 10 },
+			{ 0, 56.5, 2.0, 10.0 },
 		},
 		Pillars = {
-			{ -14.8, 49.2, 2.0 },
-			{ 14.8, 49.2, 2.0 },
+			{ -14.8, 49.2, 2.4 },
+			{ 14.8, 49.2, 2.4 },
+		},
+		ArchHeaders = {
+			{ -9.0, 9.0, 7.0, 1.4 },
+			{ 9.0, 9.0, 7.0, 1.4 },
+			{ -12.5, 16.0, 1.4, 12.0 },
+			{ 0.0, 48.0, 14.6, 1.4 },
 		},
 		Desks = {
-			{ -18.7, 16.0, -math.pi / 2 },
+			{ -19.2, 16.0, -math.pi / 2 },
 			{ -23.2, 43.0, -math.pi / 2 },
 			{ 23.2, 29.0, math.pi / 2 },
 			{ -14.7, 56.5, -math.pi / 2 },
 			{ 14.7, 56.5, math.pi / 2 },
 		},
 		Fixtures = {
-			{ -4.5, 7 }, { 4.5, 7 }, { -4.5, 16 }, { 4.5, 16 }, { -14.5, 16 },
-			{ -20.5, 30 }, { -20.5, 42 }, { -12.5, 31 }, { -12.5, 42 },
-			{ -4.2, 28 }, { -4.2, 43 }, { 4.2, 28 }, { 4.2, 43 },
-			{ 12.5, 31 }, { 12.5, 42 }, { 20.5, 30 }, { 20.5, 42 },
-			{ -7.5, 55 }, { 7.5, 55 },
+			{ -6.0, 5.0 }, { 6.0, 5.0 }, { -5.5, 15.5 }, { 0.0, 21.0 }, { -16.0, 16.0 },
+			{ -20.5, 30.0 }, { -20.5, 42.0 }, { -12.2, 31.0 }, { -12.2, 42.0 },
+			{ -4.3, 28.0 }, { -4.3, 44.0 }, { 4.5, 28.0 }, { 4.5, 44.0 },
+			{ 12.5, 31.0 }, { 12.5, 42.0 }, { 20.8, 30.0 }, { 20.8, 42.0 },
+			{ -7.5, 55.0 }, { 7.5, 55.0 },
 		},
 		Anchors = {
 			{ "Backrooms", -5.5, 0, 56.0, "Backrooms, дальний офис" },
 			{ "Backrooms_Elbow", -4.8, 0, 14.0, "Backrooms, за первым поворотом" },
-			{ "Backrooms_Junction", -12.5, 0, 32.0, "Backrooms, за Т-образной стеной" },
-			{ "Backrooms_Cubicles", 12.5, 0, 36.0, "Backrooms, у офисных столов" },
+			{ "Backrooms_Junction", -12.0, 0, 32.0, "Backrooms, за Т-образной стеной" },
+			{ "Backrooms_Cubicles", 12.8, 0, 36.0, "Backrooms, у офисных столов" },
 		},
 	},
 	{
@@ -346,22 +363,33 @@ local BACKROOMS_VARIANTS = {
 			{ -24.5, 24.5, 42, 61.5 },
 		},
 		Partitions = {
-			-- Entry foyer triple baffle (all passages >= 6.6 studs).
-			{ 0, 8.5, 12, 0.8 },
-			{ -13, 4.5, 0.8, 8 },
-			{ 13, 4.5, 0.8, 8 },
-			-- West zigzag wing.
-			{ -19.5, 24.5, 10, 0.8 },
-			{ -12.0, 33.5, 10, 0.8 },
+			-- Wide foyer baffle blocking all doorway LOS (side passages = 13.5 studs each).
+			{ 0, 8.5, 13.0, 2.0 },
+			-- West zigzag wing (passages = 7.5 studs).
+			{ -19.5, 24.5, 10.0, 2.0 },
+			{ -12.0, 33.5, 10.0, 1.8 },
 			-- East zigzag wing (mirrored).
-			{ 19.5, 24.5, 10, 0.8 },
-			{ 12.0, 33.5, 10, 0.8 },
-			-- Far north bar with twin side cubicles and central baffle.
-			{ 0, 50.5, 16, 0.8 },
-			{ -14, 56.5, 0.8, 10 },
-			{ 14, 56.5, 0.8, 10 },
+			{ 19.5, 24.5, 10.0, 2.0 },
+			{ 12.0, 33.5, 10.0, 1.8 },
+			-- Far north bar with twin side cubicles and thick central baffle.
+			{ 0, 50.5, 14.0, 2.4 },
+			{ -14.5, 56.5, 1.8, 10.0 },
+			{ 14.5, 56.5, 1.8, 10.0 },
 		},
-		Pillars = {},
+		Pillars = {
+			{ -19.0, 1.5, 2.0 },
+			{ 19.0, 1.5, 2.0 },
+			{ -23.3, 43.2, 2.4 },
+			{ 23.3, 43.2, 2.4 },
+		},
+		ArchHeaders = {
+			{ -13.25, 8.5, 13.5, 1.4 },
+			{ 13.25, 8.5, 13.5, 1.4 },
+			{ -13.5, 16.0, 13.0, 1.4 },
+			{ 13.5, 16.0, 13.0, 1.4 },
+			{ -10.3, 50.5, 6.6, 1.4 },
+			{ 10.3, 50.5, 6.6, 1.4 },
+		},
 		Desks = {
 			{ -23.2, 20.0, -math.pi / 2 },
 			{ 23.2, 20.0, math.pi / 2 },
@@ -370,15 +398,15 @@ local BACKROOMS_VARIANTS = {
 			{ 0, 60.2, 0 },
 		},
 		Fixtures = {
-			{ -16.5, 12 }, { 0, 4.5 }, { 0, 12.5 }, { 16.5, 12 },
-			{ -11, 20.5 }, { -19.5, 29 }, { -11, 38 },
-			{ 11, 20.5 }, { 19.5, 29 }, { 11, 38 },
-			{ -18.5, 48 }, { 0, 46 }, { 18.5, 48 },
-			{ -18.5, 56.5 }, { 0, 55.5 }, { 18.5, 56.5 },
+			{ -14.5, 12.5 }, { 0, 4.5 }, { 0, 12.8 }, { 14.5, 12.5 },
+			{ -11.0, 20.5 }, { -19.5, 29.0 }, { -11.0, 38.0 },
+			{ 11.0, 20.5 }, { 19.5, 29.0 }, { 11.0, 38.0 },
+			{ -18.5, 46.5 }, { 0, 46.0 }, { 18.5, 46.5 },
+			{ -19.0, 56.5 }, { 0, 55.5 }, { 19.0, 56.5 },
 		},
 		Anchors = {
 			{ "Backrooms", 0, 0, 54.5, "Backrooms, дальний офис" },
-			{ "Backrooms_Elbow", 9.5, 0, 12.0, "Backrooms, за первым поворотом" },
+			{ "Backrooms_Elbow", 6.0, 0, 12.5, "Backrooms, за первым поворотом" },
 			{ "Backrooms_Junction", -15.5, 0, 29.0, "Backrooms, за Т-образной стеной" },
 			{ "Backrooms_Cubicles", 15.5, 0, 29.0, "Backrooms, у офисных столов" },
 		},
@@ -386,7 +414,7 @@ local BACKROOMS_VARIANTS = {
 	{
 		Name = "Alcove_Hall",
 		Rects = {
-			{ -10, 10, 0.5, 14 },
+			{ -13.5, 13.5, 0.5, 14 },
 			{ -24.5, 6, 14, 28 },
 			{ 6, 22, 14, 28 },
 			{ -6, 24.5, 28, 42 },
@@ -395,21 +423,32 @@ local BACKROOMS_VARIANTS = {
 			{ -18, 18, 49, 61.5 },
 		},
 		Partitions = {
-			-- Entry split.
-			{ 0, 7.5, 0.8, 7 },
+			-- Entrance baffle blocking doorway LOS (side passages = 7.0 studs each).
+			{ 0, 7.6, 13.0, 2.0 },
 			-- First staggered hall (passages >= 7.0 studs).
-			{ -12, 17.5, 0.8, 7 },
-			{ 2, 17.5, 0.8, 7 },
-			{ 12, 24.5, 0.8, 7 },
+			{ -12.0, 17.5, 2.0, 7.0 },
+			{ 2.0, 17.5, 2.4, 7.0 },
+			{ 12.0, 24.5, 1.6, 7.0 },
 			-- Mid east weaving corridor.
-			{ 4, 31.5, 0.8, 7 },
-			{ 14, 38.5, 0.8, 7 },
+			{ 4.0, 31.5, 2.0, 7.0 },
+			{ 14.0, 38.5, 2.2, 7.0 },
 			-- Mid west office divider.
-			{ -15, 34, 0.8, 8 },
+			{ -15.0, 34.0, 1.6, 8.0 },
 			-- Far north recessed twin-office split.
-			{ 0, 59.0, 0.8, 5 },
+			{ 0.0, 58.8, 2.6, 5.4 },
 		},
-		Pillars = {},
+		Pillars = {
+			{ -12.5, 1.5, 2.0 },
+			{ 12.5, 1.5, 2.0 },
+			{ -16.8, 50.2, 2.4 },
+			{ 16.8, 50.2, 2.4 },
+		},
+		ArchHeaders = {
+			{ -10.0, 7.6, 7.0, 1.4 },
+			{ 10.0, 7.6, 7.0, 1.4 },
+			{ 0.0, 28.0, 12.0, 1.4 },
+			{ 4.0, 49.0, 20.0, 1.4 },
+		},
 		Desks = {
 			{ -23.2, 21.0, -math.pi / 2 },
 			{ 20.7, 21.0, math.pi / 2 },
@@ -419,9 +458,9 @@ local BACKROOMS_VARIANTS = {
 			{ 16.7, 56.5, math.pi / 2 },
 		},
 		Fixtures = {
-			{ -5, 7 }, { 5, 7 }, { -18, 21 }, { -5, 21 }, { 7, 21 }, { 16.5, 21 },
-			{ -19, 36 }, { -10.5, 40 }, { 0, 35 }, { 9, 35 }, { 19, 35 },
-			{ 4, 45.5 }, { -10, 54.5 }, { 10, 54.5 },
+			{ -8.0, 4.5 }, { 8.0, 4.5 }, { -18.0, 21.0 }, { -5.0, 21.0 }, { 7.0, 21.0 }, { 16.5, 21.0 },
+			{ -19.5, 36.0 }, { -10.5, 41.0 }, { -1.0, 35.0 }, { 9.0, 35.0 }, { 19.5, 35.0 },
+			{ 4.0, 45.5 }, { -10.0, 54.5 }, { 10.0, 54.5 },
 		},
 		Anchors = {
 			{ "Backrooms", -8.0, 0, 55.0, "Backrooms, дальний офис" },
@@ -456,16 +495,55 @@ local function computerStation(make, x, z, rotY)
 	make("ChairBack", V(1.85, 1.55, 0.26), sf * CF(-0.3, 1.98, -2.55), "5C5442", Enum.Material.Fabric)
 end
 
+local BACKROOMS_WALL_TONES = { "C2B677", "B5A868", "C9BE82", "A89B5E" }
+local BACKROOMS_WALL_MATS = { Enum.Material.Concrete, Enum.Material.SmoothPlastic }
+
 local function backrooms(make, anchor, style, variant, section)
 	local spec = BACKROOMS_VARIANTS[variant] or BACKROOMS_VARIANTS[1]
 	section:SetAttribute("Variant", spec.Name)
+	local partIdx = 0
+	local function nextWallFinish()
+		partIdx += 1
+		local tone = BACKROOMS_WALL_TONES[((partIdx + variant - 1) % #BACKROOMS_WALL_TONES) + 1]
+		local mat = BACKROOMS_WALL_MATS[((partIdx - 1) % #BACKROOMS_WALL_MATS) + 1]
+		return tone, mat, partIdx
+	end
+	local function dampPatch(x, y, z, sx, sy, sz, idx)
+		local color = if idx % 2 == 0 then "7A7047" else "6B623D"
+		local patch = make("DampPatch", V(sx, sy, sz), CF(x, y, z), color, Enum.Material.SmoothPlastic)
+		patch.CanCollide, patch.CanQuery, patch.CanTouch = false, false, false
+		patch.Transparency = 0.35
+	end
 	local function partition(x, z, w, d)
-		make("Partition", V(w, 10, d), CF(x, 5, z), "AC9C60", Enum.Material.Fabric)
-		make("Skirting", V(w + 0.06, 0.45, d + 0.06), CF(x, 0.225, z), "635939", Enum.Material.Wood)
+		local tone, mat, idx = nextWallFinish()
+		make("Partition", V(w, 10, d), CF(x, 5, z), tone, mat)
+		make("Skirting", V(w + 0.08, 0.45, d + 0.08), CF(x, 0.225, z), "6D623C", Enum.Material.Wood)
+		make("CoveTrim", V(w + 0.08, 0.36, d + 0.08), CF(x, 9.82, z), "9C915A", Enum.Material.Wood)
+		if idx % 2 == 0 or idx == 1 then
+			local high = idx % 4 == 0
+			local py = if high then 9.0 else 1.05
+			local ph = if high then 1.15 else 1.2
+			if w > d then
+				local span = math.max(1.2, math.min(3.4, w - 1.6))
+				local side = if idx % 3 == 0 then 1 else -1
+				dampPatch(x, py, z + side * (d * 0.5 + 0.03), span, ph, 0.06, idx)
+			else
+				local span = math.max(1.2, math.min(3.4, d - 1.6))
+				local side = if idx % 3 == 0 then 1 else -1
+				dampPatch(x + side * (w * 0.5 + 0.03), py, z, 0.06, ph, span, idx)
+			end
+		end
 	end
 	local function pillar(x, z, size)
-		make("Pillar", V(size, 10, size), CF(x, 5, z), "9A8D55", Enum.Material.Concrete)
-		make("Skirting", V(size + 0.08, 0.45, size + 0.08), CF(x, 0.225, z), "635939", Enum.Material.Wood)
+		local tone, mat = nextWallFinish()
+		make("Pillar", V(size, 10, size), CF(x, 5, z), tone, mat)
+		make("Skirting", V(size + 0.1, 0.45, size + 0.1), CF(x, 0.225, z), "6D623C", Enum.Material.Wood)
+		make("CoveTrim", V(size + 0.1, 0.36, size + 0.1), CF(x, 9.82, z), "9C915A", Enum.Material.Wood)
+	end
+	local function archHeader(x, z, w, d)
+		local tone, mat = nextWallFinish()
+		make("ArchHeader", V(w, 2.0, d), CF(x, 9.0, z), tone, mat)
+		make("CoveTrim", V(w + 0.06, 0.24, d + 0.06), CF(x, 8.12, z), "9C915A", Enum.Material.Wood)
 	end
 	buildShell(make, spec.Rects, style, Enum.Material.Concrete, 0, true, spec.Fixtures)
 	for _, p in spec.Partitions do
@@ -473,6 +551,9 @@ local function backrooms(make, anchor, style, variant, section)
 	end
 	for _, c in spec.Pillars do
 		pillar(c[1], c[2], c[3])
+	end
+	for _, h in spec.ArchHeaders or {} do
+		archHeader(h[1], h[2], h[3], h[4])
 	end
 	for _, desk in spec.Desks do
 		computerStation(make, desk[1], desk[2], desk[3])
@@ -795,10 +876,44 @@ local decorate = {
 	Poolrooms = poolrooms, Radiation = radiation, Rift = rift, Void = void,
 }
 
+local function variantIndex(list, seed)
+	return (math.abs(math.floor(seed or 1)) % #list) + 1
+end
+
+local function variantsFor(kind)
+	if kind == "Backrooms" then
+		return BACKROOMS_VARIANTS
+	elseif kind == "Poolrooms" then
+		return POOLROOMS_VARIANTS
+	end
+	return nil
+end
+
+function Wing.EntrySpan(kind, seed)
+	local list = variantsFor(kind)
+	if list then
+		local spec = list[variantIndex(list, seed)]
+		local minX, maxX = math.huge, -math.huge
+		for _, r in spec.Rects do
+			if r[3] <= 0.51 then
+				if r[1] < minX then minX = r[1] end
+				if r[2] > maxX then maxX = r[2] end
+			end
+		end
+		if minX < maxX then
+			return minX - 1.0, maxX + 1.0
+		end
+	end
+	local style = styles[kind]
+	local half = style.Width / 2 + 0.5
+	return -half, half
+end
+
 function Wing.Build(model, frame, kind, anchors, door, level, seed)
 	local style = styles[kind]
 	local width, depth = style.Width, style.Depth
-	local variant = ((math.abs(math.floor(seed or 1))) % 4) + 1
+	local list = variantsFor(kind)
+	local variant = if list then variantIndex(list, seed) else 1
 	local section = Instance.new("Model")
 	section.Name = kind
 	section.Parent = model

@@ -772,8 +772,80 @@ local function checkRoute(slot, name, stairs)
 	print("[HP34.5]", name, "PASS")
 end
 
+local wingBuilder = require(server.WingBuilder)
+
+local function runBackroomsLOSCheck()
+	local fOut = CFrame.new(0, 500, 0)
+	local origin = fOut * Vector3.new(0, 4, 1)
+	local eyeY = (fOut * Vector3.new(0, 4, 0)).Y
+	local seenVariants = {}
+	local totalAnchors = 0
+
+	for _, seed in { 1, 2, 3, 4 } do
+		local lx, rx = wingBuilder.EntrySpan("Backrooms", seed)
+		assert(typeof(lx) == "number" and typeof(rx) == "number" and lx < -2.35 and rx > 2.35,
+			string.format("[CheckRoutes] Backrooms EntrySpan invalid for seed=%d: lx=%s rx=%s", seed, tostring(lx), tostring(rx)))
+
+		local tempModel = Instance.new("Model")
+		tempModel.Name = "BackroomsLOS_" .. tostring(seed)
+		local anchors = Instance.new("Folder")
+		anchors.Name = "AnomalyAnchor"
+		anchors.Parent = tempModel
+		local mockDoor = Instance.new("Model")
+		mockDoor.Name = "Door_Test"
+		local threshold = Instance.new("Part")
+		threshold.Name = "Threshold"
+		threshold.Anchored = true
+		threshold.CanCollide = false
+		threshold.Transparency = 1
+		threshold.CFrame = fOut
+		threshold.Parent = mockDoor
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ObjectText = "999"
+		prompt.Parent = threshold
+		mockDoor.Parent = tempModel
+		tempModel.Parent = workspace
+
+		wingBuilder.Build(tempModel, fOut, "Backrooms", anchors, mockDoor, 1, seed)
+		local wingModel = assert(tempModel:FindFirstChild("Backrooms"),
+			"[CheckRoutes] Missing Backrooms wing model for seed=" .. tostring(seed))
+		local variantName = wingModel:GetAttribute("Variant")
+		assert(typeof(variantName) == "string" and variantName ~= "",
+			"[CheckRoutes] Missing Backrooms Variant attribute for seed=" .. tostring(seed))
+		assert(not seenVariants[variantName],
+			"[CheckRoutes] Duplicate Backrooms Variant across seeds 1..4: " .. variantName)
+		seenVariants[variantName] = true
+
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { wingModel }
+
+		local variantAnchors = 0
+		for _, anchor in anchors:GetChildren() do
+			if string.sub(anchor.Name, 1, 9) ~= "Backrooms" then continue end
+			variantAnchors += 1
+			totalAnchors += 1
+			local targetPos = Vector3.new(anchor.Position.X, eyeY, anchor.Position.Z)
+			local delta = targetPos - origin
+			local hit = workspace:Raycast(origin, delta, params)
+			assert(hit ~= nil and hit.Distance < delta.Magnitude - 0.5,
+				string.format("[CheckRoutes] Backrooms (%s, seed=%d) anchor %s has clear LOS from entry! hit=%s dist=%s total=%s",
+					variantName, seed, anchor.Name,
+					if hit then hit.Instance.Name else "nil",
+					if hit then string.format("%.2f", hit.Distance) else "n/a",
+					string.format("%.2f", delta.Magnitude)))
+		end
+		assert(variantAnchors > 0, "[CheckRoutes] Backrooms (" .. variantName .. ") emitted zero Backrooms* anchors")
+		tempModel:Destroy()
+	end
+
+	assert(totalAnchors >= 16, "[CheckRoutes] Expected >= 16 Backrooms anchors across 4 variants, got " .. tostring(totalAnchors))
+	print("[CheckRoutes] Backrooms hidden-spawn LOS check (4 variants x 4 anchors) PASS")
+end
+
 task.spawn(runGeometryAudit)
 task.spawn(runConnectivityChecks)
+task.spawn(runBackroomsLOSCheck)
 for index, name in { "Dining_Screen", "Dining_Bar", "Backrooms", "Poolrooms_Deep" } do
 	task.spawn(checkRoute, index + 5, name)
 end

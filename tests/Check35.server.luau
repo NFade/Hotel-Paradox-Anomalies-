@@ -224,3 +224,112 @@ for _, name in REQUIRED_MILLWORK do
 	assert((emittedMillwork[name] or 0) > 0, "[HP35.1] Hotel_Uncommon_Linen seeds 1..10 never emitted millwork part: " .. name)
 end
 print(string.format("[HP35.1] Group sign, MaterialVariants (%d slots), and millwork (%d parts across 10 seeds) PASS", #slots, totalMillworkParts))
+
+-- Build 3.5.2 checks
+do
+	-- 1. Medieval & Inferno ceiling decor: zero Pendant parts remain; themed fixtures exist.
+	local medievalModel = locationBuilder.Generate(linenLoc, 3, themes.ById.Medieval)
+	local infernoModel = locationBuilder.Generate(linenLoc, 3, themes.ById.Inferno)
+	for _, entry in { { "Medieval", medievalModel }, { "Inferno", infernoModel } } do
+		for _, desc in entry[2]:GetDescendants() do
+			assert(not (desc:IsA("BasePart") and desc.Name == "Pendant"),
+				string.format("[HP35.2] %s model still contains Pendant part: %s", entry[1], desc:GetFullName()))
+		end
+	end
+	local medDecor = assert(medievalModel:FindFirstChild("ThemeDecor"), "[HP35.2] Medieval missing ThemeDecor")
+	assert(medDecor:FindFirstChild("ChandelierRing", true), "[HP35.2] Medieval ThemeDecor missing ChandelierRing")
+	assert(medDecor:FindFirstChild("Candle", true), "[HP35.2] Medieval ThemeDecor missing Candle")
+	local infDecor = assert(infernoModel:FindFirstChild("ThemeDecor"), "[HP35.2] Inferno missing ThemeDecor")
+	assert(infDecor:FindFirstChild("BrazierRing", true), "[HP35.2] Inferno ThemeDecor missing BrazierRing")
+	assert(infDecor:FindFirstChild("EmberCore", true), "[HP35.2] Inferno ThemeDecor missing EmberCore")
+	medievalModel:Destroy()
+	infernoModel:Destroy()
+
+	-- 2. FireCabinet open perimeter frame + bright red Extinguisher.
+	local checkedFireCabinet = false
+	for seed = 1, 30 do
+		local m = locationBuilder.Generate(linenLoc, seed)
+		local cab = m:FindFirstChild("CorridorProp_FireCabinet", true)
+		if cab then
+			assert(not cab:FindFirstChild("CabinetFrame", true), "[HP35.2] FireCabinet still has solid CabinetFrame slab")
+			for _, strip in { "CabinetFrameTop", "CabinetFrameBottom", "CabinetFrameLeft", "CabinetFrameRight" } do
+				assert(cab:FindFirstChild(strip, true), "[HP35.2] FireCabinet missing " .. strip)
+			end
+			local ext = assert(cab:FindFirstChild("Extinguisher", true), "[HP35.2] FireCabinet missing Extinguisher")
+			assert(ext.Color.R > ext.Color.G * 2, "[HP35.2] Extinguisher must be bright red, got " .. tostring(ext.Color))
+			checkedFireCabinet = true
+			m:Destroy()
+			break
+		end
+		m:Destroy()
+	end
+	assert(checkedFireCabinet, "[HP35.2] Could not find CorridorProp_FireCabinet across Hotel_Uncommon_Linen seeds 1..30")
+
+	-- 3. Disguised biome FrontWalls & themed CorridorFacade.
+	local biomeLoc
+	for _, entry in locationsConfig do
+		if entry.Id == "Hotel_Rare_Sublevel" or entry.Id == "Hotel_Expanded_Promenade" then
+			biomeLoc = entry
+			break
+		end
+	end
+	if not biomeLoc then
+		for _, entry in locationsConfig do
+			if entry.Wings and (table.find(entry.Wings, "Poolrooms") or table.find(entry.Wings, "Backrooms")) then
+				biomeLoc = entry
+				break
+			end
+		end
+	end
+	assert(biomeLoc ~= nil, "[HP35.2] Missing biome-capable location in LocationsConfig")
+
+	local medWallColor = Color3.fromHex(themes.ById.Medieval.Materials.Wall.Color)
+	local checkedBiomeFacade = false
+	for seed = 1, 20 do
+		local m = locationBuilder.Generate(biomeLoc, seed, themes.ById.Medieval)
+		local wing = m:FindFirstChild("Poolrooms") or m:FindFirstChild("Backrooms")
+		if wing then
+			local foundFacade = false
+			for _, desc in m:GetDescendants() do
+				if desc:IsA("BasePart") and desc.Name == "CorridorFacade" then
+					foundFacade = true
+					assert(desc:GetAttribute("ThemeRole") == "Wall",
+						"[HP35.2] CorridorFacade missing ThemeRole=Wall on " .. desc:GetFullName())
+					local dr = math.abs(desc.Color.R - medWallColor.R)
+					local dg = math.abs(desc.Color.G - medWallColor.G)
+					local db = math.abs(desc.Color.B - medWallColor.B)
+					assert(dr <= 0.02 and dg <= 0.02 and db <= 0.02,
+						string.format("[HP35.2] CorridorFacade color %s does not match Medieval wall %s", tostring(desc.Color), tostring(medWallColor)))
+				end
+			end
+			assert(foundFacade, "[HP35.2] Missing CorridorFacade on hotel model with wing " .. wing.Name .. " seed=" .. tostring(seed))
+			assert(wing:FindFirstChild("FrontWall", true),
+				"[HP35.2] Interior FrontWall must be parented inside biome wing " .. wing.Name .. " seed=" .. tostring(seed))
+			checkedBiomeFacade = true
+			m:Destroy()
+			break
+		end
+		m:Destroy()
+	end
+	assert(checkedBiomeFacade, "[HP35.2] Could not find Poolrooms/Backrooms wing across seeds 1..20 on " .. biomeLoc.Id)
+
+	-- 4. Opaque Lamp Shades (Transparency == 0).
+	local shadeCount = 0
+	for seed = 1, 10 do
+		local m = locationBuilder.Generate(linenLoc, seed)
+		for _, desc in m:GetDescendants() do
+			if desc:IsA("Model") and (desc.Name == "TableLamp" or desc.Name == "FloorLamp") then
+				local shade = desc:FindFirstChild("Shade")
+				if shade and shade:IsA("BasePart") then
+					shadeCount += 1
+					assert(shade.Transparency == 0,
+						string.format("[HP35.2] Lamp %s Shade Transparency must be 0, got %s (seed=%d)", desc:GetFullName(), tostring(shade.Transparency), seed))
+				end
+			end
+		end
+		m:Destroy()
+	end
+	assert(shadeCount > 0, "[HP35.2] Expected at least one TableLamp/FloorLamp Shade across seeds 1..10")
+
+	print("[HP35.2] Medieval/Inferno chandeliers, FireCabinet, disguised facades, and opaque lamp shades PASS")
+end

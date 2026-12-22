@@ -168,13 +168,27 @@ end
 
 function builders.FireCabinet(parent, wf, segmentTag)
 	local m = mk(parent, segmentTag)
-	m("CabinetBox", V(1.65, 2.6, 0.72), wf * CF(0, 3.85, 0.42), "8B2A2B", metal)
-	m("CabinetFrame", V(1.75, 2.7, 0.1), wf * CF(0, 3.85, 0.8), brass, metal)
-	local glassPane = m("CabinetGlass", V(1.25, 2.0, 0.08), wf * CF(0, 3.9, 0.84), "DAE6EA", glass)
-	glassPane.Transparency = 0.55
-	local ext = m("Extinguisher", V(1.5, 0.62, 0.62), wf * CF(0, 3.55, 0.5) * angle(0, 0, math.pi / 2), "B8332E", metal)
+	-- Dark recessed interior & open-front crimson cabinet box (z = 0.14..0.76, outer 1.75 x 2.70).
+	m("CabinetBack", V(1.55, 2.5, 0.14), wf * CF(0, 3.85, 0.14), "1B1A1E", metal)
+	m("CabinetSideL", V(0.10, 2.70, 0.62), wf * CF(-0.825, 3.85, 0.45), "8B2A2B", metal)
+	m("CabinetSideR", V(0.10, 2.70, 0.62), wf * CF(0.825, 3.85, 0.45), "8B2A2B", metal)
+	m("CabinetTop", V(1.55, 0.10, 0.62), wf * CF(0, 5.15, 0.45), "8B2A2B", metal)
+	m("CabinetBottom", V(1.55, 0.10, 0.62), wf * CF(0, 2.55, 0.45), "8B2A2B", metal)
+	-- Thin brass perimeter frame strips (no solid front slab).
+	m("CabinetFrameTop", V(1.75, 0.12, 0.08), wf * CF(0, 5.14, 0.78), brass, metal)
+	m("CabinetFrameBottom", V(1.75, 0.12, 0.08), wf * CF(0, 2.56, 0.78), brass, metal)
+	m("CabinetFrameLeft", V(0.12, 2.46, 0.08), wf * CF(-0.815, 3.85, 0.78), brass, metal)
+	m("CabinetFrameRight", V(0.12, 2.46, 0.08), wf * CF(0.815, 3.85, 0.78), brass, metal)
+	-- Extinguisher assembly clearly visible inside.
+	local ext = m("Extinguisher", V(1.5, 0.62, 0.62), wf * CF(0, 3.55, 0.44) * angle(0, 0, math.pi / 2), "C92424", plastic)
 	ext.Shape = Enum.PartType.Cylinder
-	m("Valve", V(0.26, 0.34, 0.26), wf * CF(0, 4.42, 0.5), "232328", metal)
+	m("Valve", V(0.26, 0.34, 0.26), wf * CF(0, 4.42, 0.44), "232328", metal)
+	m("Hose", V(0.10, 0.95, 0.10), wf * CF(0.36, 3.92, 0.44), "18181C", plastic)
+	m("Gauge", V(0.18, 0.18, 0.08), wf * CF(0, 4.25, 0.66), "F0ECE2", plastic)
+	-- Clear glass front pane.
+	local glassPane = m("CabinetGlass", V(1.42, 2.34, 0.04), wf * CF(0, 3.85, 0.79), "DAE6EA", glass)
+	glassPane.Transparency = 0.68
+	glassPane.CanCollide = false
 end
 
 function CorridorProps.Place(model: Model, cell: any, center: Vector3, anchors: { any }, segmentTag: string, rng: Random?): Model?

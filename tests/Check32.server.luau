@@ -602,7 +602,7 @@ do
 	end
 	print("[HP34.7] Hotel_Epic_Threshold crash seed=110159319 + 10 seeds & ExitPrompt PASS")
 
-	-- SinkFlood crimson blood + corridor spill verification.
+	-- SinkFlood dry start, realistic rills, crimson blood & modest corridor spill verification.
 	local sinkModel = create(loc, false, true)
 	local sinkAnchor = sinkModel.AnomalyAnchor:FindFirstChild("Bathroom_Sink")
 	local sinkFloodCfg
@@ -612,20 +612,42 @@ do
 	assert(sinkAnchor and sinkFloodCfg, "Missing Bathroom_Sink anchor or SinkFlood config")
 	local item = { Anomaly = sinkFloodCfg, Modifier = normal, AnchorName = "Bathroom_Sink" }
 	spawner.Spawn({ Encounters = { item }, Model = sinkModel }, nil, rng)
-	local pool = item.Target and item.Target:FindFirstChild("RoomBloodPool")
-	local spill = item.Target and item.Target:FindFirstChild("CorridorBloodSpill")
-	assert(pool and spill, "SinkFlood must create RoomBloodPool and CorridorBloodSpill")
+	local target = item.Target
+	local sensor = target and target:FindFirstChild("FaucetSensor")
+	local basinBlood = target and target:FindFirstChild("BasinBlood")
+	local pool = target and target:FindFirstChild("RoomBloodPool")
+	local spill = target and target:FindFirstChild("CorridorBloodSpill")
+	assert(sensor and sensor.CanQuery == true, "SinkFlood must create queryable FaucetSensor")
+	assert(basinBlood and pool and spill, "SinkFlood must create BasinBlood, RoomBloodPool and CorridorBloodSpill")
+	assert(not target:FindFirstChild("OverflowSheet"), "SinkFlood must not emit flat OverflowSheet rectangle")
+	assert(target:FindFirstChild("OverflowRill1") and target:FindFirstChild("OverflowRill2") and target:FindFirstChild("OverflowRill3"),
+		"SinkFlood must create OverflowRill1..3")
+	assert(basinBlood.Transparency == 1 and pool.Transparency == 1 and spill.Transparency == 1,
+		"SinkFlood must start 100% dry immediately after spawn")
+	task.wait(0.25)
+	assert(basinBlood.Transparency == 1 and pool.Transparency == 1 and spill.Transparency == 1,
+		"SinkFlood must stay 100% dry before FloodTriggered is set")
+
+	local faucet = sinkModel:FindFirstChild("SinkFaucet", true)
+	assert(faucet, "Missing SinkFaucet in bathroom")
+	local roomOrigin = faucet:GetAttribute("RoomOrigin")
+	assert(typeof(roomOrigin) == "CFrame", "SinkFaucet must carry RoomOrigin attribute")
+
+	faucet:SetAttribute("FloodTriggered", true)
+	task.wait(3.0)
+	assert(pool.Transparency < 0.8 and spill.Transparency < 0.8,
+		"SinkFlood RoomBloodPool and CorridorBloodSpill must become visible after trigger")
 	assert(pool.Color.R > pool.Color.B * 2.5, "SinkFlood RoomBloodPool must be crimson blood, got " .. tostring(pool.Color))
 	assert(spill.Color.R > spill.Color.B * 2.5, "SinkFlood CorridorBloodSpill must be crimson blood, got " .. tostring(spill.Color))
-	-- Confirm CorridorBloodSpill lies past the bathroom doorway (z < 0 in RoomOrigin frame).
-	local faucet = sinkModel:FindFirstChild("SinkFaucet", true)
-	local roomOrigin = faucet and faucet:GetAttribute("RoomOrigin")
-	assert(typeof(roomOrigin) == "CFrame", "SinkFaucet must carry RoomOrigin attribute")
+	-- Confirm CorridorBloodSpill lies modestly past the bathroom doorway (-7.5 < z < -1.0 in RoomOrigin frame).
 	local relSpill = roomOrigin:PointToObjectSpace(spill.Position)
-	assert(relSpill.Z < 0, "CorridorBloodSpill must spill out into corridor (z < 0), got z=" .. tostring(relSpill.Z))
+	assert(relSpill.Z < -1.0 and relSpill.Z > -7.5,
+		"CorridorBloodSpill must spill modestly into corridor (-7.5 < z < -1.0), got z=" .. tostring(relSpill.Z))
 	item.Cleanup()
+	assert(faucet:GetAttribute("FloodAnomaly") == false and faucet:GetAttribute("FloodTriggered") == false and faucet:GetAttribute("FloodActive") == false,
+		"SinkFlood cleanup must reset FloodAnomaly, FloodTriggered and FloodActive")
 	sinkModel:Destroy()
-	print("[HP34.7] SinkFlood crimson blood & corridor spill PASS")
+	print("[HP34.7] SinkFlood dry start, rills, crimson blood & modest corridor spill PASS")
 end
 
 -- Build 3.4.9: Stairwell WallBand seal, FirstPersonViewmodel module, distinct PromptAnim & real 3D TargetPrimary/TargetSecondary coverage.

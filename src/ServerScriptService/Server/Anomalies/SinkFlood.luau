@@ -151,28 +151,39 @@ function anomaly.Spawn(ctx)
 
 	local faucetRot = faucetCF - faucetCF.Position
 	local streamHeight = math.max(0.4, spoutPos.Y - basinPos.Y)
-	local bloodStream = addPart(model, "BloodStream", V(0.14, streamHeight, 0.14), CF(spoutPos.X, basinPos.Y + streamHeight * 0.5, spoutPos.Z), BLOOD_BRIGHT, Enum.Material.Glass, 0.18)
-	bloodStream.Reflectance = 0.25
-	local dripEmitter = makeBloodEmitter(bloodStream, 9, 0.6, 1.7, 0.11, 0.04)
+	-- Tiny queryable sensor at the faucet so the anomaly always has a valid target even while completely dry.
+	addPart(model, "FaucetSensor", V(0.5, 0.5, 0.5), CF(spoutPos), BLOOD_MAIN, Enum.Material.SmoothPlastic, 1)
 
-	local basinBlood = addPart(model, "BasinBlood", V(2.4, 0.1, 1.45), CF(basinPos.X, basinTopY, basinPos.Z) * faucetRot, BLOOD_MAIN, Enum.Material.Glass, 0.22)
+	local bloodStream = addPart(model, "BloodStream", V(0.12, streamHeight, 0.12), CF(spoutPos.X, basinPos.Y + streamHeight * 0.5, spoutPos.Z), BLOOD_BRIGHT, Enum.Material.Glass, 1)
+	bloodStream.Reflectance = 0.25
+	local dripEmitter = makeBloodEmitter(bloodStream, 0, 0.6, 1.7, 0.11, 0.04)
+
+	local basinBlood = addPart(model, "BasinBlood", V(2.65, 0.04, 1.32), CF(basinPos.X, basinTopY, basinPos.Z) * faucetRot, BLOOD_MAIN, Enum.Material.Glass, 1)
 	basinBlood.Reflectance = 0.26
 
-	local overflowSheet = addPart(model, "OverflowSheet", V(1.1, 0.1, 0.1), CF(overflowEdgeCF.Position.X, basinTopY, overflowEdgeCF.Position.Z) * faucetRot, BLOOD_BRIGHT, Enum.Material.Glass, 0.6)
-	overflowSheet.Reflectance = 0.24
+	local rillDefs = {
+		{ name = "OverflowRill1", x = -0.65, wMin = 0.14, wMax = 0.24, delay = 0.0, lenScale = 1.0, phase = 0.0 },
+		{ name = "OverflowRill2", x = 0.05, wMin = 0.18, wMax = 0.30, delay = 0.08, lenScale = 0.94, phase = 1.7 },
+		{ name = "OverflowRill3", x = 0.58, wMin = 0.14, wMax = 0.22, delay = 0.16, lenScale = 0.80, phase = 3.1 },
+	}
+	local overflowRills = {}
+	for _, def in rillDefs do
+		local rill = addPart(model, def.name, V(def.wMin, 0.1, 0.06), CF(overflowEdgeCF.Position.X, basinTopY, overflowEdgeCF.Position.Z) * faucetRot * CF(def.x, 0, 0), BLOOD_BRIGHT, Enum.Material.Glass, 1)
+		rill.Reflectance = 0.25
+		table.insert(overflowRills, { part = rill, def = def })
+	end
 
-	-- Stage 1: Full-bathroom blood pool (local roomOrigin: doorway at z = 0, interior z = 0..roomD).
-	local roomPool = addPart(model, "RoomBloodPool", V(2.6, 0.06, 2.4), roomOrigin * CF(0, 0.04, roomD * 0.42), BLOOD_MAIN, Enum.Material.Glass, 0.28)
+	-- Phase 3: Full-bathroom blood pool (local roomOrigin: doorway at z = 0, interior z = 0..roomD).
+	local roomPool = addPart(model, "RoomBloodPool", V(2.6, 0.06, 2.4), roomOrigin * CF(0, 0.04, roomD * 0.42), BLOOD_MAIN, Enum.Material.Glass, 1)
 	roomPool.Reflectance = 0.26
 
-	-- Stage 2: Blood rushing through the doorway threshold (z = -1.6..+0.8).
+	-- Phase 4: Blood pushing through doorway (z = 0.6..-1.0) and spilling modestly into the corridor.
 	local doorwayStream = addPart(model, "DoorwayBloodStream", V(0.2, 0.06, 0.2), roomOrigin * CF(0, 0.042, 0), BLOOD_DARK, Enum.Material.Glass, 1)
 	doorwayStream.Reflectance = 0.24
 
-	-- Stage 3: Blood spilling several meters (-Z) out into the corridor!
-	local corridorSpill = addPart(model, "CorridorBloodSpill", V(0.2, 0.06, 0.2), roomOrigin * CF(0, 0.04, -1.6), BLOOD_MAIN, Enum.Material.Glass, 1)
+	local corridorSpill = addPart(model, "CorridorBloodSpill", V(0.2, 0.06, 0.2), roomOrigin * CF(0, 0.04, -1.0), BLOOD_MAIN, Enum.Material.Glass, 1)
 	corridorSpill.Reflectance = 0.26
-	local corridorLobe = addPart(model, "CorridorBloodLobe", V(0.2, 0.055, 0.2), roomOrigin * CF(0.6, 0.036, -6.5) * A(0, 0.18, 0), BLOOD_DARK, Enum.Material.Glass, 1)
+	local corridorLobe = addPart(model, "CorridorBloodLobe", V(0.2, 0.055, 0.2), roomOrigin * CF(0.55, 0.036, -4.2) * A(0, 0.18, 0), BLOOD_DARK, Enum.Material.Glass, 1)
 	corridorLobe.Reflectance = 0.24
 
 	local rippleEmitter = Instance.new("ParticleEmitter")
@@ -183,14 +194,14 @@ function anomaly.Spawn(ctx)
 		NumberSequenceKeypoint.new(0.5, 0.78),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	rippleEmitter.Rate = 4
+	rippleEmitter.Rate = 0
 	rippleEmitter.Speed = NumberRange.new(0.25, 0.65)
 	rippleEmitter.Lifetime = NumberRange.new(0.65, 1.35)
 	rippleEmitter.Size = NumberSequence.new(0.28, 1.05)
 	rippleEmitter.SpreadAngle = Vector2.new(85, 85)
 	rippleEmitter.Parent = roomPool
 
-	local glow = parts.Light(roomPool, 12, 0.28)
+	local glow = parts.Light(roomPool, 12, 0)
 	glow.Color = Color3.fromHex(BLOOD_LIGHT)
 
 	local sound = Instance.new("Sound")
@@ -252,73 +263,117 @@ function anomaly.Spawn(ctx)
 	local fullW = math.max(8, roomW - 1.1)
 	local fullD = math.max(8, roomD - 0.9)
 
+	local function hideAll()
+		bloodStream.Transparency = 1
+		basinBlood.Transparency = 1
+		for _, item in overflowRills do
+			item.part.Transparency = 1
+		end
+		roomPool.Transparency = 1
+		doorwayStream.Transparency = 1
+		corridorSpill.Transparency = 1
+		corridorLobe.Transparency = 1
+		dripEmitter.Rate = 0
+		rippleEmitter.Rate = 0
+		glow.Brightness = 0
+		sound.Volume = 0
+	end
+
 	table.insert(conns, RunService.Heartbeat:Connect(function(dt)
 		if cleaned or not model.Parent then
 			cleanup()
 			return
 		end
+		if not triggered then
+			progress = 0
+			hideAll()
+			return
+		end
 		elapsed += dt
-		-- Creeps dramatically across the entire bathroom & into the corridor even before E/tap; surges faster once triggered.
-		local target = if triggered then 1.0 else math.min(0.85, elapsed / 16 * 0.85)
-		local rate = if triggered then 0.36 else 0.14
-		if progress < target then
-			progress = math.min(target, progress + dt * rate)
+		local rate = 0.40
+		if progress < 1.0 then
+			progress = math.min(1.0, progress + dt * rate)
 		end
 
 		local wobble = math.sin(elapsed * 2.6) * 0.014
-		local curStreamW = 0.14 + progress * 0.24
-		bloodStream.Size = V(curStreamW, streamHeight, curStreamW)
-		bloodStream.Transparency = 0.22 - progress * 0.1
-		dripEmitter.Rate = 8 + progress * 28
 
-		local basinRise = progress * 0.24 + wobble
-		basinBlood.Size = V(2.4 + progress * 0.35, 0.1 + progress * 0.22, 1.45 + progress * 0.3)
+		-- Phase 1 (0..0.28): BloodStream pours from spout and BasinBlood rises inside the sink bowl.
+		local phase1 = math.clamp(progress / 0.28, 0, 1)
+		local curStreamH = math.max(0.12, streamHeight * phase1)
+		local curStreamW = 0.10 + phase1 * 0.14 + math.sin(elapsed * 5.2) * 0.012
+		bloodStream.Size = V(curStreamW, curStreamH, curStreamW)
+		bloodStream.CFrame = CF(spoutPos.X, spoutPos.Y - curStreamH * 0.5, spoutPos.Z)
+		bloodStream.Transparency = 0.28 - phase1 * 0.14
+		dripEmitter.Rate = 8 + phase1 * 24
+
+		local bh = 0.04 + phase1 * 0.20
+		local basinRise = phase1 * 0.10 + wobble * 0.5
+		basinBlood.Size = V(2.65, bh, 1.32)
 		basinBlood.CFrame = CF(basinPos.X, basinTopY + basinRise, basinPos.Z) * faucetRot
-		basinBlood.Transparency = 0.26 - progress * 0.1
+		basinBlood.Transparency = 0.30 - phase1 * 0.14
 
-		local spillAlpha = math.clamp((progress - 0.1) / 0.9, 0, 1)
-		local sheetH = math.max(0.1, (basinTopY - floorY) * spillAlpha)
-		overflowSheet.Size = V(0.95 + spillAlpha * 1.45, sheetH, 0.1 + spillAlpha * 0.1)
-		overflowSheet.CFrame = CF(overflowEdgeCF.Position.X, basinTopY - sheetH * 0.5, overflowEdgeCF.Position.Z) * faucetRot
-		overflowSheet.Transparency = 1 - spillAlpha * 0.82
+		-- Phase 2 (0.25..0.55): Three slender glossy crimson rills spilling over the vanity front lip.
+		local spillAlpha = math.clamp((progress - 0.25) / 0.30, 0, 1)
+		local maxDrop = math.max(0.4, basinTopY - floorY)
+		for _, item in overflowRills do
+			local def = item.def
+			local ra = math.clamp((spillAlpha - def.delay) / (1 - def.delay), 0, 1)
+			if ra > 0 then
+				local pulse = math.sin(elapsed * 4.4 + def.phase) * 0.025
+				local rw = math.clamp(def.wMin + (def.wMax - def.wMin) * ra + pulse, 0.14, 0.30)
+				local rillH = math.max(0.1, maxDrop * ra * def.lenScale)
+				local rd = 0.06 + ra * 0.05
+				item.part.Size = V(rw, rillH, rd)
+				item.part.CFrame = CF(overflowEdgeCF.Position.X, basinTopY - rillH * 0.5, overflowEdgeCF.Position.Z) * faucetRot * CF(def.x, 0, 0)
+				item.part.Transparency = 0.30 - ra * 0.14
+			else
+				item.part.Transparency = 1
+			end
+		end
+		if spillAlpha > 0 then
+			dripEmitter.Rate = 18 + spillAlpha * 18
+		end
 
-		-- Stage 1: Flood expands from faucet vanity across the ENTIRE bathroom floor.
-		local poolAlpha = math.clamp(progress / 0.55, 0, 1)
-		local poolW = 2.6 + (fullW - 2.6) * poolAlpha
-		local poolD = 2.4 + (fullD - 2.4) * poolAlpha
-		local poolH = 0.06 + progress * 0.08
-		roomPool.Size = V(poolW, poolH, poolD)
-		roomPool.CFrame = roomOrigin * CF(0, poolH * 0.5 + 0.02 + wobble * 0.3, roomD * 0.5)
-		roomPool.Transparency = 0.32 - progress * 0.12
+		-- Phase 3 (0.32..0.75): Flood expands across the bathroom floor.
+		local poolAlpha = math.clamp((progress - 0.32) / 0.43, 0, 1)
+		local poolH = 0.06 + poolAlpha * 0.07
+		if poolAlpha > 0 then
+			local poolW = 2.6 + (fullW - 2.6) * poolAlpha
+			local poolD = 2.4 + (fullD - 2.4) * poolAlpha
+			roomPool.Size = V(poolW, poolH, poolD)
+			roomPool.CFrame = roomOrigin * CF(0, poolH * 0.5 + 0.02 + wobble * 0.3, roomD * 0.5)
+			roomPool.Transparency = 0.34 - poolAlpha * 0.14
+		else
+			roomPool.Transparency = 1
+		end
 
-		-- Stage 2: Doorway blood stream pouring out to z = -1.6.
-		local doorAlpha = math.clamp((progress - 0.35) / 0.22, 0, 1)
+		-- Phase 4 (0.65..1.0): Blood pushes through doorway (z = 0.6..-1.0) and spills modestly (~4.0–5.5 studs) into corridor.
+		local doorAlpha = math.clamp((progress - 0.65) / 0.18, 0, 1)
 		if doorAlpha > 0 then
-			local dw = 1.6 + doorAlpha * 2.5
-			local dl = 0.6 + doorAlpha * 1.8
+			local dw = 1.4 + doorAlpha * 1.8
+			local dl = 0.4 + doorAlpha * 1.2
 			doorwayStream.Size = V(dw, poolH, dl)
-			doorwayStream.CFrame = roomOrigin * CF(0, poolH * 0.5 + 0.022 + wobble * 0.25, 0.8 - dl * 0.5)
-			doorwayStream.Transparency = 0.26 - doorAlpha * 0.08
+			doorwayStream.CFrame = roomOrigin * CF(0, poolH * 0.5 + 0.022 + wobble * 0.25, 0.6 - dl * 0.5)
+			doorwayStream.Transparency = 0.28 - doorAlpha * 0.10
 		else
 			doorwayStream.Transparency = 1
 		end
 
-		-- Stage 3: Corridor blood spill flowing ~13–15 studs (-Z) out into the hallway!
-		local corrAlpha = math.clamp((progress - 0.45) / 0.55, 0, 1)
+		local corrAlpha = math.clamp((progress - 0.72) / 0.28, 0, 1)
 		if corrAlpha > 0 then
-			local cw = 3.2 + corrAlpha * 3.6
-			local cl = 0.8 + corrAlpha * 11.7 -- reaches z = -1.6 - 12.5 = -14.1
+			local cw = 1.8 + corrAlpha * 2.0
+			local cl = 0.6 + corrAlpha * 3.4 -- reaches z = -1.0 - 4.0 = -5.0 (center z = -3.0)
 			corridorSpill.Size = V(cw, poolH, cl)
-			corridorSpill.CFrame = roomOrigin * CF(0, poolH * 0.5 + 0.02 + wobble * 0.25, -1.6 - cl * 0.5)
-			corridorSpill.Transparency = 0.26 - corrAlpha * 0.08
+			corridorSpill.CFrame = roomOrigin * CF(0, poolH * 0.5 + 0.02 + wobble * 0.25, -1.0 - cl * 0.5)
+			corridorSpill.Transparency = 0.28 - corrAlpha * 0.10
 
-			local lobeAlpha = math.clamp((corrAlpha - 0.22) / 0.78, 0, 1)
+			local lobeAlpha = math.clamp((corrAlpha - 0.25) / 0.75, 0, 1)
 			if lobeAlpha > 0 then
-				local lw = 2.4 + lobeAlpha * 3.0
-				local ll = 1.4 + lobeAlpha * 6.1
+				local lw = 1.6 + lobeAlpha * 1.0
+				local ll = 1.0 + lobeAlpha * 1.2
 				corridorLobe.Size = V(lw, poolH * 0.92, ll)
-				corridorLobe.CFrame = roomOrigin * CF(0.65, poolH * 0.46 + 0.018, -4.8 - ll * 0.45) * A(0, 0.18, 0)
-				corridorLobe.Transparency = 0.3 - lobeAlpha * 0.08
+				corridorLobe.CFrame = roomOrigin * CF(0.55, poolH * 0.46 + 0.018, -3.8 - ll * 0.25) * A(0, 0.18, 0)
+				corridorLobe.Transparency = 0.30 - lobeAlpha * 0.10
 			else
 				corridorLobe.Transparency = 1
 			end
@@ -327,9 +382,9 @@ function anomaly.Spawn(ctx)
 			corridorLobe.Transparency = 1
 		end
 
-		rippleEmitter.Rate = 4 + progress * 16
-		glow.Brightness = 0.24 + progress * 0.31
-		sound.Volume = 0.06 + progress * 0.38
+		rippleEmitter.Rate = poolAlpha * 16
+		glow.Brightness = 0.12 * phase1 + 0.35 * poolAlpha
+		sound.Volume = 0.08 + progress * 0.36
 	end))
 
 	table.insert(conns, model.Destroying:Connect(cleanup))
